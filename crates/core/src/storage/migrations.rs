@@ -8,6 +8,7 @@ use crate::error::{DsotError, Result};
 const MIGRATIONS: &[&str] = &[
     include_str!("sql/001_sync.sql"),
     include_str!("sql/002_library.sql"),
+    include_str!("sql/003_files.sql"),
 ];
 
 const VERSION_KEY: &str = "schema_migration_version";

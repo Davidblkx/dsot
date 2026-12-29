@@ -1,6 +1,8 @@
 use anyhow::{Result, bail};
 use clap::Args;
 use dsot_core::config::write_default_config;
+use dsot_core::files::LocalStorage;
+use dsot_core::storage::SharedStore;
 use serde_json::json;
 
 use crate::context::{ConfigSources, Context};
@@ -18,18 +20,22 @@ pub fn run(args: InitArgs, sources: &ConfigSources, context: &Context) -> Result
         save_name(name, sources, context)?;
     }
     let (identity, store) = context.open_device()?;
+    let store = SharedStore::new(store);
+    LocalStorage::new(store.clone(), identity.endpoint_id(), &context.config)
+        .prepare_default_volume()?;
+    let library_id = store.with(|store| Ok(store.library_id()))?;
     let name = args.name.as_ref().unwrap_or(&context.config.device.name);
     let device_id = identity.endpoint_id().to_string();
     let data_dir = context.config.data_dir.display().to_string();
     let report = json!({
-        "library_id": store.library_id(),
+        "library_id": library_id,
         "device_id": device_id,
         "device_name": name,
         "data_dir": data_dir,
     });
     context.output.emit(&report, || {
         super::fields(&[
-            ("Library", Some(store.library_id().to_string())),
+            ("Library", Some(library_id.to_string())),
             ("Device", Some(device_id.clone())),
             ("Name", Some(name.clone())),
             ("Data", Some(data_dir.clone())),

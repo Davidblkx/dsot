@@ -77,14 +77,17 @@ async fn sync_one(
     device: &PairedDevice,
     addrs: &[SocketAddr],
 ) -> Result<SyncStats> {
+    let stats = node.sync_with(peer_addr(device, addrs)?).await?;
+    store.with(|store| store.library().touch_device(&device.endpoint_id))?;
+    Ok(stats)
+}
+
+/// How to reach a device, with any addresses known in advance.
+pub fn peer_addr(device: &PairedDevice, addrs: &[SocketAddr]) -> Result<EndpointAddr> {
     let id: EndpointId = device
         .endpoint_id
         .parse()
         .context("the registry entry has an invalid endpoint id")?;
-    let addr = addrs
-        .iter()
-        .fold(EndpointAddr::new(id), |addr, ip| addr.with_ip_addr(*ip));
-    let stats = node.sync_with(addr).await?;
-    store.with(|store| store.library().touch_device(&device.endpoint_id))?;
-    Ok(stats)
+    let addr = EndpointAddr::new(id);
+    Ok(addrs.iter().fold(addr, |addr, ip| addr.with_ip_addr(*ip)))
 }

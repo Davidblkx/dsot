@@ -8,22 +8,33 @@ repository.workspace = true
 
 [dependencies]
 bakunin_config = { workspace = true }
+bao-tree = { workspace = true }
 blake3 = { workspace = true }
 data-encoding = { workspace = true }
 getrandom = { workspace = true }
+hmac = { workspace = true }
 iroh = { workspace = true }
+iroh-blobs = { workspace = true }
+lofty = { workspace = true }
 log = { workspace = true }
 music_brainz = { workspace = true }
+n0-future = { workspace = true }
+reqwest = { workspace = true, features = ["stream"] }
 rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 sysdirs = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
+toml_edit = { workspace = true }
 url = { workspace = true }
+urlencoding = { workspace = true }
 uuid = { workspace = true }
+walkdir = { workspace = true }
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["net"] }
 tempfile = { workspace = true }
 
 [lints]

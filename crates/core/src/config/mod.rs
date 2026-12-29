@@ -6,6 +6,7 @@
 mod env;
 mod extract;
 mod loader;
+mod storage;
 mod template;
 
 use std::fmt;
@@ -16,6 +17,10 @@ use bakunin_config::Value;
 use serde::Serialize;
 
 pub use loader::{ConfigLoadOptions, default_config_path, load};
+pub use storage::{
+    CACHE_VOLUME, DEFAULT_LAYOUT, DEFAULT_VOLUME, LocalVolumeConfig, PEERS_NAME, S3BackendConfig,
+    Secret, StorageConfig, StorageMode, default_volume_path,
+};
 pub use template::{DEFAULT_CONFIG_TEMPLATE, write_default_config};
 
 /// Resolved device-local configuration. Never synced to other devices.
@@ -26,8 +31,19 @@ pub struct DsotConfig {
     pub log: LogConfig,
     pub network: NetworkConfig,
     pub musicbrainz: MusicBrainzConfig,
+    pub storage: StorageConfig,
     #[serde(skip)]
-    raw: Value,
+    raw: RawTree,
+}
+
+/// The merged value tree. It can hold credentials, so `Debug` hides it.
+#[derive(Clone, PartialEq)]
+struct RawTree(Value);
+
+impl fmt::Debug for RawTree {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("RawTree(..)")
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -51,6 +67,8 @@ pub struct NetworkConfig {
     pub relay_enabled: bool,
     /// Self-hosted relay URLs. Empty selects Iroh's public relays.
     pub relay_urls: Vec<String>,
+    /// Read priority of paired devices; lower is tried first.
+    pub peer_priority: u16,
 }
 
 impl Default for NetworkConfig {
@@ -61,6 +79,7 @@ impl Default for NetworkConfig {
             headless: false,
             relay_enabled: true,
             relay_urls: Vec::new(),
+            peer_priority: 50,
         }
     }
 }
@@ -143,11 +162,12 @@ pub struct ConfigLoadResult {
 
 impl DsotConfig {
     /// Read a merged raw value by dotted path, including keys unknown to this
-    /// version. Returns `Value::None` when the path does not exist.
+    /// version. Returns `Value::None` when the path does not exist. Credentials
+    /// are returned in plain text.
     pub fn get_raw(&self, dot_path: &str) -> Value {
         dot_path
             .split('.')
-            .fold(self.raw.clone(), |value, key| value.get(key))
+            .fold(self.raw.0.clone(), |value, key| value.get(key))
     }
 }
 

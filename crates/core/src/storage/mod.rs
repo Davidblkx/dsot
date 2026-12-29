@@ -7,7 +7,9 @@
 mod cells;
 mod devices;
 mod entities;
+mod files;
 mod library;
+mod local_files;
 mod lock;
 mod merkle;
 mod migrations;
@@ -21,14 +23,15 @@ use std::sync::Arc;
 use rusqlite::Connection;
 use uuid::Uuid;
 
-pub(crate) use cells::cursor_after;
-pub use cells::{AffectedRow, CellPage, apply_cells_in_tx};
 #[cfg(test)]
 use cells::MAX_VALUE_BYTES;
+pub(crate) use cells::cursor_after;
+pub use cells::{AffectedRow, CellPage, apply_cells_in_tx};
 pub use entities::{LibraryEntity, MbidEntity, SearchableEntity};
 pub use library::{LibraryService, SearchResults};
 pub use lock::DataDirLock;
 pub use merkle::{Hash, is_leaf};
+pub(crate) use projector::is_blake3;
 pub use projector::{ColumnKind, ColumnProjector, ColumnSpec, ProjectorRegistry, TableProjector};
 pub use shared::SharedStore;
 

@@ -8,7 +8,7 @@ use bakunin_config::{BakuninConfig, BakuninError, Value};
 
 use super::{
     ConfigLoadResult, ConfigWarning, DeviceConfig, DsotConfig, LogConfig, MusicBrainzConfig,
-    NetworkConfig, env, extract,
+    NetworkConfig, RawTree, StorageConfig, env, extract, storage,
 };
 use crate::error::{DsotError, Result};
 
@@ -24,6 +24,8 @@ pub struct ConfigLoadOptions {
     pub config_path: Option<PathBuf>,
     /// Explicit `data_dir` override (`--data-dir`), above every other layer.
     pub data_dir: Option<PathBuf>,
+    /// Name of this machine, used when `$HOSTNAME` is not set.
+    pub hostname: Option<String>,
     /// Environment variables to consider.
     pub env: Vec<(String, String)>,
 }
@@ -33,12 +35,31 @@ impl ConfigLoadOptions {
     pub fn from_system() -> Self {
         Self {
             os_config_path: default_config_path(),
+            hostname: system_hostname(),
             env: std::env::vars_os()
                 .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
                 .collect(),
             ..Self::default()
         }
     }
+}
+
+/// Shells rarely export `$HOSTNAME`, so ask the system.
+fn system_hostname() -> Option<String> {
+    let name = if cfg!(windows) {
+        std::env::var("COMPUTERNAME").ok()
+    } else {
+        std::fs::read_to_string("/etc/hostname").ok()
+    };
+    name.as_deref().and_then(clean_hostname)
+}
+
+/// First line that is neither empty nor a comment.
+fn clean_hostname(text: &str) -> Option<String> {
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_string)
 }
 
 /// `<os_config_dir>/dsot/config.toml`, when the platform defines a config dir.
@@ -50,7 +71,7 @@ pub fn default_config_path() -> Option<PathBuf> {
 /// fail; everything else is reported through `warnings`.
 pub fn load(options: &ConfigLoadOptions) -> Result<ConfigLoadResult> {
     let mut warnings: Vec<ConfigWarning> = Vec::new();
-    let mut config = defaults(&options.env);
+    let mut config = defaults(options);
 
     let mut layers = BakuninConfig::new().with_memory_layer("defaults", default_tree(&config));
     if let Some(path) = options.os_config_path.as_deref().filter(|p| p.exists()) {
@@ -64,13 +85,15 @@ pub fn load(options: &ConfigLoadOptions) -> Result<ConfigLoadResult> {
         layers.add_memory_layer("overrides", tree([("data_dir", path_value(dir))]));
     }
 
-    config.raw = layers
+    let merged = layers
         .build_value(false)
         .map_err(|e| DsotError::ConfigLoad(e.to_string()))?;
-    extract::apply(&mut config, &mut warnings);
+    config.raw = RawTree(merged);
+    extract::apply(&mut config, &options.env, &mut warnings);
     if let Some(dir) = &options.data_dir {
         config.data_dir.clone_from(dir); // keep non-UTF-8 paths intact
     }
+    storage::resolve_default_volume(&mut config);
     Ok(ConfigLoadResult { config, warnings })
 }
 
@@ -91,11 +114,13 @@ fn read_toml(path: &Path) -> Result<Value> {
     })
 }
 
-fn defaults(env: &[(String, String)]) -> DsotConfig {
-    let hostname = env
+fn defaults(options: &ConfigLoadOptions) -> DsotConfig {
+    let hostname = options
+        .env
         .iter()
         .find(|(name, value)| name == "HOSTNAME" && !value.trim().is_empty())
-        .map(|(_, value)| value.trim().to_string());
+        .map(|(_, value)| value.trim().to_string())
+        .or_else(|| options.hostname.clone());
     DsotConfig {
         data_dir: sysdirs::data_dir()
             .map_or_else(|| PathBuf::from("./.dsot"), |dir| dir.join(APP_DIR)),
@@ -105,7 +130,8 @@ fn defaults(env: &[(String, String)]) -> DsotConfig {
         log: LogConfig::default(),
         network: NetworkConfig::default(),
         musicbrainz: MusicBrainzConfig::default(),
-        raw: Value::new_map(),
+        storage: StorageConfig::default(),
+        raw: RawTree(Value::new_map()),
     }
 }
 
@@ -130,8 +156,13 @@ fn default_tree(config: &DsotConfig) -> Value {
                 ("headless", Value::from(network.headless)),
                 ("relay_enabled", Value::from(network.relay_enabled)),
                 ("relay_urls", Value::new_array()),
+                (
+                    "peer_priority",
+                    Value::Integer(i64::from(network.peer_priority)),
+                ),
             ]),
         ),
+        ("storage", storage::default_tree(&config.storage)),
     ])
 }
 
@@ -139,7 +170,7 @@ fn path_value(path: &Path) -> Value {
     Value::from(path.to_string_lossy().into_owned())
 }
 
-fn tree<const N: usize>(entries: [(&str, Value); N]) -> Value {
+pub(super) fn tree<const N: usize>(entries: [(&str, Value); N]) -> Value {
     Value::Map(
         entries
             .into_iter()

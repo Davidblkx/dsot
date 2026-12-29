@@ -4,12 +4,13 @@ use std::path::PathBuf;
 
 use bakunin_config::Value;
 
-use super::{ConfigWarning, DsotConfig, LogLevel};
+use super::{ConfigWarning, DsotConfig, LogLevel, storage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum FieldKind {
     Text,
     Bool,
+    Integer,
     List,
 }
 
@@ -24,16 +25,23 @@ pub(super) const FIELDS: &[(&str, FieldKind)] = &[
     ("network.headless", FieldKind::Bool),
     ("network.relay_enabled", FieldKind::Bool),
     ("network.relay_urls", FieldKind::List),
+    ("network.peer_priority", FieldKind::Integer),
     ("musicbrainz.contact", FieldKind::Text),
+    ("storage.cache_max_bytes", FieldKind::Integer),
+    ("storage.cache_priority", FieldKind::Integer),
 ];
 
+/// Tables with user-chosen entry names, validated by [`storage`].
+const NAMED_TABLES: &[&str] = &["storage.local", "storage.s3"];
+
 /// Overlay every valid field of `config.raw` onto the defaults in `config`.
-pub(super) fn apply(config: &mut DsotConfig, warnings: &mut Vec<ConfigWarning>) {
-    let raw = config.raw.clone();
-    let mut fields = Extractor {
-        raw: &raw,
-        warnings,
-    };
+pub(super) fn apply(
+    config: &mut DsotConfig,
+    env: &[(String, String)],
+    warnings: &mut Vec<ConfigWarning>,
+) {
+    let raw = config.raw.0.clone();
+    let mut fields = Extractor::new(&raw, "", warnings);
 
     fields.set("data_dir", &mut config.data_dir, path);
     fields.set("device.name", &mut config.device.name, non_empty_text);
@@ -45,34 +53,55 @@ pub(super) fn apply(config: &mut DsotConfig, warnings: &mut Vec<ConfigWarning>) 
     fields.set("network.headless", &mut network.headless, boolean);
     fields.set("network.relay_enabled", &mut network.relay_enabled, boolean);
     fields.relay_urls(&mut network.relay_urls);
+    fields.set("network.peer_priority", &mut network.peer_priority, integer);
     fields.set(
         "musicbrainz.contact",
         &mut config.musicbrainz.contact,
         |v| non_empty_text(v).map(Some),
     );
 
+    storage::apply(config, &raw, env, warnings);
     find_unknown_keys(&raw, "", warnings);
 }
 
-struct Extractor<'a> {
+pub(super) struct Extractor<'a> {
     raw: &'a Value,
+    /// Prepended to keys in warnings.
+    prefix: &'a str,
     warnings: &'a mut Vec<ConfigWarning>,
 }
 
-impl Extractor<'_> {
+impl<'a> Extractor<'a> {
+    pub(super) const fn new(
+        raw: &'a Value,
+        prefix: &'a str,
+        warnings: &'a mut Vec<ConfigWarning>,
+    ) -> Self {
+        Self {
+            raw,
+            prefix,
+            warnings,
+        }
+    }
+
     fn lookup(&self, key: &str) -> Value {
         key.split('.')
             .fold(self.raw.clone(), |value, part| value.get(part))
     }
 
-    fn invalid(&mut self, key: &str, reason: String) {
+    pub(super) fn invalid(&mut self, key: &str, reason: String) {
         self.warnings.push(ConfigWarning::InvalidValue {
-            key: key.to_string(),
+            key: format!("{}{key}", self.prefix),
             reason,
         });
     }
 
-    fn set<T>(&mut self, key: &str, target: &mut T, parse: impl Fn(&Value) -> Result<T, String>) {
+    pub(super) fn set<T>(
+        &mut self,
+        key: &str,
+        target: &mut T,
+        parse: impl Fn(&Value) -> Result<T, String>,
+    ) {
         let value = self.lookup(key);
         if value.is_none() {
             return;
@@ -93,7 +122,7 @@ impl Extractor<'_> {
             other => return self.invalid(KEY, expected("a list of URLs", &other)),
         };
         for (index, entry) in entries.iter().enumerate() {
-            match relay_url(entry) {
+            match http_url(entry) {
                 Ok(url) => target.push(url),
                 Err(reason) => self.invalid(&format!("{KEY}[{index}]"), reason),
             }
@@ -101,7 +130,7 @@ impl Extractor<'_> {
     }
 }
 
-fn expected(what: &str, found: &Value) -> String {
+pub(super) fn expected(what: &str, found: &Value) -> String {
     format!("expected {what}, got {}", describe(found))
 }
 
@@ -113,18 +142,32 @@ fn describe(value: &Value) -> String {
     }
 }
 
-fn non_empty_text(value: &Value) -> Result<String, String> {
+pub(super) fn non_empty_text(value: &Value) -> Result<String, String> {
     match value {
         Value::String(text) if !text.trim().is_empty() => Ok(text.clone()),
         other => Err(expected("a non-empty string", other)),
     }
 }
 
-fn path(value: &Value) -> Result<PathBuf, String> {
+pub(super) fn path(value: &Value) -> Result<PathBuf, String> {
     non_empty_text(value).map(PathBuf::from)
 }
 
-fn boolean(value: &Value) -> Result<bool, String> {
+/// A whole number in the range of `T`.
+pub(super) fn integer<T: TryFrom<i128>>(value: &Value) -> Result<T, String> {
+    let number = match value {
+        Value::Integer(n) => Some(i128::from(*n)),
+        Value::LongInteger(n) => Some(*n),
+        Value::UInteger(n) => Some(i128::from(*n)),
+        Value::ULongInteger(n) => i128::try_from(*n).ok(),
+        _ => None,
+    };
+    number
+        .and_then(|n| T::try_from(n).ok())
+        .ok_or_else(|| expected("a whole number within range", value))
+}
+
+pub(super) fn boolean(value: &Value) -> Result<bool, String> {
     match value {
         Value::Boolean(flag) => Ok(*flag),
         other => Err(expected("true or false", other)),
@@ -138,7 +181,7 @@ fn log_level(value: &Value) -> Result<LogLevel, String> {
     }
 }
 
-fn relay_url(value: &Value) -> Result<String, String> {
+pub(super) fn http_url(value: &Value) -> Result<String, String> {
     let text = non_empty_text(value)?;
     let url = url::Url::parse(&text).map_err(|e| format!("\"{text}\" is not a valid URL: {e}"))?;
     match url.scheme() {
@@ -155,7 +198,8 @@ fn find_unknown_keys(value: &Value, prefix: &str, warnings: &mut Vec<ConfigWarni
     for (key, child) in keys {
         let path = format!("{prefix}{key}");
         let section = format!("{path}.");
-        if FIELDS.iter().any(|(field, _)| *field == path) {
+        let known = FIELDS.iter().any(|(field, _)| *field == path);
+        if known || NAMED_TABLES.contains(&path.as_str()) {
             continue;
         }
         let is_section = FIELDS.iter().any(|(field, _)| field.starts_with(&section));

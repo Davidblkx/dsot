@@ -4,6 +4,7 @@ use bakunin_config::Value;
 
 use super::ConfigWarning;
 use super::extract::{FIELDS, FieldKind};
+use super::storage::is_credential_variable;
 
 pub(super) const PREFIX: &str = "DSOT_";
 
@@ -19,6 +20,7 @@ pub(super) fn layer(vars: &[(String, String)], warnings: &mut Vec<ConfigWarning>
     for (name, value) in vars.iter().filter(|(name, _)| name.starts_with(PREFIX)) {
         match FIELDS.iter().find(|(path, _)| variable_name(path) == *name) {
             Some((path, kind)) => insert(&mut root, path, parse(value, *kind)),
+            None if is_credential_variable(name) => {} // applied per backend
             None => warnings.push(ConfigWarning::UnknownKey { key: name.clone() }),
         }
     }
@@ -32,6 +34,10 @@ fn parse(value: &str, kind: FieldKind) -> Value {
             "false" | "0" => Value::Boolean(false),
             _ => Value::String(value.to_string()),
         },
+        FieldKind::Integer => value
+            .trim()
+            .parse()
+            .map_or_else(|_| Value::from(value), Value::Integer),
         FieldKind::List => Value::Array(
             value
                 .split(',')

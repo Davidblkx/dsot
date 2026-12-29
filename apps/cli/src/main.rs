@@ -7,8 +7,8 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 use commands::{
-    artist, config, device, inbox, init, mb, recording, release, release_group, search, serve,
-    sync, track,
+    artist, config, device, file, inbox, init, mb, recording, release, release_group, search,
+    serve, storage, sync, track,
 };
 use context::{ConfigSources, Context, Output};
 
@@ -67,6 +67,12 @@ enum Command {
     /// Search and import from MusicBrainz.
     #[command(subcommand)]
     Mb(mb::MbCommand),
+    /// Index, fetch and copy audio files.
+    #[command(subcommand)]
+    File(file::FileCommand),
+    /// Inspect the places where audio files are stored.
+    #[command(subcommand)]
+    Storage(storage::StorageCommand),
     /// Pair and manage your devices.
     #[command(subcommand)]
     Device(device::DeviceCommand),
@@ -116,6 +122,8 @@ async fn run(command: Command, sources: &ConfigSources, context: &Context) -> Re
         Command::Inbox(command) => inbox::run(command, context),
         Command::Search(args) => search::run(&args, context),
         Command::Mb(command) => mb::run(command, context).await,
+        Command::File(command) => file::run(command, context).await,
+        Command::Storage(command) => storage::run(command, sources, context).await,
         Command::Device(command) => device::run(command, context).await,
         Command::Sync(args) => sync::run(args, context).await,
         Command::Serve(args) => serve::run(args, context).await,

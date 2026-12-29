@@ -3,6 +3,8 @@
 pub mod artist;
 pub mod config;
 pub mod device;
+pub mod file;
+mod format;
 pub mod inbox;
 pub mod init;
 pub mod mb;
@@ -11,6 +13,7 @@ pub mod release;
 pub mod release_group;
 pub mod search;
 pub mod serve;
+pub mod storage;
 pub mod sync;
 pub mod track;
 

@@ -2,18 +2,22 @@
 
 #![cfg(test)]
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use dsot_core::model::{Artist, ArtistAlias, EntityId};
+use dsot_core::model::{
+    Artist, ArtistAlias, AudioAsset, AudioCodec, BackendKind, EntityId, FileLocation,
+};
 use dsot_core::storage::{
-    ColumnKind, ColumnProjector, ColumnSpec, DsotStore, LibraryEntity, SharedStore,
+    ColumnKind, ColumnProjector, ColumnSpec, DsotStore, LibraryEntity, SharedStore, TableProjector,
 };
 use dsot_core::sync::{
     CellValue, NodeId, SyncCell, SyncChannel, SyncError, SyncMessage, SyncProtocolError,
     SyncSession, SyncStats, TimeSource,
 };
 use dsot_core::{DsotError, Result};
+use rusqlite::Connection;
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
@@ -345,6 +349,64 @@ async fn older_versions_relay_and_later_materialize_newer_data() {
         assert_eq!(query(peer, "SELECT sort_name FROM artists"), ["Floyd"]);
         assert_eq!(query(peer, "SELECT name FROM labels"), ["Harvest"]);
     }
+}
+
+/// Turn a store into one written by Milestone 1: no file tables or projectors.
+fn downgrade_to_m1(store: &SharedStore) {
+    let ignored = |table| Arc::new(Unprojected(table)) as Arc<dyn TableProjector>;
+    store
+        .with(|s| {
+            s.upgrade_schema(
+                "DROP TABLE audio_assets; DROP TABLE file_locations;",
+                vec![ignored("audio_assets"), ignored("file_locations")],
+            )
+        })
+        .unwrap();
+}
+
+/// Behaves like a missing projector: cells are kept, but not materialized.
+struct Unprojected(&'static str);
+
+impl TableProjector for Unprojected {
+    fn table_name(&self) -> &str {
+        self.0
+    }
+
+    fn project_row(
+        &self,
+        _tx: &Connection,
+        _row_id: EntityId,
+        _cells: &HashMap<String, CellValue>,
+    ) -> Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn milestone_1_devices_relay_file_metadata() {
+    let lab = Lab::new();
+    let (a, old, c) = (lab.peer(1), lab.peer(2), lab.peer(3));
+    downgrade_to_m1(&old);
+    let asset = AudioAsset::new("ab".repeat(32), AudioCodec::Flac, 1234);
+    put(&a, &asset);
+    let location = a
+        .with(|s| {
+            s.library()
+                .register_location(asset.id, BackendKind::Peer, "device-a", &asset.blake3)
+        })
+        .unwrap();
+    put(&old, &Artist::new("From the old version"));
+
+    sync(&a, &old).await;
+    let tables = "SELECT name FROM sqlite_master WHERE name IN ('audio_assets', 'file_locations')";
+    assert!(query(&old, tables).is_empty());
+    sync(&c, &old).await;
+    sync(&a, &old).await;
+    assert_eq!(root(&a), root(&c));
+    assert_eq!(root(&a), root(&old));
+    let assets: Vec<AudioAsset> = c.with(|s| s.library().list()).unwrap();
+    let locations: Vec<FileLocation> = c.with(|s| s.library().list()).unwrap();
+    assert_eq!((assets, locations), (vec![asset], vec![location]));
 }
 
 #[tokio::test]

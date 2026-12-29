@@ -9,16 +9,23 @@
 mod lossless_enum;
 
 mod artist;
+mod audio_asset;
 mod device;
+mod file_location;
 mod inbox;
+mod local_file;
 mod recording;
 mod release;
 mod release_group;
 mod track;
 
 pub use artist::{Artist, ArtistAlias};
+pub(crate) use audio_asset::RAW_AAC;
+pub use audio_asset::{AudioAsset, AudioCodec};
 pub use device::PairedDevice;
+pub use file_location::{BackendKind, FileLocation};
 pub use inbox::{InboxItem, InboxKind, InboxStatus};
+pub use local_file::{FilePin, LocalFile, LocalFileSource};
 pub use recording::Recording;
 pub use release::Release;
 pub use release_group::{ReleaseGroup, ReleaseGroupType};

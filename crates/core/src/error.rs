@@ -68,6 +68,38 @@ pub enum DsotError {
         remote: uuid::Uuid,
     },
 
+    // --- Files -------------------------------------------------------------
+    #[error("\"{0}\" is not a BLAKE3 hash")]
+    InvalidHash(String),
+
+    #[error("content does not match its hash (expected {expected}, got {actual})")]
+    HashMismatch { expected: String, actual: String },
+
+    #[error("no copy of {blake3} is available: {reason}")]
+    BlobNotAvailable { blake3: String, reason: String },
+
+    #[error("storage \"{0}\" is read-only")]
+    StorageReadOnly(String),
+
+    #[error("storage \"{name}\" is unavailable: {reason}")]
+    StorageUnavailable { name: String, reason: String },
+
+    #[error("volume \"{volume}\" has id {expected}, but this location belongs to volume {found}")]
+    VolumeMarkerMismatch {
+        volume: String,
+        expected: uuid::Uuid,
+        found: uuid::Uuid,
+    },
+
+    #[error("no storage named \"{0}\" is configured")]
+    BackendNotConfigured(String),
+
+    #[error("storage \"{name}\": {message}")]
+    Backend { name: String, message: String },
+
+    #[error("cannot read audio file: {0}")]
+    InvalidAudio(String),
+
     // --- Sync --------------------------------------------------------------
     #[error(transparent)]
     Sync(#[from] SyncError),

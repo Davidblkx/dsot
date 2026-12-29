@@ -2,7 +2,7 @@ use anyhow::Result;
 use clap::Subcommand;
 use dsot_core::model::{EntityId, Mbid, Recording};
 
-use super::{delete, fields, print_list, save};
+use super::{delete, fields, format, print_list, save};
 use crate::context::Context;
 
 #[derive(Debug, Subcommand)]
@@ -28,8 +28,7 @@ pub enum RecordingCommand {
 }
 
 fn duration(recording: &Recording) -> Option<String> {
-    let seconds = recording.duration_ms? / 1000;
-    Some(format!("{}:{:02}", seconds / 60, seconds % 60))
+    recording.duration_ms.map(format::duration)
 }
 
 pub fn line(recording: &Recording) -> String {

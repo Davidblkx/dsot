@@ -181,3 +181,14 @@ fn template_is_valid_and_not_overwritten_without_force() {
     };
     assert_eq!(load(&options).unwrap().config.device.name, name);
 }
+
+#[test]
+fn hostname_falls_back_to_the_system_name() {
+    let mut options = ConfigLoadOptions {
+        hostname: Some("nas".into()),
+        ..Default::default()
+    };
+    assert_eq!(load(&options).unwrap().config.device.name, "nas");
+    options.env = vars(&[("HOSTNAME", "shell-name")]);
+    assert_eq!(load(&options).unwrap().config.device.name, "shell-name");
+}

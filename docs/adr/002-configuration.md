@@ -49,7 +49,7 @@ To avoid the all-or-nothing fallback bug from `main`:
   - `log.level`, `log.file`
   - `network.enabled`, `network.lazy`, `network.headless` (always-on home node behavior), `network.relay_urls` (optional list of self-hosted `iroh-relay` URLs; defaults to Iroh's public relays when empty), `network.relay_enabled` (set to `false` for LAN-only operation without relays or public address lookup)
   - `musicbrainz.contact` (contact email/URL for the required `User-Agent`)
-  - Future `storage.*` local library folders, cache limits, and S3/GDrive credentials
+  - `storage.*` local volumes, cache limits, and S3 credentials (see ADR 004)
 - **Synced library state (SQLite `sync_cells` — synced across paired devices):**
   - Library metadata, paired device registry (`EndpointId` + label), catalog entities, inbox items, playlists, and library-wide preferences.
 

@@ -125,6 +125,19 @@ dsot sync                                # sync with all paired devices that are
 dsot serve                               # stay online for the others
 ```
 
+Audio files live in named storages. A managed `default` music folder exists from the start; add others under `[storage.local.<name>]` and `[storage.s3.<name>]` in the configuration. Volumes you add are read-only unless you set `mode = "managed"`.
+
+```bash
+dsot storage status                      # every storage and whether it is usable
+dsot storage remap usb /mnt/usb          # a drive moved; nothing is indexed again
+dsot file scan                           # index local volumes, never modifying files
+dsot file list
+dsot file fetch <ASSET_ID>               # from the best available device or bucket
+dsot file pin <ASSET_ID>                 # keep it available offline
+dsot file sync-to player --pinned        # copy to a managed volume or bucket
+dsot file cache prune
+```
+
 Add `--json` to any command for scripting, and run `dsot config init` for a commented configuration file.
 
 ### MusicBrainz Examples

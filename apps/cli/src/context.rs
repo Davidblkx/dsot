@@ -5,7 +5,10 @@ use std::path::PathBuf;
 
 use anyhow::{Context as _, Result, bail};
 use dsot_core::DsotError;
-use dsot_core::config::{self, ConfigLoadOptions, ConfigLoadResult, DsotConfig, LogConfig};
+use dsot_core::config::{
+    self, ConfigLoadOptions, ConfigLoadResult, DsotConfig, LogConfig, LogLevel,
+};
+use dsot_core::files::LocalStorage;
 use dsot_core::network::{DeviceIdentity, DsotNode, open_device};
 use dsot_core::storage::{DsotStore, SharedStore};
 use serde::Serialize;
@@ -97,8 +100,9 @@ impl Context {
         }
         let (identity, store) = self.open_device()?;
         let store = SharedStore::new(store);
-        let name = &config.device.name;
-        let node = DsotNode::start(&identity, store.clone(), &config.network, name).await?;
+        LocalStorage::new(store.clone(), identity.endpoint_id(), config)
+            .prepare_default_volume()?;
+        let node = DsotNode::start(&identity, store.clone(), config).await?;
         Ok((node, store))
     }
 }
@@ -106,7 +110,11 @@ impl Context {
 /// `RUST_LOG` takes precedence over the configured level.
 fn init_logging(config: &LogConfig) -> Result<()> {
     let level = config.level;
-    let filter = format!("warn,dsot={level},dsot_core={level},music_brainz={level}");
+    let mut filter = format!("warn,dsot={level},dsot_core={level},music_brainz={level}");
+    if !matches!(level, LogLevel::Debug | LogLevel::Trace) {
+        // Stray packets are normal on the internet and not worth a warning.
+        filter.push_str(",iroh::protocol=error");
+    }
     let mut builder =
         env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(filter));
     if let Some(path) = &config.file {

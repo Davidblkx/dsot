@@ -16,7 +16,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"# DSOT device configuration.
 # data_dir = "/srv/dsot"
 
 [device]
-# Name shown to your other devices (default: $HOSTNAME or "dsot-device").
+# Name shown to your other devices (default: the hostname).
 # name = "living-room"
 
 [log]
@@ -35,10 +35,46 @@ headless = false
 relay_enabled = true
 # Self-hosted iroh relays; leave empty to use the public ones.
 relay_urls = []
+# Read priority of paired devices, see [storage].
+# peer_priority = 50
 
 [musicbrainz]
 # E-mail or URL sent in the User-Agent, as required by MusicBrainz.
 # contact = "you@example.com"
+
+[storage]
+# Sources of an audio file are tried by ascending priority: by default local
+# volumes (10), the cache (20), paired devices (50), then cloud storage (100).
+# Size `dsot file cache prune` reduces the download cache to, in bytes.
+# cache_max_bytes = 10737418240
+# cache_priority = 20
+
+# The "default" volume is a `dsot` folder in your music directory.
+# Add other folders, drives or players under a name of your choice:
+# [storage.local.example]
+# path = "/mnt/music"
+# priority = 10
+# "read_only" (default) never changes your files; "managed" lets DSOT add and
+# remove files there.
+# mode = "read_only"
+# Where files are placed in a managed volume.
+# layout = "{artist}/{album}/{disc}-{track:02} - {title}.{ext}"
+# Set to false for volumes that are often away, like a music player.
+# advertise_to_peers = true
+
+# S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, MinIO…):
+# [storage.s3.cloud]
+# bucket = "my-music"
+# region = "us-east-1"
+# endpoint = "https://s3.example.com"
+# prefix = "audio/"
+# priority = 100
+# mode = "managed"
+# path_style = false
+# Credentials can also be set with DSOT_S3_CLOUD_ACCESS_KEY_ID and
+# DSOT_S3_CLOUD_SECRET_ACCESS_KEY.
+# access_key_id = ""
+# secret_access_key = ""
 "#;
 
 const NAME_PLACEHOLDER: &str = "# name = \"living-room\"";

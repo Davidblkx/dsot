@@ -1,14 +1,15 @@
 //! Explicit mapping between model types, sync cells and table rows.
 
 mod catalog;
+mod files;
 mod personal;
 
 use rusqlite::Row;
 
 use super::projector::{ColumnProjector, ColumnSpec};
 use crate::model::{
-    Artist, ArtistAlias, EntityId, InboxItem, Mbid, PairedDevice, Recording, Release, ReleaseGroup,
-    Track,
+    Artist, ArtistAlias, AudioAsset, EntityId, FileLocation, InboxItem, Mbid, PairedDevice,
+    Recording, Release, ReleaseGroup, Track,
 };
 use crate::sync::CellValue;
 
@@ -38,7 +39,7 @@ fn projector<E: LibraryEntity>() -> ColumnProjector {
     ColumnProjector::new(E::TABLE, E::COLUMNS)
 }
 
-pub(super) fn projectors() -> [ColumnProjector; 8] {
+pub(super) fn projectors() -> [ColumnProjector; 10] {
     [
         projector::<Artist>(),
         projector::<ArtistAlias>(),
@@ -48,6 +49,8 @@ pub(super) fn projectors() -> [ColumnProjector; 8] {
         projector::<Track>(),
         projector::<InboxItem>(),
         projector::<PairedDevice>(),
+        projector::<AudioAsset>(),
+        projector::<FileLocation>(),
     ]
 }
 

@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use tokio::time::timeout;
 use uuid::Uuid;
 
+use super::auth::CLOSE_OK;
 use super::framing::{recv_frame, send_frame};
-use super::sync_transport::CLOSE_OK;
 use super::{EventSender, NodeEvent, PairingTicket, network_error};
 use crate::error::{DsotError, Result};
 use crate::model::PairedDevice;

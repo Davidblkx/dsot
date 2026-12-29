@@ -23,10 +23,18 @@ Instructions for AI coding agents working on DSOT (`next_gen`). Read [README.md]
   - `work/plans/` — Complete feature designs (goals, data/sync/schema impact, edge cases, verification).
   - `work/tasks/` — Small, self-contained tasks derived from plans, written clearly enough for smaller models to implement with minimal ambiguity.
 
-## Writing Tasks (`work/tasks/`)
+## Planning & Task Workflow (`work/`)
 
-When breaking a plan into tasks, each task file should include:
-- Link to the parent plan in `work/plans/`
+Follow this gated loop for every milestone or major feature—do **not** skip ahead:
+
+1. **Discuss objectives:** Align on milestone goals and non-goals against [README.md](./README.md).
+2. **Drill on questions:** Challenge assumptions and resolve architectural trade-offs, edge cases, and open forks.
+3. **Write ADRs & Plan:** Draft any needed ADRs in `docs/adr/` and the full feature design in `work/plans/`.
+4. **Stop for review:** Present the ADRs and plan to the user and **wait for explicit approval** before generating tasks.
+5. **Write tasks:** Only after the plan is approved, split it into small, self-contained tasks under `work/tasks/<milestone>/` with an `index.md` (implementor instructions, dependency checklist, and a Spec Changes & Deviations Log).
+
+When breaking an approved plan into tasks (`work/tasks/`), each task file should include:
+- Link to the milestone `index.md` and parent plan in `work/plans/`
 - Exact files/modules in scope (and explicit non-goals)
 - Concrete acceptance criteria and edge cases
 - Exact verification commands (`cargo test ...`, CLI invocations)

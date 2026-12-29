@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use dsot_core::DsotError;
-use dsot_core::config::NetworkConfig;
+use dsot_core::config::{ConfigLoadOptions, load};
 use dsot_core::model::{Artist, InboxItem, InboxKind, PairedDevice, Release, ReleaseGroup};
 use dsot_core::network::{DsotNode, NodeEvent, open_device};
 use dsot_core::storage::{LibraryEntity, SharedStore};
@@ -19,11 +19,14 @@ impl Device {
     async fn start(dir: &Path, name: &str) -> Self {
         let (identity, store) = open_device(dir).unwrap();
         let store = SharedStore::new(store);
-        let config = NetworkConfig {
-            relay_enabled: false,
+        let options = ConfigLoadOptions {
+            data_dir: Some(dir.to_path_buf()),
+            hostname: Some(name.to_string()),
             ..Default::default()
         };
-        let node = DsotNode::start(&identity, store.clone(), &config, name)
+        let mut config = load(&options).unwrap().config;
+        config.network.relay_enabled = false;
+        let node = DsotNode::start(&identity, store.clone(), &config)
             .await
             .unwrap();
         Self { node, store }

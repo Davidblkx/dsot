@@ -28,12 +28,20 @@ pub trait TableProjector: Send + Sync {
     ) -> Result<()>;
 }
 
+/// Whether `text` is a BLAKE3 hash in canonical form, and so safe in paths.
+pub(crate) fn is_blake3(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 /// Type a column accepts. Cells of any other type count as missing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColumnKind {
     Text,
     Id,
     Mbid,
+    /// 64 lowercase hexadecimal digits.
+    Blake3,
+    U16,
     U32,
     U64,
     I64,
@@ -50,6 +58,10 @@ impl ColumnKind {
             (Self::Id, CellValue::Blob(bytes)) => Uuid::from_slice(bytes)
                 .ok()
                 .map(|_| Value::Blob(bytes.clone())),
+            (Self::Blake3, CellValue::Text(text)) if is_blake3(text) => {
+                Some(Value::Text(text.clone()))
+            }
+            (Self::U16, CellValue::Int(n)) => u16::try_from(*n).ok().map(|_| Value::Integer(*n)),
             (Self::U32, CellValue::Int(n)) => u32::try_from(*n).ok().map(|_| Value::Integer(*n)),
             (Self::U64, CellValue::Int(n)) => u64::try_from(*n).ok().map(|_| Value::Integer(*n)),
             (Self::I64, CellValue::Int(n)) => Some(Value::Integer(*n)),

@@ -1,6 +1,8 @@
 use anyhow::{Result, bail};
 use clap::Subcommand;
-use dsot_core::config::{DsotConfig, write_default_config};
+use dsot_core::config::{
+    DsotConfig, LocalVolumeConfig, S3BackendConfig, Secret, StorageConfig, write_default_config,
+};
 
 use crate::context::{ConfigSources, Output};
 
@@ -65,7 +67,7 @@ fn describe(config: &DsotConfig) -> String {
     let unset = || "(not set)".to_string();
     let network = &config.network;
     let log_file = config.log.file.as_ref();
-    [
+    let mut lines: Vec<_> = [
         ("data_dir", config.data_dir.display().to_string()),
         ("device.name", config.device.name.clone()),
         ("log.level", config.log.level.to_string()),
@@ -81,11 +83,62 @@ fn describe(config: &DsotConfig) -> String {
             "network.relay_urls",
             format!("[{}]", network.relay_urls.join(", ")),
         ),
+        ("network.peer_priority", network.peer_priority.to_string()),
         (
             "musicbrainz.contact",
             config.musicbrainz.contact.clone().unwrap_or_else(unset),
         ),
     ]
     .map(|(key, value)| format!("{key} = {value}"))
-    .join("\n")
+    .into();
+    lines.extend(describe_storage(&config.storage));
+    lines.join("\n")
+}
+
+fn describe_storage(storage: &StorageConfig) -> Vec<String> {
+    let mut lines = vec![
+        format!("storage.cache_max_bytes = {}", storage.cache_max_bytes),
+        format!("storage.cache_priority = {}", storage.cache_priority),
+    ];
+    let mut section = |kind: &str, name: &str, fields: Vec<(&str, String)>| {
+        let line = |(key, value)| format!("storage.{kind}.{name}.{key} = {value}");
+        lines.extend(fields.into_iter().map(line));
+    };
+    for (name, volume) in &storage.local {
+        section("local", name, volume_fields(volume));
+    }
+    for (name, backend) in &storage.s3 {
+        section("s3", name, s3_fields(backend));
+    }
+    lines
+}
+
+fn volume_fields(volume: &LocalVolumeConfig) -> Vec<(&'static str, String)> {
+    vec![
+        ("path", volume.path.display().to_string()),
+        ("priority", volume.priority.to_string()),
+        ("mode", volume.mode.to_string()),
+        ("layout", volume.layout.clone()),
+        ("advertise_to_peers", volume.advertise_to_peers.to_string()),
+    ]
+}
+
+fn s3_fields(backend: &S3BackendConfig) -> Vec<(&'static str, String)> {
+    let optional = |value: &Option<String>| value.clone().unwrap_or_else(|| "(not set)".into());
+    // `Debug` hides the values of credentials.
+    let secret = |value: &Option<Secret>| match value {
+        Some(secret) => format!("{secret:?}"),
+        None => "(not set)".to_string(),
+    };
+    vec![
+        ("endpoint", optional(&backend.endpoint)),
+        ("region", backend.region.clone()),
+        ("bucket", backend.bucket.clone()),
+        ("prefix", optional(&backend.prefix)),
+        ("priority", backend.priority.to_string()),
+        ("mode", backend.mode.to_string()),
+        ("path_style", backend.path_style.to_string()),
+        ("access_key_id", secret(&backend.access_key_id)),
+        ("secret_access_key", secret(&backend.secret_access_key)),
+    ]
 }

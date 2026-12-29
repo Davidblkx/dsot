@@ -3,33 +3,43 @@
 //! Connects the owner's devices directly over QUIC with cryptographic peer
 //! identity (`EndpointId`), and carries the transport-agnostic `sync` protocol.
 
+mod auth;
+mod blob_store;
+mod blobs;
 mod framing;
 mod identity;
+mod lazy;
 mod pairing;
 mod sync_transport;
 mod ticket;
 
 use std::net::{Ipv4Addr, SocketAddr};
+use std::path::PathBuf;
 use std::time::Duration;
 
-use iroh::endpoint::{PortmapperConfig, presets};
+use iroh::endpoint::{Connection, PortmapperConfig, presets};
 use iroh::protocol::Router;
 use iroh::{Endpoint, RelayMode, RelayUrl};
 use tokio::sync::broadcast;
 use tokio::time::timeout;
 
+pub use blobs::{BLOBS_ALPN, IrohPeerBackend};
 pub use framing::MAX_FRAME_BYTES;
 pub use identity::{DeviceIdentity, open_device};
 pub use iroh::{EndpointAddr, EndpointId};
+pub use lazy::LazyNode;
 pub use pairing::PAIR_ALPN;
 pub use sync_transport::{IrohSyncChannel, SYNC_ALPN};
 pub use ticket::PairingTicket;
 
-use crate::config::NetworkConfig;
+use crate::config::{DsotConfig, NetworkConfig};
 use crate::error::{DsotError, Result};
-use crate::model::PairedDevice;
+use crate::files::{FileBackend, LocalStorage};
+use crate::model::{AudioAsset, PairedDevice};
 use crate::storage::SharedStore;
 use crate::sync::SyncStats;
+use auth::PeerGuard;
+use blobs::BlobProtocolHandler;
 use pairing::{Invitation, PairProtocolHandler};
 use sync_transport::SyncProtocolHandler;
 
@@ -74,10 +84,12 @@ pub fn relay_mode(config: &NetworkConfig) -> Result<RelayMode> {
 pub struct DsotNode {
     router: Router,
     store: SharedStore,
+    storage: LocalStorage,
     invitation: Invitation,
     device_name: String,
     events: EventSender,
     relay_enabled: bool,
+    peer_priority: u16,
 }
 
 impl DsotNode {
@@ -85,9 +97,11 @@ impl DsotNode {
     pub async fn start(
         identity: &DeviceIdentity,
         store: SharedStore,
-        config: &NetworkConfig,
-        device_name: &str,
+        config: &DsotConfig,
     ) -> Result<Self> {
+        let storage = LocalStorage::new(store.clone(), identity.endpoint_id(), config);
+        let device_name = &config.device.name;
+        let config = &config.network;
         let mode = relay_mode(config)?;
         // Without relays, also skip public address lookup and router probing,
         // so nothing leaves the local network.
@@ -105,20 +119,24 @@ impl DsotNode {
 
         let (events, _) = broadcast::channel(64);
         let invitation = Invitation::default();
+        let guard = PeerGuard {
+            store: store.clone(),
+            events: events.clone(),
+        };
         let router = Router::builder(endpoint)
             .accept(
                 SYNC_ALPN,
                 SyncProtocolHandler {
-                    store: store.clone(),
-                    events: events.clone(),
+                    guard: guard.clone(),
                 },
             )
+            .accept(BLOBS_ALPN, BlobProtocolHandler::new(guard, storage.clone()))
             .accept(
                 PAIR_ALPN,
                 PairProtocolHandler {
                     store: store.clone(),
                     invitation: invitation.clone(),
-                    device_name: device_name.to_string(),
+                    device_name: device_name.clone(),
                     events: events.clone(),
                 },
             )
@@ -126,10 +144,12 @@ impl DsotNode {
         Ok(Self {
             router,
             store,
+            storage,
             invitation,
-            device_name: device_name.to_string(),
+            device_name: device_name.clone(),
             events,
             relay_enabled: config.relay_enabled,
+            peer_priority: config.peer_priority,
         })
     }
 
@@ -192,18 +212,46 @@ impl DsotNode {
         sync_transport::initiate(self.store.clone(), &connection).await
     }
 
-    async fn connect(&self, addr: EndpointAddr, alpn: &[u8]) -> Result<iroh::endpoint::Connection> {
-        let id = addr.id;
-        timeout(CONNECT_TIMEOUT, self.router.endpoint().connect(addr, alpn))
+    /// Read-only access to the files of a paired device.
+    pub fn peer_backend(&self, peer: impl Into<EndpointAddr>) -> IrohPeerBackend {
+        let endpoint = self.router.endpoint().clone();
+        IrohPeerBackend::new(endpoint, peer.into(), self.peer_priority)
+    }
+
+    /// Download an asset from a paired device into the cache.
+    pub async fn fetch_blob(
+        &self,
+        peer: impl Into<EndpointAddr>,
+        asset: &AudioAsset,
+    ) -> Result<PathBuf> {
+        let backend = self.peer_backend(peer);
+        let cache = self.storage.cache();
+        backend
+            .download_to_cache(asset, &asset.blake3, &cache)
             .await
-            .map_err(|_| DsotError::Network(format!("timed out connecting to {id}")))?
-            .map_err(network_error)
+    }
+
+    async fn connect(&self, addr: EndpointAddr, alpn: &[u8]) -> Result<Connection> {
+        connect(self.router.endpoint(), addr, alpn, CONNECT_TIMEOUT).await
     }
 
     /// Stop serving and close all connections.
-    pub async fn shutdown(self) -> Result<()> {
+    pub async fn shutdown(&self) -> Result<()> {
         self.router.shutdown().await.map_err(network_error)
     }
+}
+
+async fn connect(
+    endpoint: &Endpoint,
+    addr: EndpointAddr,
+    alpn: &[u8],
+    limit: Duration,
+) -> Result<Connection> {
+    let id = addr.id;
+    timeout(limit, endpoint.connect(addr, alpn))
+        .await
+        .map_err(|_| DsotError::Network(format!("timed out connecting to {id}")))?
+        .map_err(network_error)
 }
 
 #[cfg(test)]

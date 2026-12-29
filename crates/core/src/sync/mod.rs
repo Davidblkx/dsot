@@ -32,6 +32,7 @@ mod session;
 
 pub use cell::{CellValue, DELETED_COLUMN, SyncCell};
 pub use error::SyncError;
+pub(crate) use hlc::civil_from_days;
 pub use hlc::{DEFAULT_MAX_DRIFT_MS, Hlc, HlcClock, SystemTimeSource, TimeSource};
 pub use node_id::NodeId;
 pub use protocol::{

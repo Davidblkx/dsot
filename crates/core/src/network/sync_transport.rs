@@ -2,21 +2,18 @@
 
 use std::time::Duration;
 
-use iroh::endpoint::{Connection, ConnectionError, RecvStream, SendStream, VarInt};
+use iroh::endpoint::{Connection, RecvStream, SendStream};
 use iroh::protocol::{AcceptError, ProtocolHandler};
 use tokio::time::timeout;
 
+use super::auth::{CLOSE_OK, PeerGuard, was_rejected};
 use super::framing::{MAX_FRAME_BYTES, recv_frame, send_frame};
-use super::{EventSender, NodeEvent, network_error};
+use super::{NodeEvent, network_error};
 use crate::error::{DsotError, Result};
 use crate::storage::SharedStore;
 use crate::sync::{SyncChannel, SyncMessage, SyncSession, SyncStats};
 
 pub const SYNC_ALPN: &[u8] = b"/dsot/sync/1";
-
-/// Application close codes.
-pub(super) const CLOSE_OK: VarInt = VarInt::from_u32(0);
-const CLOSE_UNAUTHORIZED: VarInt = VarInt::from_u32(401);
 
 /// Longest silence tolerated from a peer in the middle of a session.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -60,10 +57,7 @@ pub(super) async fn initiate(store: SharedStore, connection: &Connection) -> Res
         Ok(stats)
     }
     .await;
-    let rejected = matches!(
-        connection.close_reason(),
-        Some(ConnectionError::ApplicationClosed(close)) if close.error_code == CLOSE_UNAUTHORIZED
-    );
+    let rejected = was_rejected(connection);
     connection.close(CLOSE_OK, b"done");
     if rejected {
         let peer = connection.remote_id().to_string();
@@ -83,21 +77,14 @@ async fn finish(channel: &mut IrohSyncChannel, connection: &Connection) {
 /// Accepts sync sessions from paired devices only.
 #[derive(Debug, Clone)]
 pub(super) struct SyncProtocolHandler {
-    pub(super) store: SharedStore,
-    pub(super) events: EventSender,
+    pub(super) guard: PeerGuard,
 }
 
 impl SyncProtocolHandler {
-    async fn is_paired(&self, endpoint_id: String) -> Result<bool> {
-        self.store
-            .with_async(move |store| Ok(!store.library().devices_by_endpoint(&endpoint_id)?.is_empty()))
-            .await
-    }
-
     async fn serve(&self, connection: &Connection) -> Result<SyncStats> {
         let (send, recv) = connection.accept_bi().await.map_err(network_error)?;
         let mut channel = IrohSyncChannel::new(send, recv);
-        let result = SyncSession::new(self.store.clone())
+        let result = SyncSession::new(self.guard.store.clone())
             .accept(&mut channel)
             .await;
         if result.is_err() {
@@ -110,10 +97,8 @@ impl SyncProtocolHandler {
 impl ProtocolHandler for SyncProtocolHandler {
     async fn accept(&self, connection: Connection) -> std::result::Result<(), AcceptError> {
         let peer = connection.remote_id().to_string();
-        if !self.is_paired(peer.clone()).await.map_err(AcceptError::from_err)? {
-            log::warn!("rejected sync from unpaired device {peer}");
-            connection.close(CLOSE_UNAUTHORIZED, b"not paired");
-            let _ = self.events.send(NodeEvent::PeerRejected { peer });
+        let admitted = self.guard.admit(&connection).await;
+        if !admitted.map_err(AcceptError::from_err)? {
             return Ok(());
         }
         let result = self.serve(&connection).await;
@@ -131,7 +116,7 @@ impl ProtocolHandler for SyncProtocolHandler {
                 }
             }
         };
-        let _ = self.events.send(event); // nobody listening is fine
+        let _ = self.guard.events.send(event); // nobody listening is fine
         Ok(())
     }
 }
