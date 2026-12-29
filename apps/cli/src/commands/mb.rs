@@ -44,7 +44,7 @@ impl From<Kind> for CatalogKind {
 }
 
 pub async fn run(command: MbCommand, context: &Context) -> Result<()> {
-    let provider = LiveProvider::new(context.config.musicbrainz.contact.as_deref())?;
+    let provider = LiveProvider::new(&context.config.musicbrainz)?;
     match command {
         MbCommand::Search { kind, query, limit } => {
             let hits = musicbrainz::search(&provider, kind.into(), &query, limit).await?;

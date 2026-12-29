@@ -1,0 +1,117 @@
+//! Compares names the way people do.
+
+/// Lowercase words without diacritics and punctuation, separated by one space.
+/// Names made only of punctuation are kept.
+pub(crate) fn normalize(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    for c in text.chars().flat_map(char::to_lowercase) {
+        match c {
+            '&' => plain.push_str(" and "),
+            '\'' | '’' | '‘' | '`' => {} // "don't" is one word
+            '\u{300}'..='\u{36f}' => {}  // combining marks
+            c if c.is_alphanumeric() => match fold(c) {
+                Some(ascii) => plain.push_str(ascii),
+                None => plain.push(c),
+            },
+            _ => plain.push(' '),
+        }
+    }
+    let words: Vec<_> = plain.split_whitespace().collect();
+    if words.is_empty() {
+        return text.trim().to_lowercase();
+    }
+    words.join(" ")
+}
+
+/// The base letters of a lowercase Latin letter with a diacritic.
+fn fold(c: char) -> Option<&'static str> {
+    Some(match c {
+        'à'..='å' | 'ā' | 'ă' | 'ą' | 'ǎ' | 'ạ' | 'ả' | 'ấ' | 'ầ' => "a",
+        'æ' => "ae",
+        'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => "c",
+        'ď' | 'đ' | 'ð' => "d",
+        'è'..='ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' | 'ẹ' | 'ế' | 'ề' => "e",
+        'ĝ' | 'ğ' | 'ġ' | 'ģ' => "g",
+        'ĥ' | 'ħ' => "h",
+        'ì'..='ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' | 'ǐ' => "i",
+        'ĵ' => "j",
+        'ķ' => "k",
+        'ĺ' | 'ļ' | 'ľ' | 'ł' => "l",
+        'ñ' | 'ń' | 'ņ' | 'ň' => "n",
+        'ò'..='ö' | 'ø' | 'ō' | 'ŏ' | 'ő' | 'ơ' | 'ǒ' | 'ộ' | 'ố' => "o",
+        'œ' => "oe",
+        'ŕ' | 'ŗ' | 'ř' => "r",
+        'ś' | 'ŝ' | 'ş' | 'š' | 'ș' => "s",
+        'ß' => "ss",
+        'ţ' | 'ť' | 'ŧ' | 'ț' => "t",
+        'þ' => "th",
+        'ù'..='ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' | 'ư' | 'ǔ' => "u",
+        'ŵ' => "w",
+        'ý' | 'ÿ' | 'ŷ' => "y",
+        'ź' | 'ż' | 'ž' => "z",
+        _ => return None,
+    })
+}
+
+/// How alike two names are, from 0 to 1, by the edits between them.
+pub(crate) fn similarity(a: &str, b: &str) -> f32 {
+    let (a, b) = (normalize(a), normalize(b));
+    let (a, b): (Vec<_>, Vec<_>) = (a.chars().collect(), b.chars().collect());
+    let longest = a.len().max(b.len());
+    if longest == 0 {
+        return 1.0;
+    }
+    1.0 - ratio(levenshtein(&a, &b), longest)
+}
+
+/// Names are short enough that this is exact.
+pub(crate) fn ratio(part: usize, whole: usize) -> f32 {
+    let float = |n: usize| f32::from(u16::try_from(n).unwrap_or(u16::MAX));
+    float(part) / float(whole.max(1))
+}
+
+fn levenshtein(a: &[char], b: &[char]) -> usize {
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, left) in a.iter().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, right) in b.iter().enumerate() {
+            let replaced = diagonal + usize::from(left != right);
+            diagonal = row[j + 1];
+            row[j + 1] = replaced.min(diagonal + 1).min(row[j] + 1);
+        }
+    }
+    row[b.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spelling_variants_are_equal() {
+        for (a, b) in [
+            ("Sigur Rós", "sigur ros"),
+            ("Ágætis byrjun", "Agaetis  Byrjun"),
+            ("Don’t Give Up!", "Dont give up"),
+            ("Simon & Garfunkel", "Simon and Garfunkel"),
+            ("AC/DC", "ac dc"),
+            ("e\u{301}te\u{301}", "été"),
+        ] {
+            assert_eq!(normalize(a), normalize(b));
+        }
+        assert_eq!(normalize(" ( ) "), "( )");
+        assert_eq!(normalize("東京 事変"), "東京 事変");
+    }
+
+    #[test]
+    fn similarity_reflects_the_number_of_edits() {
+        let chars = |text: &str| text.chars().collect::<Vec<_>>();
+        assert_eq!(levenshtein(&chars("kitten"), &chars("sitting")), 3);
+        assert_eq!(levenshtein(&chars(""), &chars("abc")), 3);
+        assert_eq!(similarity("Trust", "TRUST"), 1.0);
+        assert_eq!(similarity("", ""), 1.0);
+        assert_eq!(similarity("abc", ""), 0.0);
+        assert_eq!(similarity("abcd", "abcx"), 0.75);
+    }
+}

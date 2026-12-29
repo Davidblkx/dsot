@@ -99,7 +99,14 @@ fn local_volume(
     entry: &Value,
     warnings: &mut Vec<ConfigWarning>,
 ) -> Option<LocalVolumeConfig> {
-    const KEYS: &[&str] = &["path", "priority", "mode", "layout", "advertise_to_peers"];
+    const KEYS: &[&str] = &[
+        "path",
+        "priority",
+        "mode",
+        "layout",
+        "advertise_to_peers",
+        "no_metadata",
+    ];
     let prefix = format!("storage.local.{name}.");
     unknown_keys(entry, KEYS, &prefix, warnings);
     let is_default = name == DEFAULT_VOLUME;
@@ -119,6 +126,9 @@ fn local_volume(
         &mut volume.advertise_to_peers,
         boolean,
     );
+    volume.no_metadata = false;
+    fields.set("no_metadata", &mut volume.no_metadata, boolean);
+    volume.no_metadata |= volume.mode == StorageMode::ReadOnly;
     if volume.path.as_os_str().is_empty() {
         let invalid = !entry.get("path").is_none(); // already reported
         if !is_default && !invalid {
@@ -144,6 +154,7 @@ fn s3_backend(
         "priority",
         "mode",
         "path_style",
+        "no_metadata",
         "access_key_id",
         "secret_access_key",
     ];
@@ -162,6 +173,7 @@ fn s3_backend(
     fields.set("priority", &mut backend.priority, integer);
     fields.set("mode", &mut backend.mode, storage_mode);
     fields.set("path_style", &mut backend.path_style, boolean);
+    fields.set("no_metadata", &mut backend.no_metadata, boolean);
     fields.set("access_key_id", &mut backend.access_key_id, secret);
     fields.set("secret_access_key", &mut backend.secret_access_key, secret);
     if backend.bucket.is_empty() && entry.get("bucket").is_none() {

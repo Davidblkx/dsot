@@ -11,9 +11,11 @@ use std::future::Future;
 use music_brainz::entities as mb;
 use music_brainz::error::MusicBrainzError;
 
+pub(crate) use import::{formats, group_type, position};
 pub use import::{import_artist, import_recording, import_release, import_release_group};
 pub use search::{CatalogKind, SearchHit, search};
 
+use crate::config::MusicBrainzConfig;
 use crate::error::Result;
 use crate::model::Mbid;
 
@@ -36,10 +38,16 @@ pub trait MusicBrainzProvider: Send + Sync {
 pub struct LiveProvider(());
 
 impl LiveProvider {
-    /// `contact` is sent in the User-Agent, as MusicBrainz requires. Only the
-    /// first call in a process sets it.
-    pub fn new(contact: Option<&str>) -> Result<Self> {
-        let contact = contact.unwrap_or(DEFAULT_CONTACT);
+    /// The contact is sent in the User-Agent, as MusicBrainz requires. Only the
+    /// first call in a process applies the configuration.
+    pub fn new(config: &MusicBrainzConfig) -> Result<Self> {
+        if let Some(url) = &config.base_url {
+            match music_brainz::init_base_url(url) {
+                Ok(()) | Err(MusicBrainzError::BaseUrlAlreadyInitialized) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        let contact = config.contact.as_deref().unwrap_or(DEFAULT_CONTACT);
         match music_brainz::init_user_agent("dsot", crate::CORE_VERSION, contact) {
             Ok(()) | Err(MusicBrainzError::UserAgentAlreadyInitialized) => Ok(Self(())),
             Err(error) => Err(error.into()),
@@ -62,6 +70,7 @@ impl MusicBrainzProvider for LiveProvider {
         let mut lookup = mb::Release::lookup(&mbid.to_string());
         lookup
             .inc_artists()
+            .inc_artist_credits()
             .inc_release_groups()
             .inc_labels()
             .inc_media()

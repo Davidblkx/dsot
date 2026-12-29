@@ -114,7 +114,7 @@ Solidify local music file management so DSOT is genuinely pleasant to organize a
       - **Album title similarity** (0.25): normalized Levenshtein/token similarity.
       - **Artist similarity** (0.15): normalized comparison against release/release-group artist credit.
       - **Track order & title/duration alignment** (0.30): pair each group track with the corresponding release track by `(disc, position)` (or sequential index if tags lack disc/track numbers), scoring normalized title similarity + duration match within ±3 seconds.
-  - Accept automatically iff `best.score >= options.min_confidence` (default `0.85`) AND `(best.score - second_best.score) >= 0.05` (or single candidate).
+  - Accept automatically iff `best.score >= options.min_confidence` (default `0.85`) AND `(best.score - second_best.score) >= 0.05` (or single candidate). Candidates that are pressings of the same album do not count as second best; one of them is chosen by barcode, date, then earliest release.
 - **4.3 Import Pipeline (`pipeline.rs`):**
   - `ImportOptions`: `target_volume` (default `"default"`), `mode: Copy | Move`, `write_tags: bool`, `dry_run: bool`, `as_is: bool`, `explicit_release_id: Option<String>`, `min_confidence: f32`, `offline: bool`.
   - For each `AlbumGroup`:

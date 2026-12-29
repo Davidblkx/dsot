@@ -27,6 +27,7 @@ pub(super) const FIELDS: &[(&str, FieldKind)] = &[
     ("network.relay_urls", FieldKind::List),
     ("network.peer_priority", FieldKind::Integer),
     ("musicbrainz.contact", FieldKind::Text),
+    ("musicbrainz.base_url", FieldKind::Text),
     ("storage.cache_max_bytes", FieldKind::Integer),
     ("storage.cache_priority", FieldKind::Integer),
 ];
@@ -58,6 +59,11 @@ pub(super) fn apply(
         "musicbrainz.contact",
         &mut config.musicbrainz.contact,
         |v| non_empty_text(v).map(Some),
+    );
+    fields.set(
+        "musicbrainz.base_url",
+        &mut config.musicbrainz.base_url,
+        |v| http_url(v).map(Some),
     );
 
     storage::apply(config, &raw, env, warnings);

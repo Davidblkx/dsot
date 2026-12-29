@@ -1,4 +1,5 @@
 use crate::error::Result;
+use crate::utils::base_url::get_base_url;
 
 /// Trait for search queries, used to build search queries for the MusicBrainz API.
 pub trait SearchQuery {
@@ -13,7 +14,8 @@ pub fn build_url<T: SearchQuery>(query: &T) -> Result<url::Url> {
     let query_value = urlencoding::encode(query.query_value());
 
     let url_str = format!(
-        "https://musicbrainz.org/ws/2/{}?query={}&limit={}&offset={}&fmt=json",
+        "{}/ws/2/{}?query={}&limit={}&offset={}&fmt=json",
+        get_base_url(),
         query.target(),
         query_value,
         query.limit(),

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::EntityId;
+use crate::storage::is_blake3;
 
 lossless_enum! {
     /// Kind of storage holding a copy.
@@ -41,5 +42,17 @@ impl FileLocation {
             locator: locator.into(),
             deleted: false,
         }
+    }
+
+    /// The content that is there, if the locator says so. It differs from the
+    /// asset when that got new tags after it was copied.
+    pub fn content(&self) -> Option<&str> {
+        let name = self.locator.rsplit('/').next();
+        name.filter(|name| is_blake3(name))
+    }
+
+    /// Whether the copy is of this content, as far as known.
+    pub fn holds(&self, blake3: &str) -> bool {
+        self.content().is_none_or(|content| content == blake3)
     }
 }

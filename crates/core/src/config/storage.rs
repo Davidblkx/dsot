@@ -100,6 +100,9 @@ pub struct LocalVolumeConfig {
     pub layout: String,
     /// Offer the files of this volume to paired devices.
     pub advertise_to_peers: bool,
+    /// Never write tags into the files of this volume. Always the case for
+    /// read-only volumes.
+    pub no_metadata: bool,
 }
 
 impl LocalVolumeConfig {
@@ -110,6 +113,7 @@ impl LocalVolumeConfig {
             mode,
             layout: DEFAULT_LAYOUT.to_string(),
             advertise_to_peers: true,
+            no_metadata: matches!(mode, StorageMode::ReadOnly),
         }
     }
 }
@@ -127,6 +131,9 @@ pub struct S3BackendConfig {
     pub mode: StorageMode,
     /// Put the bucket name in the path instead of the host name.
     pub path_style: bool,
+    /// Keep files with a copy here as they are: writing tags would change
+    /// their content hash, so the copy would no longer be one.
+    pub no_metadata: bool,
     pub access_key_id: Option<Secret>,
     pub secret_access_key: Option<Secret>,
 }
@@ -141,6 +148,7 @@ impl S3BackendConfig {
             priority: 100,
             mode: StorageMode::Managed,
             path_style: false,
+            no_metadata: true,
             access_key_id: None,
             secret_access_key: None,
         }

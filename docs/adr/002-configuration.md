@@ -48,8 +48,8 @@ To avoid the all-or-nothing fallback bug from `main`:
   - `device.name` (human-friendly device label, defaulting to hostname)
   - `log.level`, `log.file`
   - `network.enabled`, `network.lazy`, `network.headless` (always-on home node behavior), `network.relay_urls` (optional list of self-hosted `iroh-relay` URLs; defaults to Iroh's public relays when empty), `network.relay_enabled` (set to `false` for LAN-only operation without relays or public address lookup)
-  - `musicbrainz.contact` (contact email/URL for the required `User-Agent`)
-  - `storage.*` local volumes, cache limits, and S3 credentials (see ADR 004)
+  - `musicbrainz.contact` (contact email/URL for the required `User-Agent`), `musicbrainz.base_url` (another server with the MusicBrainz API, such as a mirror)
+  - `storage.*` local volumes, cache limits, and S3 credentials (see ADR 004); `no_metadata` per storage (see ADR 005)
 - **Synced library state (SQLite `sync_cells` — synced across paired devices):**
   - Library metadata, paired device registry (`EndpointId` + label), catalog entities, inbox items, playlists, and library-wide preferences.
 

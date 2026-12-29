@@ -10,6 +10,9 @@ pub struct Recording {
     pub title: String,
     pub duration_ms: Option<u64>,
     pub isrc: Option<String>,
+    /// Known without a release; recordings on a release may leave it empty.
+    #[serde(default)]
+    pub artist_id: Option<EntityId>,
     #[serde(default)]
     pub deleted: bool,
 }
@@ -22,6 +25,7 @@ impl Recording {
             title: title.into(),
             duration_ms: None,
             isrc: None,
+            artist_id: None,
             deleted: false,
         }
     }

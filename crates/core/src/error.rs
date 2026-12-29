@@ -81,6 +81,15 @@ pub enum DsotError {
     #[error("storage \"{0}\" is read-only")]
     StorageReadOnly(String),
 
+    #[error("storage \"{0}\" does not allow writing tags (`no_metadata`)")]
+    StorageNoMetadata(String),
+
+    #[error("cannot import: {0}")]
+    Import(String),
+
+    #[error("cannot write tags to {}: {message}", path.display())]
+    TagWrite { path: PathBuf, message: String },
+
     #[error("storage \"{name}\" is unavailable: {reason}")]
     StorageUnavailable { name: String, reason: String },
 

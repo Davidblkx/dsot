@@ -87,6 +87,8 @@ impl Default for NetworkConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
 pub struct MusicBrainzConfig {
     pub contact: Option<String>,
+    /// Server to use instead of musicbrainz.org.
+    pub base_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]

@@ -33,14 +33,22 @@ pub(super) fn link(
         (None, Some(_)) => file_name.to_string(),
         (None, None) => return Ok(None),
     };
-    let release = match &tags.album {
-        Some(album) => Some(find_or_create_release(library, tags, album)?),
-        None => {
-            if let Some(name) = &tags.artist {
-                find_or_create_artist(library, name, tags.artist_mbid)?;
-            }
-            None
+    let (release, artist_id) = match (&tags.album, &tags.artist) {
+        (Some(album), name) => {
+            let release = find_or_create_release(library, tags, album)?;
+            let artist = album_artist(library, &release)?;
+            // Anyone else, such as a guest, is only known by the file's tag.
+            let artist = artist.filter(|artist| {
+                let is_named = |name: &String| same(name, &artist.name);
+                name.as_ref().is_some_and(is_named) && compatible(artist.mbid, tags.artist_mbid)
+            });
+            (Some(release), artist.map(|artist| artist.id))
         }
+        (None, Some(name)) => {
+            let artist = find_or_create_artist(library, name, tags.artist_mbid)?;
+            (None, Some(artist.id))
+        }
+        (None, None) => (None, None),
     };
     if let Some(release) = &release
         && let Some(recording) = find_on_release(library, release, tags, &title)?
@@ -52,6 +60,7 @@ pub(super) fn link(
         mbid: tags.recording_mbid,
         isrc: tags.isrc.clone(),
         duration_ms: asset.duration_ms,
+        artist_id,
         ..Recording::new(title.as_str())
     };
     library.put(&recording)?;
@@ -67,6 +76,13 @@ pub(super) fn link(
         })?;
     }
     Ok(Some(recording.id))
+}
+
+fn album_artist(library: &LibraryService<'_>, release: &Release) -> Result<Option<Artist>> {
+    match library.get::<ReleaseGroup>(release.release_group_id)? {
+        Some(group) => library.get(group.artist_id),
+        None => Ok(None),
+    }
 }
 
 /// Queue a file nothing is known about, once. Only its name is synced, not
@@ -130,6 +146,9 @@ fn find_or_create_release(
     }
     let release = Release {
         mbid: tags.release_mbid,
+        release_date: tags.date.clone(),
+        barcode: tags.barcode.clone(),
+        label: tags.label.clone(),
         ..Release::new(group.id, album)
     };
     library.put(&release)?;
@@ -195,12 +214,12 @@ fn next_position(library: &LibraryService<'_>, release: &Release, disc: u32) -> 
     Ok(last.saturating_add(1))
 }
 
-fn same(a: &str, b: &str) -> bool {
+pub(crate) fn same(a: &str, b: &str) -> bool {
     a.trim().to_lowercase() == b.trim().to_lowercase()
 }
 
 /// Different MBIDs mean different entities, whatever their names.
-fn compatible(a: Option<Mbid>, b: Option<Mbid>) -> bool {
+pub(crate) fn compatible(a: Option<Mbid>, b: Option<Mbid>) -> bool {
     match (a, b) {
         (Some(a), Some(b)) => a == b,
         _ => true,

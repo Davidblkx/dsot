@@ -136,7 +136,16 @@ dsot file fetch <ASSET_ID>               # from the best available device or buc
 dsot file pin <ASSET_ID>                 # keep it available offline
 dsot file sync-to player --pinned        # copy to a managed volume or bucket
 dsot file cache prune
+
+dsot file import ~/Downloads --dry-run   # match folders of albums to MusicBrainz releases
+dsot file import ~/Downloads             # copy them into the default volume (or --move)
+dsot inbox list                          # albums without a certain match; then:
+dsot file import <DIR> --mbid <RELEASE>  # choose the release, or --as-is to trust the tags
+dsot file organize --dry-run             # rename files after the library and the layout
+dsot file write-tags --volume default    # write the library's metadata into the files
 ```
+
+Tags are only written when you ask for it. Set `no_metadata = true` on a storage to protect its files from that; it is the default for S3 storages.
 
 Add `--json` to any command for scripting, and run `dsot config init` for a commented configuration file.
 

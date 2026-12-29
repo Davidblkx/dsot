@@ -1,4 +1,5 @@
 use crate::error::Result;
+use crate::utils::base_url::get_base_url;
 
 pub trait EntityLookup {
     fn target(&self) -> &'static str;
@@ -10,7 +11,8 @@ pub trait EntityLookup {
 pub fn build_url<T: EntityLookup>(lookup: &T) -> Result<url::Url> {
     let includes = lookup.includes().join("+");
     let url_str = format!(
-        "https://musicbrainz.org/ws/2/{}/{}?inc={}&fmt=json",
+        "{}/ws/2/{}/{}?inc={}&fmt=json",
+        get_base_url(),
         lookup.target(),
         lookup.mbid(),
         includes

@@ -122,6 +122,23 @@ fn identifiers_take_precedence_over_names() {
 }
 
 #[test]
+fn files_without_an_album_are_linked_to_their_artist() {
+    let device = Device::new();
+    let tags = [
+        (ItemKey::TrackTitle, "Canada"),
+        (ItemKey::TrackArtist, "Low"),
+    ];
+    let path = device.volume("music").join("single.wav");
+    audio::write(&path, &audio::wav(1), &tags);
+    device.scan();
+    let artist = device.list::<Artist>().remove(0);
+    let recording = device.list::<Recording>().remove(0);
+    assert_eq!(recording.artist_id, Some(artist.id));
+    let assets = device.with(|s| s.library().assets_of_artist(artist.id));
+    assert_eq!(assets, [device.asset()]);
+}
+
+#[test]
 fn untagged_files_are_queued_once_without_their_path() {
     let device = Device::new();
     let path = device.volume("music").join("private folder/take 1.wav");

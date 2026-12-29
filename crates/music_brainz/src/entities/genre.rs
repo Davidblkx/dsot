@@ -46,13 +46,13 @@ impl GenreListRequest {
     }
 
     pub fn build_url(&self) -> Result<url::Url> {
-        let base_url = "https://musicbrainz.org/ws/2/genre/all?fmt=json";
+        let base_url = format!("{}/ws/2/genre/all?fmt=json", crate::utils::base_url::get_base_url());
 
         let url_str = match (self.offset, self.count) {
             (Some(offset), Some(count)) => format!("{}&offset={}&limit={}", base_url, offset, count),
             (Some(offset), None) => format!("{}&offset={}", base_url, offset),
             (None, Some(count)) => format!("{}&limit={}", base_url, count),
-            _ => base_url.to_string(),
+            _ => base_url,
         };
 
         let url = url::Url::parse(&url_str)?;

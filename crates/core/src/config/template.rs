@@ -41,6 +41,8 @@ relay_urls = []
 [musicbrainz]
 # E-mail or URL sent in the User-Agent, as required by MusicBrainz.
 # contact = "you@example.com"
+# Another server with the same API, such as a mirror.
+# base_url = "https://musicbrainz.org"
 
 [storage]
 # Sources of an audio file are tried by ascending priority: by default local
@@ -61,6 +63,8 @@ relay_urls = []
 # layout = "{artist}/{album}/{disc}-{track:02} - {title}.{ext}"
 # Set to false for volumes that are often away, like a music player.
 # advertise_to_peers = true
+# Set to true to never write tags into the files of a managed volume.
+# no_metadata = false
 
 # S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, MinIO…):
 # [storage.s3.cloud]
@@ -71,6 +75,8 @@ relay_urls = []
 # priority = 100
 # mode = "managed"
 # path_style = false
+# Writing tags changes a file, so files with a copy here are left alone.
+# no_metadata = true
 # Credentials can also be set with DSOT_S3_CLOUD_ACCESS_KEY_ID and
 # DSOT_S3_CLOUD_SECRET_ACCESS_KEY.
 # access_key_id = ""

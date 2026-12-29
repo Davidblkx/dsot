@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{AssetProblem, SyncToReport, delete};
 use crate::error::Result;
 use crate::files::{FileBackend, LocalStorage};
-use crate::model::{AudioAsset, BackendKind, LocalFileSource};
+use crate::model::{AudioAsset, BackendKind, FileLocation, LocalFileSource};
 use crate::storage::LibraryService;
 
 pub(super) async fn delete_orphans(
@@ -90,10 +90,31 @@ impl Place<'_> {
         let locations = library.locations_in(&self.kind, &self.name)?.into_iter();
         locations
             .map(|location| {
-                let asset = library.get::<AudioAsset>(location.asset_id)?;
-                Ok((location.locator, asset.map(|asset| asset.blake3)))
+                let content = self.content_at(library, &location)?;
+                Ok((location.locator, content))
             })
             .collect()
+    }
+
+    fn content_at(
+        &self,
+        library: &LibraryService<'_>,
+        location: &FileLocation,
+    ) -> Result<Option<String>> {
+        let Some(asset) = library.get::<AudioAsset>(location.asset_id)? else {
+            return Ok(None);
+        };
+        let Some(old) = location.content().filter(|old| *old != asset.blake3) else {
+            return Ok(Some(asset.blake3));
+        };
+        // The asset got new tags since. The old version can go once the new
+        // one is here, unless it became an asset of its own.
+        let current = library.locations_by_blake3(&asset.blake3)?;
+        let is_replaced = current
+            .iter()
+            .any(|l| l.backend_kind == self.kind && l.backend_ref == self.name);
+        let is_known = library.find_asset_by_blake3(old)?.is_some();
+        Ok((is_known || !is_replaced).then(|| old.to_string()))
     }
 
     /// Whether the content is safely stored elsewhere. The cache does not

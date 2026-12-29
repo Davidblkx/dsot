@@ -1,0 +1,98 @@
+//! Release metadata from online catalogs, independent of which one it is.
+//!
+//! The importer only knows [`CatalogProvider`], so another catalog can be
+//! added without changing how files are matched and stored.
+
+mod musicbrainz;
+mod persist;
+pub(crate) mod text;
+
+use serde::Serialize;
+
+pub use musicbrainz::MusicBrainzCatalogProvider;
+pub use persist::{PersistedRelease, save_catalog_release};
+
+use crate::error::Result;
+use crate::files::BoxFuture;
+use crate::model::{Mbid, ReleaseGroupType};
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CatalogArtist {
+    pub mbid: Option<Mbid>,
+    pub name: String,
+    pub sort_name: Option<String>,
+    pub disambiguation: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CatalogReleaseGroup {
+    pub mbid: Option<Mbid>,
+    pub title: String,
+    /// `None` if the catalog does not say.
+    pub primary_type: Option<ReleaseGroupType>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CatalogRecording {
+    pub mbid: Option<Mbid>,
+    pub title: String,
+    /// `None` if it is the artist of the release.
+    pub artist: Option<CatalogArtist>,
+    pub duration_ms: Option<u64>,
+    pub isrc: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CatalogTrack {
+    pub mbid: Option<Mbid>,
+    pub disc_number: u32,
+    pub position: u32,
+    pub title: String,
+    pub recording: CatalogRecording,
+}
+
+/// A release with its complete track list.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CatalogRelease {
+    /// Identifies the release at its provider.
+    pub external_id: String,
+    pub mbid: Option<Mbid>,
+    pub title: String,
+    pub artist: CatalogArtist,
+    pub release_group: CatalogReleaseGroup,
+    pub release_date: Option<String>,
+    pub barcode: Option<String>,
+    pub format: Option<String>,
+    pub label: Option<String>,
+    pub tracks: Vec<CatalogTrack>,
+}
+
+/// A search result.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CatalogReleaseSummary {
+    pub external_id: String,
+    pub title: String,
+    pub artist: Option<String>,
+    pub release_date: Option<String>,
+    pub track_count: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CatalogSearchQuery {
+    pub album: String,
+    pub artist: Option<String>,
+    pub limit: u32,
+}
+
+/// An online catalog of releases.
+pub trait CatalogProvider: Send + Sync {
+    fn name(&self) -> &str;
+
+    /// Releases like the wanted one, best match first.
+    fn search_releases<'a>(
+        &'a self,
+        query: &'a CatalogSearchQuery,
+    ) -> BoxFuture<'a, Result<Vec<CatalogReleaseSummary>>>;
+
+    fn lookup_release<'a>(&'a self, external_id: &'a str) -> BoxFuture<'a, Result<CatalogRelease>>;
+}

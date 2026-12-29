@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use dsot_core::model::{
-    Artist, ArtistAlias, AudioAsset, AudioCodec, BackendKind, EntityId, FileLocation,
+    Artist, ArtistAlias, AudioAsset, AudioCodec, BackendKind, EntityId, FileLocation, Recording,
 };
 use dsot_core::storage::{
     ColumnKind, ColumnProjector, ColumnSpec, DsotStore, LibraryEntity, SharedStore, TableProjector,
@@ -407,6 +407,46 @@ async fn milestone_1_devices_relay_file_metadata() {
     let assets: Vec<AudioAsset> = c.with(|s| s.library().list()).unwrap();
     let locations: Vec<FileLocation> = c.with(|s| s.library().list()).unwrap();
     assert_eq!((assets, locations), (vec![asset], vec![location]));
+}
+
+/// Turn the recordings of a store into those of Milestone 1 and 2.
+fn downgrade_recordings(store: &SharedStore) {
+    let columns: Vec<_> = Recording::COLUMNS
+        .iter()
+        .copied()
+        .filter(|column| column.name != "artist_id")
+        .collect();
+    store
+        .with(|s| {
+            s.upgrade_schema(
+                "DROP INDEX idx_recordings_artist_id;
+                 ALTER TABLE recordings DROP COLUMN artist_id;",
+                vec![Arc::new(ColumnProjector::new("recordings", &columns))],
+            )
+        })
+        .unwrap();
+}
+
+#[tokio::test]
+async fn milestone_2_devices_relay_the_artist_of_a_recording() {
+    let lab = Lab::new();
+    let (a, old, c) = (lab.peer(1), lab.peer(2), lab.peer(3));
+    downgrade_recordings(&old);
+    let artist = Artist::new("Low");
+    let recording = Recording {
+        artist_id: Some(artist.id),
+        ..Recording::new("Canada")
+    };
+    put(&a, &artist);
+    put(&a, &recording);
+
+    sync(&a, &old).await;
+    assert_eq!(query(&old, "SELECT title FROM recordings"), ["Canada"]);
+    sync(&c, &old).await;
+    assert_eq!(root(&a), root(&old));
+    assert_eq!(root(&a), root(&c));
+    let recordings: Vec<Recording> = c.with(|s| s.library().list()).unwrap();
+    assert_eq!(recordings, [recording]);
 }
 
 #[tokio::test]

@@ -117,7 +117,8 @@ pub async fn show(id: EntityId, context: &Context, session: &FileSession) -> Res
     let (asset, pinned, files, locations, devices) = session.with_library(|library| {
         let asset: AudioAsset = library.require(id)?;
         let files = library.local_files_by_blake3(&asset.blake3)?;
-        let locations = library.locations_of(id)?;
+        let mut locations = library.locations_of(id)?;
+        locations.retain(|location| location.holds(&asset.blake3));
         let devices: Vec<PairedDevice> = library.list()?;
         Ok((asset, library.is_pinned(id)?, files, locations, devices))
     })?;

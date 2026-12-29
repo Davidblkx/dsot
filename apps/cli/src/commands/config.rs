@@ -88,6 +88,10 @@ fn describe(config: &DsotConfig) -> String {
             "musicbrainz.contact",
             config.musicbrainz.contact.clone().unwrap_or_else(unset),
         ),
+        (
+            "musicbrainz.base_url",
+            config.musicbrainz.base_url.clone().unwrap_or_else(unset),
+        ),
     ]
     .map(|(key, value)| format!("{key} = {value}"))
     .into();
@@ -120,6 +124,7 @@ fn volume_fields(volume: &LocalVolumeConfig) -> Vec<(&'static str, String)> {
         ("mode", volume.mode.to_string()),
         ("layout", volume.layout.clone()),
         ("advertise_to_peers", volume.advertise_to_peers.to_string()),
+        ("no_metadata", volume.no_metadata.to_string()),
     ]
 }
 
@@ -138,6 +143,7 @@ fn s3_fields(backend: &S3BackendConfig) -> Vec<(&'static str, String)> {
         ("priority", backend.priority.to_string()),
         ("mode", backend.mode.to_string()),
         ("path_style", backend.path_style.to_string()),
+        ("no_metadata", backend.no_metadata.to_string()),
         ("access_key_id", secret(&backend.access_key_id)),
         ("secret_access_key", secret(&backend.secret_access_key)),
     ]

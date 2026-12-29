@@ -190,3 +190,21 @@ fn volume_paths_may_have_any_name() {
     let volume = &result.config.storage.local["my.disk"];
     assert_eq!(volume.path, PathBuf::from("/mnt/my disk"));
 }
+
+#[test]
+fn tags_are_only_written_where_it_is_safe() {
+    let result = load_with(
+        "[storage.local.archive]\npath = \"/a\"\nno_metadata = false\n\
+         [storage.local.player]\npath = \"/p\"\nmode = \"managed\"\n\
+         [storage.local.master]\npath = \"/m\"\nmode = \"managed\"\nno_metadata = true\n\
+         [storage.s3.cloud]\nbucket = \"b\"\n\
+         [storage.s3.scratch]\nbucket = \"b\"\nno_metadata = false\n",
+        &[],
+    );
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    let storage = &result.config.storage;
+    let local = |name: &str| storage.local[name].no_metadata;
+    assert!(local("archive") && local("master"));
+    assert!(!local("player") && !local(DEFAULT_VOLUME));
+    assert!(storage.s3["cloud"].no_metadata && !storage.s3["scratch"].no_metadata);
+}

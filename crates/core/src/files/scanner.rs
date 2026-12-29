@@ -174,7 +174,12 @@ impl VolumeScan<'_> {
             let mut library = store.library();
             let known = library.local_file(self.name, &rel_path)?;
             Ok(match known {
-                Some(file) if (file.mtime_ms, file.byte_size) == (mtime_ms, byte_size) => {
+                // Another device may have given the asset new tags, and so
+                // another hash. This copy is then indexed as its own asset.
+                Some(file)
+                    if (file.mtime_ms, file.byte_size) == (mtime_ms, byte_size)
+                        && library.has_seen_content(&file.blake3)? =>
+                {
                     // The volume may have been (un)advertised since.
                     self.storage
                         .update_advertisement(&mut library, &file.blake3)?;
@@ -265,11 +270,11 @@ fn index(library: &mut LibraryService<'_>, probe: AudioProbe, path: &Path) -> Re
     matcher::queue_unknown(library, asset.id, &name)
 }
 
-fn is_hidden(entry: &DirEntry) -> bool {
+pub(super) fn is_hidden(entry: &DirEntry) -> bool {
     entry.file_name().to_string_lossy().starts_with('.')
 }
 
-fn is_audio(path: &Path) -> bool {
+pub(super) fn is_audio(path: &Path) -> bool {
     let extension = path.extension().and_then(|ext| ext.to_str());
     extension.is_some_and(|ext| {
         EXTENSIONS
@@ -279,7 +284,7 @@ fn is_audio(path: &Path) -> bool {
 }
 
 /// Path below `root` with `/` separators on every platform.
-fn relative_path(root: &Path, path: &Path) -> Option<String> {
+pub(super) fn relative_path(root: &Path, path: &Path) -> Option<String> {
     let segments: Option<Vec<_>> = path
         .strip_prefix(root)
         .ok()?

@@ -25,6 +25,11 @@ pub enum MusicBrainzError {
     UserAgentNotInitialized,
     #[error("User agent already initialized")]
     UserAgentAlreadyInitialized,
+
+    #[error("Not a usable base URL: {0}")]
+    InvalidBaseUrl(String),
+    #[error("Base URL already initialized")]
+    BaseUrlAlreadyInitialized,
 }
 
 pub type Result<T> = std::result::Result<T, MusicBrainzError>;

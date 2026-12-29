@@ -3,18 +3,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use uuid::Uuid;
-
+use super::BlobCache;
 use super::backend::{BoxFuture, FileBackend, LOCAL_KIND, require_managed};
 use super::health::{StorageHealth, check_volume};
-use super::layout::{self, LayoutFields};
 use super::local::{LocalStorage, join_rel, mtime_ms};
 use super::marker::ensure_marker;
-use super::{BlobCache, hash};
+use super::naming;
+use super::placing::{Slot, Staged, find_slot, prune_empty_folders};
 use crate::config::{LocalVolumeConfig, StorageMode};
 use crate::error::{DsotError, Result};
-use crate::model::{Artist, AudioAsset, BackendKind, LocalFile, LocalFileSource, Recording};
-use crate::storage::LibraryService;
+use crate::model::{AudioAsset, BackendKind, LocalFile, LocalFileSource};
 
 /// A local volume as a target for copies.
 #[derive(Debug, Clone)]
@@ -47,20 +45,24 @@ impl LocalVolumeBackend {
                     let state = check_volume(&library, &backend.name, &backend.config)?;
                     StorageHealth::from(state).require(&backend.name)?;
                     ensure_marker(&mut library, &backend.name, &backend.config.path)?;
-                    let fields = layout_fields(&library, &asset)?;
-                    layout::render(&backend.config.layout, &fields).map_err(|message| {
-                        DsotError::Backend {
-                            name: backend.name.clone(),
-                            message,
-                        }
-                    })
+                    let fields = naming::fields_of(&library, &asset)?;
+                    naming::render(&backend.name, &backend.config, &fields)
                 }
             })
             .await?;
         // Copying can take long, so it happens without holding the store.
         let root = self.config.path.clone();
         let blake3 = asset.blake3.clone();
-        let placed = blocking(move || place(&root, &preferred, &blake3, &source)).await?;
+        let placed = blocking(move || {
+            Ok(match find_slot(&root, &preferred, &blake3)? {
+                Slot::Same(rel_path) => rel_path,
+                Slot::Free(rel_path) => {
+                    Staged::copy(&root, &source, &blake3)?.place(&rel_path)?;
+                    rel_path
+                }
+            })
+        })
+        .await?;
         self.storage
             .store()
             .with_async(move |store| {
@@ -119,13 +121,7 @@ impl LocalVolumeBackend {
             });
         }
         fs::remove_file(&path).map_err(DsotError::io(&path))?;
-        let mut folder = path.parent();
-        while let Some(empty) = folder.filter(|folder| *folder != self.config.path) {
-            if fs::remove_dir(empty).is_err() {
-                break; // not empty
-            }
-            folder = empty.parent();
-        }
+        prune_empty_folders(&self.config.path, &path);
         Ok(())
     }
 }
@@ -197,72 +193,4 @@ pub(super) async fn blocking<T: Send + 'static>(
             name: LOCAL_KIND.to_string(),
             message: error.to_string(),
         })?
-}
-
-/// What the catalog knows about an asset, for naming its file.
-fn layout_fields(library: &LibraryService<'_>, asset: &AudioAsset) -> Result<LayoutFields> {
-    let mut fields = LayoutFields {
-        disc: 1,
-        ext: asset.codec.file_extension().to_string(),
-        ..Default::default()
-    };
-    let recording = asset.recording_id.map(|id| library.get::<Recording>(id));
-    let Some(recording) = recording.transpose()?.flatten() else {
-        return Ok(fields);
-    };
-    if let Some((track, group)) = library.placement_of(&recording)? {
-        let artist = library.get::<Artist>(group.artist_id)?;
-        fields.artist = artist.map(|artist| artist.name);
-        fields.album = Some(group.title);
-        fields.disc = track.disc_number;
-        fields.track = track.position;
-        fields.title = Some(track.title);
-    } else {
-        fields.title = Some(recording.title);
-    }
-    Ok(fields)
-}
-
-/// Copy `source` into the volume and return its relative path. Existing files
-/// are never overwritten: the same content is reused, and other content makes
-/// the new file use a name with part of its hash.
-fn place(root: &Path, preferred: &str, blake3: &str, source: &Path) -> Result<String> {
-    let short = blake3.get(..8).unwrap_or(blake3);
-    let alternative = match preferred.rsplit_once('.') {
-        Some((stem, ext)) => format!("{stem} [{short}].{ext}"),
-        None => format!("{preferred} [{short}]"),
-    };
-    for rel_path in [preferred, &alternative] {
-        let target = join_rel(root, rel_path);
-        if !target.try_exists().map_err(DsotError::io(&target))? {
-            copy_verified(root, &target, blake3, source)?;
-            return Ok(rel_path.to_string());
-        }
-        if target.is_file() && hash::hash_file(&target)? == blake3 {
-            return Ok(rel_path.to_string());
-        }
-    }
-    Err(DsotError::Io {
-        path: join_rel(root, &alternative),
-        source: std::io::ErrorKind::AlreadyExists.into(),
-    })
-}
-
-fn copy_verified(root: &Path, target: &Path, blake3: &str, source: &Path) -> Result<()> {
-    let temp = root.join(format!(".dsot-{}.tmp", Uuid::new_v4()));
-    let copy = || {
-        let mut file = fs::File::create_new(&temp).map_err(DsotError::io(&temp))?;
-        hash::expect(blake3, hash::copy_hashing(source, &mut file)?)?;
-        file.sync_all().map_err(DsotError::io(&temp))?;
-        drop(file);
-        if let Some(folder) = target.parent() {
-            fs::create_dir_all(folder).map_err(DsotError::io(folder))?;
-        }
-        fs::rename(&temp, target).map_err(DsotError::io(target))
-    };
-    let result = copy();
-    if result.is_err() {
-        let _ = fs::remove_file(&temp); // may not exist
-    }
-    result
 }

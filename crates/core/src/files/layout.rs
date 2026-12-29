@@ -3,14 +3,29 @@
 /// Longest rendered field in bytes. File systems allow 255 per path segment.
 const MAX_FIELD_BYTES: usize = 180;
 
-const FIELDS: &[&str] = &["artist", "album", "disc", "track", "title", "ext"];
+const FIELDS: &[&str] = &[
+    "artist",
+    "album_artist",
+    "album",
+    "year",
+    "disc",
+    "disc_prefix",
+    "track",
+    "title",
+    "ext",
+];
 
 /// Values available to a layout template.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LayoutFields {
     pub artist: Option<String>,
+    pub album_artist: Option<String>,
     pub album: Option<String>,
+    /// As in the catalog, starting with the year.
+    pub release_date: Option<String>,
     pub disc: u32,
+    /// Discs of the release, or 0 if unknown.
+    pub disc_count: u32,
     pub track: u32,
     pub title: Option<String>,
     pub ext: String,
@@ -65,12 +80,28 @@ fn value(name: &str, width: usize, fields: &LayoutFields) -> String {
     };
     match name {
         "artist" => text(&fields.artist, "Unknown Artist"),
+        "album_artist" => text(
+            &fields
+                .album_artist
+                .clone()
+                .or_else(|| fields.artist.clone()),
+            "Unknown Artist",
+        ),
+        "year" => year(fields.release_date.as_deref()).to_string(),
+        "disc_prefix" if fields.disc_count > 1 => format!("{}-", fields.disc),
+        "disc_prefix" => String::new(),
         "album" => text(&fields.album, "Unknown Album"),
         "title" => text(&fields.title, "Untitled"),
         "disc" => format!("{:0width$}", fields.disc),
         "track" => format!("{:0width$}", fields.track),
         _ => sanitize(&fields.ext),
     }
+}
+
+fn year(date: Option<&str>) -> &str {
+    let year = date.and_then(|date| date.trim().get(..4));
+    year.filter(|year| year.bytes().all(|b| b.is_ascii_digit()))
+        .unwrap_or("0000")
 }
 
 /// Replace characters that are separators or invalid on common file systems.
@@ -160,6 +191,7 @@ mod tests {
             track: 7,
             title: Some(title.into()),
             ext: "flac".into(),
+            ..Default::default()
         }
     }
 
@@ -178,6 +210,26 @@ mod tests {
             render(DEFAULT_LAYOUT, &unknown).unwrap(),
             "Unknown Artist/Unknown Album/0-00 - Untitled.mp3"
         );
+    }
+
+    #[test]
+    fn discs_are_only_named_when_there_are_several() {
+        const LAYOUT: &str =
+            "{album_artist}/{year} - {album}/{disc_prefix}{track:02} - {title}.{ext}";
+        let mut fields = LayoutFields {
+            release_date: Some("1977-01-23".into()),
+            disc_count: 1,
+            ..fields("A/B", "Animals", "Dogs")
+        };
+        let path = render(LAYOUT, &fields).unwrap();
+        assert_eq!(path, "A_B/1977 - Animals/07 - Dogs.flac");
+        fields.album_artist = Some("C:D".into());
+        (fields.disc, fields.disc_count) = (2, 2);
+        for unknown in [None, Some("197"), Some("19é7"), Some("????-01")] {
+            fields.release_date = unknown.map(Into::into);
+            let path = render(LAYOUT, &fields).unwrap();
+            assert_eq!(path, "C_D/0000 - Animals/2-07 - Dogs.flac");
+        }
     }
 
     #[test]
@@ -213,6 +265,8 @@ mod tests {
             "{title}}.{ext}",
             "{title:02}.{ext}",
             "{track:x}.{ext}",
+            "{year:02}.{ext}",
+            "{disc_prefix:2}.{ext}",
         ] {
             assert!(validate(template).is_err(), "{template}");
         }

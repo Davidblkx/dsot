@@ -42,6 +42,45 @@ impl LibraryService<'_> {
         self.local("volume_name = ?1", &[&volume_name])
     }
 
+    /// Files directly in a folder, given without a trailing slash.
+    pub(crate) fn local_files_in_folder(
+        &self,
+        volume_name: &str,
+        folder: &str,
+    ) -> Result<Vec<LocalFile>> {
+        let prefix = if folder.is_empty() {
+            String::new()
+        } else {
+            format!("{folder}/")
+        };
+        // '0' is the character after '/', so this only visits the folder.
+        let end = format!("{folder}0");
+        let mut files = if folder.is_empty() {
+            self.local_files_in_volume(volume_name)?
+        } else {
+            let filter = "volume_name = ?1 AND rel_path > ?2 AND rel_path < ?3";
+            self.local(filter, &[&volume_name, &prefix, &end])?
+        };
+        files.retain(|file| {
+            let name = file.rel_path.strip_prefix(&prefix);
+            name.is_some_and(|name| !name.contains('/'))
+        });
+        Ok(files)
+    }
+
+    /// Record that a file got another path in the same volume.
+    pub(crate) fn rename_local_file(
+        &mut self,
+        volume_name: &str,
+        from: &str,
+        to: &str,
+    ) -> Result<()> {
+        self.execute(
+            "UPDATE local_files SET rel_path = ?3 WHERE volume_name = ?1 AND rel_path = ?2",
+            &[&volume_name, &from, &to],
+        )
+    }
+
     /// Least recently used files first.
     pub fn local_files_by_source(&self, source: LocalFileSource) -> Result<Vec<LocalFile>> {
         self.local("source = ?1", &[&source.as_str()])

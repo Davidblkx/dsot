@@ -189,6 +189,7 @@ impl LibraryEntity for Recording {
         ColumnSpec::required("title", Kind::Text),
         ColumnSpec::optional("duration_ms", Kind::U64),
         ColumnSpec::optional("isrc", Kind::Text),
+        ColumnSpec::optional("artist_id", Kind::Id),
     ];
     const ORDER_BY: &'static str = "title COLLATE NOCASE, id";
 
@@ -207,6 +208,7 @@ impl LibraryEntity for Recording {
             text(&self.title),
             duration.map_or(CellValue::Null, CellValue::Int),
             opt_text(self.isrc.as_ref()),
+            self.artist_id.map_or(CellValue::Null, id),
         ]
     }
 
@@ -219,6 +221,7 @@ impl LibraryEntity for Recording {
                 .get::<_, Option<i64>>("duration_ms")?
                 .and_then(|ms| u64::try_from(ms).ok()),
             isrc: row.get("isrc")?,
+            artist_id: row.get("artist_id")?,
             deleted: row.get("deleted")?,
         })
     }

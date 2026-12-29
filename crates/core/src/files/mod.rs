@@ -10,15 +10,20 @@ mod cache;
 mod fetcher;
 mod hash;
 mod health;
+pub mod importer;
 pub mod layout;
 mod local;
 mod marker;
-mod matcher;
+pub(crate) mod matcher;
+mod naming;
+mod organize;
+mod placing;
 mod probe;
 mod remap;
 mod s3;
 mod scanner;
 mod sync_to;
+mod tags;
 mod volume;
 
 pub use backend::{BoxFuture, FileBackend, LOCAL_KIND};
@@ -27,6 +32,7 @@ pub use fetcher::{Fetched, FileFetcher};
 pub use health::StorageHealth;
 pub use local::{LocalCopy, LocalStorage};
 pub use marker::MARKER_FILE;
+pub use organize::{OrganizeOptions, OrganizeReport, PlannedMove, organize_volume};
 pub use probe::{AudioProbe, AudioTags};
 pub use remap::remap_local_volume;
 pub use s3::{S3Backend, build_s3_backends};
@@ -34,5 +40,9 @@ pub use scanner::{ScanError, ScanOptions, ScanReport, SkippedVolume, scan_volume
 pub use sync_to::{
     AssetProblem, AssetSelector, SyncToOptions, SyncToReport, remove_copy, sync_to_storage,
     upload_asset,
+};
+pub use tags::{
+    CanonicalTags, TagWriteOptions, TagWriteReport, TagWriteStatus, TagWriteSummary,
+    write_asset_tags, write_release_tags, write_tags_to_file, write_volume_tags,
 };
 pub use volume::LocalVolumeBackend;

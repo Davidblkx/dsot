@@ -1,9 +1,12 @@
 //! `dsot file`: index, fetch and copy audio files.
 
 mod cache;
+mod import;
+mod organize;
 mod query;
 mod scan;
 mod session;
+mod tags;
 mod transfer;
 
 use anyhow::Result;
@@ -17,6 +20,14 @@ pub use session::{FileSession, PeerArgs, SourceArgs};
 pub enum FileCommand {
     /// Index the audio files of local volumes without modifying them.
     Scan(scan::ScanArgs),
+    /// Import a folder of albums, matching them to MusicBrainz releases.
+    ///
+    /// Albums without a certain match are left alone and listed in the inbox.
+    Import(import::ImportArgs),
+    /// Rename the files of a managed volume after the library and its layout.
+    Organize(organize::OrganizeArgs),
+    /// Write what the library knows into the tags of local files.
+    WriteTags(tags::WriteTagsArgs),
     /// List known audio files, wherever they are.
     List(query::ListArgs),
     /// Show an asset and all its known copies.
@@ -69,6 +80,9 @@ pub async fn run(command: FileCommand, context: &Context) -> Result<()> {
 async fn dispatch(command: FileCommand, context: &Context, session: &FileSession) -> Result<()> {
     match command {
         FileCommand::Scan(args) => scan::run(&args, context, session),
+        FileCommand::Import(args) => import::run(&args, context, session).await,
+        FileCommand::Organize(args) => organize::run(&args, context, session),
+        FileCommand::WriteTags(args) => tags::run(&args, context, session),
         FileCommand::List(args) => query::list(&args, context, session).await,
         FileCommand::Show { asset } => query::show(asset, context, session).await,
         FileCommand::Pin {

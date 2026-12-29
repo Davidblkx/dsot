@@ -9,6 +9,14 @@ use crate::model::{
     Track,
 };
 
+/// A track with the release it is on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Placement {
+    pub track: Track,
+    pub release: Release,
+    pub group: ReleaseGroup,
+}
+
 impl LibraryService<'_> {
     /// If several devices indexed the same file, the oldest entry wins.
     pub fn find_asset_by_blake3(&self, blake3: &str) -> Result<Option<AudioAsset>> {
@@ -35,7 +43,7 @@ impl LibraryService<'_> {
         )
     }
 
-    /// Assets of the recordings on any release of an artist.
+    /// Assets of the recordings by an artist, on a release or not.
     pub fn assets_of_artist(&self, artist_id: EntityId) -> Result<Vec<AudioAsset>> {
         self.require::<Artist>(artist_id)?;
         self.select(
@@ -43,7 +51,9 @@ impl LibraryService<'_> {
                  SELECT t.recording_id FROM tracks t
                  JOIN releases r ON r.id = t.release_id AND r.deleted = 0
                  JOIN release_groups g ON g.id = r.release_group_id AND g.deleted = 0
-                 WHERE g.artist_id = ?1 AND t.deleted = 0)",
+                 WHERE g.artist_id = ?1 AND t.deleted = 0
+                 UNION
+                 SELECT id FROM recordings WHERE artist_id = ?1 AND deleted = 0)",
             &[&artist_id],
         )
     }
@@ -56,33 +66,45 @@ impl LibraryService<'_> {
         Ok(tracks)
     }
 
-    /// The first place of a recording in the catalog that is still complete.
-    pub(crate) fn placement_of(
-        &self,
-        recording: &Recording,
-    ) -> Result<Option<(Track, ReleaseGroup)>> {
-        for track in self.tracks_with(recording.id)? {
+    /// Every complete place of a recording in the catalog, oldest entry first.
+    pub(crate) fn placements_of(&self, recording_id: EntityId) -> Result<Vec<Placement>> {
+        let mut placements = Vec::new();
+        for track in self.tracks_with(recording_id)? {
             let Some(release) = self.get::<Release>(track.release_id)? else {
                 continue;
             };
             if let Some(group) = self.get(release.release_group_id)? {
-                return Ok(Some((track, group)));
+                placements.push(Placement {
+                    track,
+                    release,
+                    group,
+                });
             }
         }
-        Ok(None)
+        Ok(placements)
     }
 
     pub fn locations_of(&self, asset_id: EntityId) -> Result<Vec<FileLocation>> {
         self.select("asset_id = ?1 AND deleted = 0", &[&asset_id])
     }
 
-    /// Locations recorded for any entry of the same content.
+    /// Locations recorded for any entry of the same content, without those that
+    /// hold an older version of it.
     pub fn locations_by_blake3(&self, blake3: &str) -> Result<Vec<FileLocation>> {
-        self.select(
+        let mut locations: Vec<FileLocation> = self.select(
             "deleted = 0 AND asset_id IN (
                  SELECT id FROM audio_assets WHERE blake3 = ?1 AND deleted = 0)",
             &[&blake3],
-        )
+        )?;
+        locations.retain(|location| location.holds(blake3));
+        Ok(locations)
+    }
+
+    /// Whether the library ever had this content, even if it was deleted.
+    pub(crate) fn has_seen_content(&self, blake3: &str) -> Result<bool> {
+        let sql = "SELECT EXISTS (SELECT 1 FROM audio_assets WHERE blake3 = ?1)";
+        let mut statement = self.store.conn.prepare_cached(sql)?;
+        Ok(statement.query_row([blake3], |row| row.get(0))?)
     }
 
     pub fn locations_in(&self, kind: &BackendKind, backend_ref: &str) -> Result<Vec<FileLocation>> {

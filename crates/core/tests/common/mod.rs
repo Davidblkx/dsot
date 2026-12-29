@@ -6,6 +6,7 @@
 )]
 
 pub mod audio;
+pub mod catalog;
 pub mod fake;
 pub mod s3;
 

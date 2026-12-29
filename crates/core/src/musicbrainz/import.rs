@@ -159,14 +159,7 @@ fn save_release_group(
     group.artist_id = artist_id;
     group.title.clone_from(&source.title);
     if let Some(primary) = &source.primary_type {
-        group.primary_type = match primary {
-            MbType::Album => ReleaseGroupType::Album,
-            MbType::Single => ReleaseGroupType::Single,
-            MbType::EP => ReleaseGroupType::Ep,
-            MbType::Broadcast => ReleaseGroupType::Broadcast,
-            MbType::Other => ReleaseGroupType::Other,
-            MbType::Unknown => group.primary_type,
-        };
+        group.primary_type = group_type(primary).unwrap_or(group.primary_type);
     }
     library.put(&group)?;
     Ok(group)
@@ -189,8 +182,19 @@ fn save_recording(
     Ok(recording)
 }
 
+pub(crate) fn group_type(primary: &MbType) -> Option<ReleaseGroupType> {
+    Some(match primary {
+        MbType::Album => ReleaseGroupType::Album,
+        MbType::Single => ReleaseGroupType::Single,
+        MbType::EP => ReleaseGroupType::Ep,
+        MbType::Broadcast => ReleaseGroupType::Broadcast,
+        MbType::Other => ReleaseGroupType::Other,
+        MbType::Unknown => return None,
+    })
+}
+
 /// Distinct media formats, e.g. `CD + DVD`.
-fn formats(media: &[ReleaseMedia]) -> String {
+pub(crate) fn formats(media: &[ReleaseMedia]) -> String {
     let mut formats: Vec<&str> = Vec::new();
     for format in media.iter().filter_map(|medium| medium.format.as_deref()) {
         if !formats.contains(&format) {
@@ -201,7 +205,7 @@ fn formats(media: &[ReleaseMedia]) -> String {
 }
 
 /// Upstream position, or the place in the list when missing.
-fn position(upstream: Option<i32>, index: usize) -> u32 {
+pub(crate) fn position(upstream: Option<i32>, index: usize) -> u32 {
     upstream
         .and_then(|position| u32::try_from(position).ok())
         .or_else(|| u32::try_from(index + 1).ok())

@@ -5,7 +5,7 @@ use std::io::{BufReader, Seek};
 use std::path::Path;
 
 use lofty::config::ParseOptions;
-use lofty::file::{AudioFile, FileType, TaggedFileExt};
+use lofty::file::{AudioFile, FileType, TaggedFile, TaggedFileExt};
 use lofty::mp4::{Mp4Codec, Mp4File};
 use lofty::probe::Probe;
 use lofty::tag::{Accessor, ItemKey, Tag};
@@ -22,11 +22,18 @@ pub struct AudioTags {
     pub album: Option<String>,
     pub album_artist: Option<String>,
     pub track: Option<u32>,
+    pub track_total: Option<u32>,
     pub disc: Option<u32>,
+    pub disc_total: Option<u32>,
+    /// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
+    pub date: Option<String>,
+    pub barcode: Option<String>,
+    pub label: Option<String>,
     pub isrc: Option<String>,
     pub recording_mbid: Option<Mbid>,
     pub release_mbid: Option<Mbid>,
     pub release_group_mbid: Option<Mbid>,
+    pub track_mbid: Option<Mbid>,
     pub artist_mbid: Option<Mbid>,
     pub album_artist_mbid: Option<Mbid>,
 }
@@ -46,14 +53,8 @@ impl AudioProbe {
         let file = File::open(path).map_err(DsotError::io(path))?;
         let byte_size = file.metadata().map_err(DsotError::io(path))?.len();
         let mut reader = BufReader::new(file);
-        let mut probe = Probe::new(&mut reader).options(options);
-        if let Some(file_type) = FileType::from_path(path) {
-            probe = probe.set_file_type(file_type);
-        }
-        // The content decides; the extension is only a fallback.
-        let probe = probe.guess_file_type().map_err(DsotError::io(path))?;
-        let file_type = probe.file_type();
-        let tagged = probe.read().map_err(|error| invalid(&error))?;
+        let tagged = read_file(&mut reader, path, options)?;
+        let file_type = Some(tagged.file_type());
 
         let codec = match file_type {
             Some(FileType::Mp4) => {
@@ -83,6 +84,23 @@ impl AudioProbe {
             tags: read_tags(&tags),
         })
     }
+}
+
+/// Parse a file. Its content decides about the format; the extension of `name`
+/// is only a fallback.
+pub(super) fn read_file(
+    reader: &mut BufReader<File>,
+    name: &Path,
+    options: ParseOptions,
+) -> Result<TaggedFile> {
+    let mut probe = Probe::new(reader).options(options);
+    if let Some(file_type) = FileType::from_path(name) {
+        probe = probe.set_file_type(file_type);
+    }
+    let probe = probe.guess_file_type().map_err(DsotError::io(name))?;
+    probe
+        .read()
+        .map_err(|error| DsotError::InvalidAudio(error.to_string()))
 }
 
 fn codec(file_type: Option<FileType>) -> AudioCodec {
@@ -115,17 +133,30 @@ fn read_tags(tags: &[&Tag]) -> AudioTags {
         value.map(|value| value.trim().to_string())
     };
     let mbid = |key: ItemKey| text(key)?.parse::<Mbid>().ok();
+    let number = |get: fn(&Tag) -> Option<u32>| {
+        let mut numbers = tags.iter().filter_map(|tag| get(tag));
+        numbers.find(|n| *n > 0)
+    };
     AudioTags {
         title: text(ItemKey::TrackTitle),
         artist: text(ItemKey::TrackArtist),
         album: text(ItemKey::AlbumTitle),
         album_artist: text(ItemKey::AlbumArtist),
-        track: tags.iter().find_map(|tag| tag.track()).filter(|n| *n > 0),
-        disc: tags.iter().find_map(|tag| tag.disk()).filter(|n| *n > 0),
+        track: number(Tag::track),
+        track_total: number(Tag::track_total),
+        disc: number(Tag::disk),
+        disc_total: number(Tag::disk_total),
+        date: text(ItemKey::RecordingDate)
+            .or_else(|| text(ItemKey::Year))
+            .map(|date| date.chars().take("YYYY-MM-DD".len()).collect()),
+        barcode: text(ItemKey::Barcode),
+        // ID3v2 has one frame for both.
+        label: text(ItemKey::Label).or_else(|| text(ItemKey::Publisher)),
         isrc: text(ItemKey::Isrc),
         recording_mbid: mbid(ItemKey::MusicBrainzRecordingId),
         release_mbid: mbid(ItemKey::MusicBrainzReleaseId),
         release_group_mbid: mbid(ItemKey::MusicBrainzReleaseGroupId),
+        track_mbid: mbid(ItemKey::MusicBrainzTrackId),
         artist_mbid: mbid(ItemKey::MusicBrainzArtistId),
         album_artist_mbid: mbid(ItemKey::MusicBrainzReleaseArtistId),
     }

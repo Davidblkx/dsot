@@ -3,7 +3,7 @@ use crate::model::release::{LabelInfo, ReleaseStatus, ReleaseMedia};
 use super::ReleaseGroup;
 
 entity!(Release{
-    inc: [artists, collections, labels, recordings, release_groups="release-groups", discids, media, isrcs],
+    inc: [artists, artist_credits="artist-credits", collections, labels, recordings, release_groups="release-groups", discids, media, isrcs],
     search [releases]: {
         arid: "The MBID of any of the release artists",
         artist: "Part of the combined credited artist name for the release, including join phrases (e.g. 'Artist X feat.')",

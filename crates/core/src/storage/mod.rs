@@ -28,6 +28,7 @@ use cells::MAX_VALUE_BYTES;
 pub(crate) use cells::cursor_after;
 pub use cells::{AffectedRow, CellPage, apply_cells_in_tx};
 pub use entities::{LibraryEntity, MbidEntity, SearchableEntity};
+pub(crate) use files::Placement;
 pub use library::{LibraryService, SearchResults};
 pub use lock::DataDirLock;
 pub use merkle::{Hash, is_leaf};

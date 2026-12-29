@@ -62,6 +62,7 @@ pub fn run(command: RecordingCommand, context: &Context) -> Result<()> {
                 fields(&[
                     ("Id", Some(id.to_string())),
                     ("Title", Some(recording.title.clone())),
+                    ("Artist id", recording.artist_id.map(|id| id.to_string())),
                     ("Duration", duration(&recording)),
                     ("ISRC", recording.isrc.clone()),
                     ("MusicBrainz", recording.mbid.map(|mbid| mbid.to_string())),

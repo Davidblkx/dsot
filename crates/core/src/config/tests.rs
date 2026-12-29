@@ -192,3 +192,25 @@ fn hostname_falls_back_to_the_system_name() {
     options.env = vars(&[("HOSTNAME", "shell-name")]);
     assert_eq!(load(&options).unwrap().config.device.name, "shell-name");
 }
+
+#[test]
+fn musicbrainz_servers_must_be_http_urls() {
+    let result = load_text("[musicbrainz]\nbase_url = \"https://mb.example\"\n");
+    assert_eq!(result.warnings, []);
+    let url = result.config.musicbrainz.base_url;
+    assert_eq!(url.as_deref(), Some("https://mb.example"));
+
+    let result = load_text("[musicbrainz]\nbase_url = \"mb.example\"\n");
+    assert_eq!(result.config.musicbrainz.base_url, None);
+    assert!(matches!(
+        result.warnings.as_slice(),
+        [ConfigWarning::InvalidValue { key, .. }] if key == "musicbrainz.base_url"
+    ));
+
+    let options = ConfigLoadOptions {
+        env: vars(&[("DSOT_MUSICBRAINZ_BASE_URL", "http://127.0.0.1:5000")]),
+        ..Default::default()
+    };
+    let url = load(&options).unwrap().config.musicbrainz.base_url;
+    assert_eq!(url.as_deref(), Some("http://127.0.0.1:5000"));
+}

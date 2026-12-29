@@ -48,7 +48,7 @@ Given any source directory (e.g., `~/Downloads/album/`):
      - **Track count match** (exact total track count across discs)
      - **Album title & artist similarity** (case/diacritic/punctuation normalized)
      - **Track order, title similarity, and duration alignment** (per-track matching by `(disc, position)`)
-   - Accept automatically only when the top candidate clears the confidence threshold (default `0.85`) and is unambiguously ahead of the runner-up.
+   - Accept automatically only when the top candidate clears the confidence threshold (default `0.85`) and is unambiguously ahead of every different album. Pressings of the same album (same release group, artist, and track list) do not compete: the one whose barcode or date the files name is used, else the earliest.
 4. **Commit or Route to Inbox:**
    - **High-confidence match (or explicit `--mbid <RELEASE_MBID>` / `--as-is`):** Import/link catalog entities, copy (default) or move (`--move`) files into the target `managed` volume (default `"default"`) using its `layout` template, optionally write tags (`--write-tags`), and update `local_files` + `AudioAsset` + `FileLocation(Peer)`.
    - **Failed / ambiguous / unmatched group:** Leave source files untouched and create a pending `InboxItem` recording the folder path, track count, failure reason, and top candidate IDs (if any) so the user can inspect and manually import via `dsot file import <dir> --mbid <MBID>` or `--as-is`.

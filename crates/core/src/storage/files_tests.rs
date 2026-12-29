@@ -176,10 +176,27 @@ fn assets_can_be_selected_through_the_catalog() {
     );
     assert_eq!(library.assets_of_release(release.id).unwrap(), [asset]);
     assert!(library.assets_of_release(EntityId::new()).is_err());
-    let placement = library.placement_of(&recording).unwrap();
-    assert_eq!(placement, Some((track, group)));
+    let placement = library.placements_of(recording.id).unwrap().remove(0);
+    assert_eq!(
+        (&placement.track, &placement.release, &placement.group),
+        (&track, &release, &group)
+    );
+
+    // Linked both ways, it is still listed once; the direct link is enough.
+    let linked = Recording {
+        artist_id: Some(artist.id),
+        ..recording
+    };
+    library.put(&linked).unwrap();
+    assert_eq!(library.assets_of_artist(artist.id).unwrap().len(), 1);
     library.delete::<Release>(release.id).unwrap();
-    assert_eq!(library.placement_of(&recording).unwrap(), None);
+    assert!(library.placements_of(linked.id).unwrap().is_empty());
+    assert_eq!(library.assets_of_artist(artist.id).unwrap().len(), 1);
+    let unlinked = Recording {
+        artist_id: None,
+        ..linked
+    };
+    library.put(&unlinked).unwrap();
     assert!(library.assets_of_artist(artist.id).unwrap().is_empty());
 }
 
