@@ -1,5 +1,6 @@
 use crate::model::artist::ArtistCredit;
-use crate::model::release::{ReleaseStatus, ReleaseMedia};
+use crate::model::release::{LabelInfo, ReleaseStatus, ReleaseMedia};
+use super::ReleaseGroup;
 
 entity!(Release{
     inc: [artists, collections, labels, recordings, release_groups="release-groups", discids, media, isrcs],
@@ -47,6 +48,12 @@ entity!(Release{
         ["The country the release was released in."]
         country: Option<String>,
         ["The included media."]
-        media: Option<Vec<ReleaseMedia>>
+        media: Option<Vec<ReleaseMedia>>,
+        ["The barcode of the release."]
+        barcode: Option<String>,
+        ["The labels that issued the release."]
+        label_info "label-info": Option<Vec<LabelInfo>>,
+        ["The release group the release belongs to."]
+        release_group "release-group": Option<ReleaseGroup>
     }
 });

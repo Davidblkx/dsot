@@ -15,15 +15,23 @@ repository = "https://github.com/Davidblkx/dsot"
 
 [workspace.dependencies]
 anyhow = "1"
+bakunin_config = "1.0.1"
+blake3 = "1"
 clap = { version = "4", features = ["derive"] }
+data-encoding = "2"
 env_logger = "0.11"
+getrandom = "0.4"
+iroh = "1"
 log = "0.4"
 paste = "1"
 reqwest = "0.13"
+rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0", features = ["raw_value"] }
+sysdirs = "0.9"
+tempfile = "3"
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 url = "2.5"
 urlencoding = "2.1"
 uuid = { version = "1", features = ["v4", "v7", "serde"] }

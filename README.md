@@ -110,6 +110,23 @@ cargo test
 cargo run -p dsot-cli -- info
 ```
 
+### Using the CLI
+
+```bash
+dsot init --name desktop                 # create the database and device key
+dsot artist add "Pink Floyd"
+dsot mb search release "The Wall"        # find an MBID, then:
+dsot mb import release <MBID>
+dsot search wall
+
+dsot device invite                       # prints a one-time ticket
+dsot device pair <TICKET>                # on the other device
+dsot sync                                # sync with all paired devices that are online
+dsot serve                               # stay online for the others
+```
+
+Add `--json` to any command for scripting, and run `dsot config init` for a commented configuration file.
+
 ### MusicBrainz Examples
 
 ```bash

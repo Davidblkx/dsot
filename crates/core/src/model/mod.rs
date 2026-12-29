@@ -5,6 +5,25 @@
 //! files, bootlegs, personal physical copies, and catalog redirects never break
 //! internal references.
 
+#[macro_use]
+mod lossless_enum;
+
+mod artist;
+mod device;
+mod inbox;
+mod recording;
+mod release;
+mod release_group;
+mod track;
+
+pub use artist::{Artist, ArtistAlias};
+pub use device::PairedDevice;
+pub use inbox::{InboxItem, InboxKind, InboxStatus};
+pub use recording::Recording;
+pub use release::Release;
+pub use release_group::{ReleaseGroup, ReleaseGroupType};
+pub use track::Track;
+
 use std::fmt;
 use std::str::FromStr;
 

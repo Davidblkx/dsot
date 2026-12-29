@@ -1,4 +1,8 @@
+use std::path::PathBuf;
+
 use thiserror::Error;
+
+use crate::sync::{SyncError, SyncProtocolError};
 
 /// Top-level error type for `dsot-core`.
 #[derive(Debug, Error)]
@@ -8,6 +12,95 @@ pub enum DsotError {
 
     #[error("musicbrainz error: {0}")]
     MusicBrainz(#[from] music_brainz::error::MusicBrainzError),
+
+    #[error("MusicBrainz response cannot be imported: {0}")]
+    MusicBrainzIncomplete(String),
+
+    // --- Configuration -----------------------------------------------------
+    #[error("invalid TOML syntax in {}: {message}", path.display())]
+    ConfigSyntax { path: PathBuf, message: String },
+
+    #[error("cannot access config file {}: {source}", path.display())]
+    ConfigIo {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
+    #[error("failed to load configuration: {0}")]
+    ConfigLoad(String),
+
+    // --- Storage -----------------------------------------------------------
+    #[error("storage error: {0}")]
+    Storage(#[from] rusqlite::Error),
+
+    #[error("I/O error on {}: {source}", path.display())]
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
+    #[error("data directory {} is in use by another DSOT process", path.display())]
+    DataDirLocked { path: PathBuf },
+
+    #[error("database schema version {found} is newer than this binary supports ({supported})")]
+    UnsupportedSchemaVersion { found: u32, supported: u32 },
+
+    #[error("database metadata is corrupted: {0}")]
+    CorruptMetadata(String),
+
+    #[error("store lock was poisoned by a panicking thread")]
+    StorePoisoned,
+
+    #[error("{entity} {id} was not found")]
+    NotFound { entity: &'static str, id: String },
+
+    #[error("value for {table}.{column} is too large to sync ({size} bytes, limit {limit})")]
+    ValueTooLarge {
+        table: String,
+        column: String,
+        size: usize,
+        limit: usize,
+    },
+
+    #[error("this device already belongs to library {local}, cannot join library {remote}")]
+    LibraryAlreadyBound {
+        local: uuid::Uuid,
+        remote: uuid::Uuid,
+    },
+
+    // --- Sync --------------------------------------------------------------
+    #[error(transparent)]
+    Sync(#[from] SyncError),
+
+    #[error("sync refused: {0}")]
+    SyncProtocol(#[from] SyncProtocolError),
+
+    // --- Networking --------------------------------------------------------
+    #[error("network error: {0}")]
+    Network(String),
+
+    #[error("peer rejected the connection: devices are not paired (peer {0})")]
+    UnauthorizedPeer(String),
+
+    #[error("invalid pairing ticket: {0}")]
+    InvalidPairingTicket(String),
+
+    #[error("pairing rejected: {0}")]
+    PairingRejected(String),
+
+    #[error("network frame of {size} bytes exceeds the {limit} byte limit")]
+    FrameTooLarge { size: usize, limit: usize },
+
+    #[error("invalid device key in {}: {message}", path.display())]
+    InvalidDeviceKey { path: PathBuf, message: String },
+}
+
+impl DsotError {
+    /// Attach a path to an I/O error.
+    pub(crate) fn io(path: impl Into<PathBuf>) -> impl FnOnce(std::io::Error) -> Self {
+        let path = path.into();
+        move |source| Self::Io { path, source }
+    }
 }
 
 pub type Result<T> = std::result::Result<T, DsotError>;

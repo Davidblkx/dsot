@@ -6,6 +6,7 @@ pub enum ReleaseGroupType {
     Broadcast,
     Other,
     #[default]
+    #[serde(other)]
     Unknown,
 }
 

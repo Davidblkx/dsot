@@ -1,0 +1,52 @@
+//! Maps `DSOT_*` environment variables onto the configuration tree.
+
+use bakunin_config::Value;
+
+use super::ConfigWarning;
+use super::extract::{FIELDS, FieldKind};
+
+pub(super) const PREFIX: &str = "DSOT_";
+
+/// `log.level` → `DSOT_LOG_LEVEL`
+fn variable_name(path: &str) -> String {
+    format!("{PREFIX}{}", path.replace('.', "_").to_uppercase())
+}
+
+/// Build a nested value tree from `DSOT_*` variables. Unrecognized variables
+/// are reported as unknown keys.
+pub(super) fn layer(vars: &[(String, String)], warnings: &mut Vec<ConfigWarning>) -> Value {
+    let mut root = Value::new_map();
+    for (name, value) in vars.iter().filter(|(name, _)| name.starts_with(PREFIX)) {
+        match FIELDS.iter().find(|(path, _)| variable_name(path) == *name) {
+            Some((path, kind)) => insert(&mut root, path, parse(value, *kind)),
+            None => warnings.push(ConfigWarning::UnknownKey { key: name.clone() }),
+        }
+    }
+    root
+}
+
+fn parse(value: &str, kind: FieldKind) -> Value {
+    match kind {
+        FieldKind::Bool => match value.trim().to_ascii_lowercase().as_str() {
+            "true" | "1" => Value::Boolean(true),
+            "false" | "0" => Value::Boolean(false),
+            _ => Value::String(value.to_string()),
+        },
+        FieldKind::List => Value::Array(
+            value
+                .split(',')
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .map(Value::from)
+                .collect(),
+        ),
+        FieldKind::Text => Value::from(value),
+    }
+}
+
+fn insert(root: &mut Value, path: &str, value: Value) {
+    let nested = path.rsplit('.').fold(value, |inner, key| {
+        Value::Map([(key.to_string(), inner)].into())
+    });
+    root.merge(&nested);
+}

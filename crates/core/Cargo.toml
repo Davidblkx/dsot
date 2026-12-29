@@ -7,11 +7,24 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+bakunin_config = { workspace = true }
+blake3 = { workspace = true }
+data-encoding = { workspace = true }
+getrandom = { workspace = true }
+iroh = { workspace = true }
 log = { workspace = true }
 music_brainz = { workspace = true }
+rusqlite = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
+sysdirs = { workspace = true }
 thiserror = { workspace = true }
+tokio = { workspace = true }
+url = { workspace = true }
 uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
 
 [lints]
 workspace = true

@@ -1,0 +1,68 @@
+//! Explicit mapping between model types, sync cells and table rows.
+
+mod catalog;
+mod personal;
+
+use rusqlite::Row;
+
+use super::projector::{ColumnProjector, ColumnSpec};
+use crate::model::{
+    Artist, ArtistAlias, EntityId, InboxItem, Mbid, PairedDevice, Recording, Release, ReleaseGroup,
+    Track,
+};
+use crate::sync::CellValue;
+
+/// A model type stored in its own domain table.
+pub trait LibraryEntity: Sized {
+    /// Domain table, also the `table_name` of its cells.
+    const TABLE: &'static str;
+    /// Human-readable name used in errors.
+    const LABEL: &'static str;
+    const COLUMNS: &'static [ColumnSpec];
+    const ORDER_BY: &'static str;
+
+    fn id(&self) -> EntityId;
+    fn deleted(&self) -> bool;
+    /// One value per entry of `COLUMNS`, in the same order.
+    fn to_values(&self) -> Vec<CellValue>;
+    fn from_row(row: &Row<'_>) -> rusqlite::Result<Self>;
+}
+
+/// Entities anchored to MusicBrainz.
+pub trait MbidEntity: LibraryEntity {}
+
+/// Entities with a full-text index named `<TABLE>_fts`.
+pub trait SearchableEntity: LibraryEntity {}
+
+fn projector<E: LibraryEntity>() -> ColumnProjector {
+    ColumnProjector::new(E::TABLE, E::COLUMNS)
+}
+
+pub(super) fn projectors() -> [ColumnProjector; 8] {
+    [
+        projector::<Artist>(),
+        projector::<ArtistAlias>(),
+        projector::<ReleaseGroup>(),
+        projector::<Release>(),
+        projector::<Recording>(),
+        projector::<Track>(),
+        projector::<InboxItem>(),
+        projector::<PairedDevice>(),
+    ]
+}
+
+fn text(value: &str) -> CellValue {
+    CellValue::Text(value.to_string())
+}
+
+fn opt_text(value: Option<&String>) -> CellValue {
+    value.map_or(CellValue::Null, |v| text(v))
+}
+
+fn id(value: EntityId) -> CellValue {
+    CellValue::Blob(value.as_uuid().into_bytes().to_vec())
+}
+
+fn mbid(value: Option<Mbid>) -> CellValue {
+    value.map_or(CellValue::Null, |v| CellValue::Text(v.to_string()))
+}

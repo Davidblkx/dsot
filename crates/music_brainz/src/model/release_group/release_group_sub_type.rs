@@ -5,14 +5,19 @@ pub enum ReleaseGroupSubType {
     Spokenword,
     Interview,
     Audiobook,
+    #[serde(alias = "Audio drama")]
     AudioDrama,
     Live,
     Remix,
+    #[serde(alias = "DJ-mix")]
     DjMix,
+    #[serde(alias = "Mixtape/Street")]
     MixtapeStreet,
     Demo,
+    #[serde(alias = "Field recording")]
     FieldRecording,
     #[default]
+    #[serde(other)]
     Unknown
 }
 
@@ -33,5 +38,27 @@ impl std::fmt::Display for ReleaseGroupSubType {
             ReleaseGroupSubType::FieldRecording => write!(f, "Field recording"),
             ReleaseGroupSubType::Unknown => write!(f, "Unknown"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::release_group::ReleaseGroupType;
+
+    #[test]
+    fn parses_api_names_and_tolerates_unknown_types() {
+        let parsed: Vec<ReleaseGroupSubType> =
+            serde_json::from_str(r#"["DJ-mix", "Mixtape/Street", "Something new"]"#).unwrap();
+        assert!(matches!(
+            parsed.as_slice(),
+            [
+                ReleaseGroupSubType::DjMix,
+                ReleaseGroupSubType::MixtapeStreet,
+                ReleaseGroupSubType::Unknown
+            ]
+        ));
+        let primary: ReleaseGroupType = serde_json::from_str(r#""Something new""#).unwrap();
+        assert!(matches!(primary, ReleaseGroupType::Unknown));
     }
 }
