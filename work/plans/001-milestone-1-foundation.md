@@ -5,6 +5,7 @@
   - [README.md](../../README.md) (North Star & Milestone 1)
   - [ADR 001: Single-SQLite Storage, Cell-Level LWW Sync, and Schema Evolution](../../docs/adr/001-sync-and-schema-evolution.md)
   - [ADR 002: Layered, Resilient Device Configuration](../../docs/adr/002-configuration.md)
+  - [ADR 003: Library-First Hybrid Runtime, Node Modes, and Iroh Relays](../../docs/adr/003-runtime-and-node-topology.md)
 
 ## Goal
 
@@ -47,7 +48,7 @@ Deliver Milestone 1 end-to-end: **library organization and reliable peer-to-peer
     - `data_dir: PathBuf` (defaults to `<os_data_dir>/dsot`)
     - `device.name: String` (defaults to hostname or `"dsot-device"`)
     - `log.level: LogLevel`, `log.file: Option<PathBuf>`
-    - `network.enabled: bool`, `network.lazy: bool`, `network.headless: bool`
+    - `network.enabled: bool`, `network.lazy: bool`, `network.headless: bool`, `network.relay_urls: Vec<String>` (empty → default Iroh public relays; non-empty → custom self-hosted `iroh-relay` URLs)
     - `musicbrainz.contact: Option<String>`
 - Add CLI global `--config <path>` and `--data-dir <path>` overrides plus `dsot config init`, `dsot config show`, and `dsot config check` (strict validation, non-zero exit on any warning or error).
 
@@ -88,6 +89,7 @@ Pure Rust domain types using `EntityId` (UUIDv7) primary keys and optional `Mbid
 
 - Add `rusqlite` (`features = ["bundled"]`) and `blake3` to workspace dependencies.
 - Open SQLite in `WAL` mode, `synchronous = NORMAL`, `temp_store = MEMORY`, `STRICT` tables, plus a lightweight versioned SQL migration runner (`meta` table storing `schema_migration_version`, `library_id`, `schema_epoch`, `last_hlc`).
+- Enforce a single-owner lockfile (`<data_dir>/dsot.lock`) per `data_dir` so two local processes cannot simultaneously drive the same `device.key`, `HlcClock`, or Iroh `Endpoint` (see [ADR 003](../../docs/adr/003-runtime-and-node-topology.md)).
 - Core sync tables:
   - `sync_cells(table_name, row_id, col_name, value, hlc)` with `PRIMARY KEY (table_name, row_id, col_name)` and `INDEX (hlc)`
   - `sync_merkle(prefix TEXT PRIMARY KEY, hash BLOB NOT NULL)`
@@ -105,6 +107,7 @@ Pure Rust domain types using `EntityId` (UUIDv7) primary keys and optional `Mbid
   - Unknown `table_name` or unknown `col_name` cells are stored verbatim in `sync_cells` + `sync_merkle` and silently skipped during projection.
   - Provide `reproject_table(tx, table_name)` and `reproject_all(tx)` for post-upgrade schema migrations.
   - All writes (`put_entity`, `update_fields`, `soft_delete`, `apply_remote_cells`) run inside **one `rusqlite::Transaction`**.
+  - Expose high-level CRUD & search operations via a typed `LibraryService` facade in `dsot-core` so CLI, future FFI shells, local IPC, and remote Iroh control adapters share one clean boundary.
 
 ### 3.3 Transport-Agnostic Sync Protocol V1 (`crates/core/src/sync/protocol.rs`)
 
@@ -127,6 +130,7 @@ Pure Rust domain types using `EntityId` (UUIDv7) primary keys and optional `Mbid
 
 - Add `iroh` to workspace dependencies.
 - Persistent Ed25519 secret key stored in `<data_dir>/device.key` (permissions `0600` on Unix) so the device's Iroh `EndpointId` and sync `NodeId` are stable across restarts.
+- Configure Iroh `Endpoint` relay mode from `config.network.relay_urls` (`RelayMode::Default` when empty, `RelayMode::Custom(...)` when populated).
 - `IrohSyncChannel` implementing `SyncChannel` over a bidirectional QUIC stream (`ALPN = b"/dsot/sync/1"`) with length-prefixed frames and bounded max frame size.
 - Iroh `Router` handler accepting incoming sync sessions from **paired peers only** (rejecting unknown `EndpointId`s unless explicitly in pairing mode).
 - Pairing flow (simple, offline-friendly ticket):
@@ -175,9 +179,9 @@ Every item below must be covered by automated tests before Milestone 1 is declar
 
 ---
 
-## Suggested Task Breakdown (`work/tasks/`)
+## Task Breakdown ([work/tasks/m1/index.md](../tasks/m1/index.md))
 
-Once this plan is approved, split into these self-contained tasks:
+Tasks live under `work/tasks/m1/` (see [index.md](../tasks/m1/index.md) for implementor instructions, status tracking, and the spec deviations log):
 
 1. `001-device-config.md` — `dsot-core::config` (`bakunin_config` + per-field extraction + warnings) and `dsot config init/show/check`.
 2. `002-domain-model-v1.md` — Pure Rust domain types (`Artist`, `ArtistAlias`, `ReleaseGroup`, `Release`, `Recording`, `Track`, `InboxItem`, `PairedDevice`) + validation tests.

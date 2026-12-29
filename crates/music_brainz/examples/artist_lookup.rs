@@ -1,9 +1,9 @@
 use music_brainz::entities::Artist;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> music_brainz::error::Result<()> {
     env_logger::init();
-    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt").unwrap();
+    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt")?;
 
     let result = Artist::lookup("5b11f4ce-a62d-471e-81fc-a69a8278c7da")
         .inc_aliases()
@@ -41,4 +41,6 @@ async fn main() {
             println!("Error: {}", e);
         }
     }
+
+    Ok(())
 }

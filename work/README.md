@@ -9,8 +9,9 @@ This directory tracks DSOT ideas, feature designs, and executable tasks through 
 ## Conventions
 
 - Use Markdown files with clear, descriptive filenames (e.g., `001-domain-model-v1.md` or `2026-12-29-sync-schema-evolution.md`).
-- Every file in `tasks/` should list:
-  - **Context & parent plan** (link to `work/plans/...`)
+- Group milestone tasks into subfolders under `work/tasks/<milestone>/` (e.g., `work/tasks/m1/`) with an `index.md` containing implementor instructions, task status/dependency tracking, and a **Spec Changes & Deviations Log**.
+- Every task file in `work/tasks/` should list:
+  - **Context & parent plan** (link to `work/plans/...` and milestone `index.md`)
   - **Scope** (exact files/modules to touch and what is out of scope)
   - **Acceptance criteria** (observable behavior and invariants)
   - **Verification** (exact `cargo test` / CLI commands to run)

@@ -47,7 +47,7 @@ To avoid the all-or-nothing fallback bug from `main`:
   - `data_dir` (SQLite DB path, Iroh device secret key, local caches)
   - `device.name` (human-friendly device label, defaulting to hostname)
   - `log.level`, `log.file`
-  - `network.enabled`, `network.lazy`, `network.headless` (always-on home node behavior)
+  - `network.enabled`, `network.lazy`, `network.headless` (always-on home node behavior), `network.relay_urls` (optional list of self-hosted `iroh-relay` URLs; defaults to Iroh's public relays when empty)
   - `musicbrainz.contact` (contact email/URL for the required `User-Agent`)
   - Future `storage.*` local library folders, cache limits, and S3/GDrive credentials
 - **Synced library state (SQLite `sync_cells` — synced across paired devices):**

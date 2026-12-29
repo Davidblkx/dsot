@@ -2,9 +2,9 @@ use music_brainz::entities::ReleaseGroup;
 use music_brainz::model::release_group::ReleaseGroupType;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> music_brainz::error::Result<()> {
     env_logger::init();
-    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt").unwrap();
+    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt")?;
 
     let result = ReleaseGroup::search()
         .releasegroup("Weezer")
@@ -36,4 +36,6 @@ async fn main() {
             eprintln!("Error: {}", e);
         }
     }
+
+    Ok(())
 }

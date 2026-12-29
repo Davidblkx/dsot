@@ -1,9 +1,9 @@
 use music_brainz::entities::ReleaseGroup;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> music_brainz::error::Result<()> {
     env_logger::init();
-    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt").unwrap();
+    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt")?;
 
     let result = ReleaseGroup::lookup("51c88244-97b3-4ae5-9ffa-3a4530bb6343")
         .inc_artists()
@@ -47,4 +47,6 @@ async fn main() {
             println!("Error: {}", e);
         }
     }
+
+    Ok(())
 }

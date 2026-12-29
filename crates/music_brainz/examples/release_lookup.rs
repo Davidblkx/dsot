@@ -1,9 +1,9 @@
 use music_brainz::entities::Release;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> music_brainz::error::Result<()> {
     env_logger::init();
-    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt").unwrap();
+    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt")?;
 
     let result = Release::lookup("591f767a-b046-3671-afc7-aaea3804dc49")
         .inc_media()
@@ -54,4 +54,6 @@ async fn main() {
             eprintln!("Error: {}", e);
         }
     }
+
+    Ok(())
 }

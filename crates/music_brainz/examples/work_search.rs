@@ -1,9 +1,9 @@
 use music_brainz::entities::Work;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> music_brainz::error::Result<()> {
     env_logger::init();
-    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt").unwrap();
+    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt")?;
 
     let search = Work::search()
         .work("The Sound of Silence")
@@ -12,7 +12,7 @@ async fn main() {
         .limit(5)
         .build();
 
-    println!("search: {:?}", search.get_url().unwrap().to_string());
+    println!("search: {:?}", search.get_url()?.to_string());
 
     let result = search
         .execute()
@@ -40,4 +40,6 @@ async fn main() {
             eprintln!("Error: {}", e);
         }
     }
+
+    Ok(())
 }

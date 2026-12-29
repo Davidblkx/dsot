@@ -31,3 +31,25 @@ uuid = { version = "1", features = ["v4", "v7", "serde"] }
 # Workspace crates
 dsot-core = { path = "crates/core" }
 music_brainz = { path = "crates/music_brainz" }
+
+[workspace.lints.clippy]
+# Separation of concerns & readability
+too_many_lines = "warn"
+cognitive_complexity = "warn"
+too_many_arguments = "warn"
+type_complexity = "warn"
+large_enum_variant = "warn"
+module_inception = "warn"
+
+# Error handling & completeness in production code (tests exempt via clippy.toml)
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+dbg_macro = "warn"
+
+# Clean Rust hygiene
+redundant_clone = "warn"
+cloned_instead_of_copied = "warn"
+allow_attributes_without_reason = "warn"

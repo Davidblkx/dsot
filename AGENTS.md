@@ -35,6 +35,9 @@ When breaking a plan into tasks, each task file should include:
 
 - **Test-Driven Development:** Every feature, bug fix, and sync/schema invariant must have automated tests (unit and/or integration). Network-dependent code must be testable offline via traits or local fixtures.
 - **MusicBrainz etiquette:** All HTTP requests in `music_brainz` must go through its shared rate-limited HTTP client (max 1 req/sec) with a configured `User-Agent`.
-- **Error handling:** Use `thiserror` in library crates (`dsot-core`, `music_brainz`) and `anyhow` in binary apps (`dsot-cli`).
-- **Verification before finishing:** Run `cargo test --workspace` and `cargo clippy --workspace --all-targets` and ensure both pass cleanly.
+- **Error handling:** Use `thiserror` in library crates (`dsot-core`, `music_brainz`) and `anyhow` in binary apps (`dsot-cli`). Do not use `.unwrap()`, `.expect()`, `panic!()`, `todo!()`, or `dbg!()` in production code (enforced by workspace Clippy lints; allowed in tests). Do not use `println!`/`eprintln!` inside `dsot-core`.
+- **Modularity & file/function size guardrails:** Enforced automatically by `clippy.toml` and `crates/core/tests/code_hygiene.rs`:
+  - Max **80 lines** per function (`clippy::too_many_lines`), cognitive complexity ≤ **15**, max **6** arguments.
+  - Max **300 non-test lines** (and **500 total lines**) per `.rs` file under `crates/*/src` and `apps/*/src`. Split responsibilities into focused submodules instead of growing large files or bypassing lints with `#[allow(...)]`.
+- **Verification before finishing:** Run `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings` and ensure both pass cleanly with zero warnings.
 - **Git hygiene:** Never commit or push unless the user explicitly asks you to.

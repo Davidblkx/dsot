@@ -16,3 +16,4 @@ Each ADR should include:
 
 - [ADR 001: Single-SQLite Storage, Cell-Level LWW Sync, and Schema Evolution](./001-sync-and-schema-evolution.md)
 - [ADR 002: Layered, Resilient Device Configuration (`bakunin_config`)](./002-configuration.md)
+- [ADR 003: Library-First Hybrid Runtime, Node Modes, and Iroh Relays](./003-runtime-and-node-topology.md)

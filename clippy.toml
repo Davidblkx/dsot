@@ -1,0 +1,12 @@
+# Clippy thresholds to guide modular, readable, single-responsibility code
+# (especially helpful when tasks are implemented by smaller models).
+too-many-lines-threshold = 80
+cognitive-complexity-threshold = 15
+too-many-arguments-threshold = 6
+
+# Enforce proper Result/? error handling in production code while keeping
+# unit/integration tests ergonomic.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-dbg-in-tests = true

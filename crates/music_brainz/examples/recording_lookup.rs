@@ -1,9 +1,9 @@
 use music_brainz::entities::Recording;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> music_brainz::error::Result<()> {
     env_logger::init();
-    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt").unwrap();
+    music_brainz::init_user_agent("example_mb", env!("CARGO_PKG_VERSION"), "dev@davidpires.pt")?;
 
     let result = Recording::lookup("6dc462de-a12b-4cea-878b-52b031be8257")
         .inc_artists()
@@ -39,4 +39,6 @@ async fn main() {
             println!("Error: {}", e);
         }
     }
+
+    Ok(())
 }

@@ -4,6 +4,8 @@
 //! desktop/mobile UIs, headless home nodes, and native platform shells (e.g.,
 //! Android Auto via FFI) without coupling domain invariants to any frontend.
 
+#![warn(clippy::print_stdout, clippy::print_stderr)]
+
 pub mod error;
 pub mod files;
 pub mod model;
