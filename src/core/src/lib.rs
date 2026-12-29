@@ -1,0 +1,17 @@
+//! Core domain logic, persistence, synchronization, and networking for DSOT.
+//!
+//! `dsot-core` is intentionally UI-agnostic so it can power `dsot-cli`, future
+//! desktop/mobile UIs, headless home nodes, and native platform shells (e.g.,
+//! Android Auto via FFI) without coupling domain invariants to any frontend.
+
+pub mod error;
+pub mod files;
+pub mod model;
+pub mod network;
+pub mod storage;
+pub mod sync;
+
+pub use error::{DsotError, Result};
+
+/// Crate version of `dsot-core`.
+pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
