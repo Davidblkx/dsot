@@ -60,7 +60,9 @@ macro_rules! lossless_enum {
 
 #[cfg(test)]
 mod tests {
-    use crate::model::{AudioCodec, BackendKind, InboxKind, InboxStatus, ReleaseGroupType};
+    use crate::model::{
+        AudioCodec, BackendKind, EntityKind, InboxKind, InboxStatus, ReleaseGroupType,
+    };
 
     macro_rules! assert_lossless {
         ($name:ident) => {
@@ -82,6 +84,7 @@ mod tests {
         assert_lossless!(InboxKind);
         assert_lossless!(AudioCodec);
         assert_lossless!(BackendKind);
+        assert_lossless!(EntityKind);
         assert_lossless!(InboxStatus);
         assert_eq!(ReleaseGroupType::default(), ReleaseGroupType::Unknown);
         assert_eq!(InboxStatus::default(), InboxStatus::Pending);

@@ -8,8 +8,11 @@ use super::storage::is_credential_variable;
 
 pub(super) const PREFIX: &str = "DSOT_";
 
-/// `log.level` → `DSOT_LOG_LEVEL`
+/// `log.level` → `DSOT_LOG_LEVEL`, and for the settings of a single catalog
+/// `catalog.discogs.token` → `DSOT_DISCOGS_TOKEN`
 fn variable_name(path: &str) -> String {
+    let catalog = path.strip_prefix("catalog.");
+    let path = catalog.filter(|rest| rest.contains('.')).unwrap_or(path);
     format!("{PREFIX}{}", path.replace('.', "_").to_uppercase())
 }
 

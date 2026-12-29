@@ -1,6 +1,7 @@
 //! One module per top-level command.
 
 pub mod artist;
+pub mod catalog;
 pub mod config;
 pub mod device;
 pub mod file;

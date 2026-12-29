@@ -14,6 +14,8 @@ const VARIOUS_ARTISTS: &str = "Various Artists";
 /// Where the metadata of an album comes from.
 pub(super) enum Source {
     Release {
+        /// Name of the catalog.
+        provider: String,
         release: Box<CatalogRelease>,
         score: Option<f32>,
         /// Index in `release.tracks` for every file.
@@ -35,7 +37,10 @@ pub(super) fn save_entries(
     source: &Source,
 ) -> Result<Vec<Entry>> {
     let Source::Release {
-        release, track_map, ..
+        provider,
+        release,
+        track_map,
+        ..
     } = source
     else {
         let files = group.tracks.iter();
@@ -43,7 +48,7 @@ pub(super) fn save_entries(
             .map(|file| link_by_tags(library, group, file))
             .collect();
     };
-    let saved = save_catalog_release(library, release)?;
+    let saved = save_catalog_release(library, provider, release)?;
     let tracks = track_map
         .iter()
         .filter_map(|index| saved.tracks.get(*index));
@@ -73,7 +78,12 @@ pub(super) fn describe(group: &AlbumGroup, source: &Source) -> ImportedAlbum {
             None,
         ),
     };
+    let provider = match source {
+        Source::Release { provider, .. } => Some(provider.clone()),
+        Source::Tags => None,
+    };
     ImportedAlbum {
+        provider,
         source_dir: group.source_dir.clone(),
         title,
         artist,

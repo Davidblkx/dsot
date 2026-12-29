@@ -1,5 +1,7 @@
 //! Imports a folder: what goes into the library and what into the inbox.
 
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -8,21 +10,22 @@ use super::commit::{ImportedAlbum, Target};
 use super::entries::Source;
 use super::group::group_directory_without;
 use super::named::named_release;
+use super::target::{check_source, prepare_target};
 use super::{
-    AlbumGroup, DEFAULT_MIN_CONFIDENCE, MatchDecision, ScoredCandidate, inbox, match_album_group,
+    AlbumGroup, DEFAULT_MIN_CONFIDENCE, MatchDecision, ScoredCandidate, inbox,
+    match_album_group_in_chain,
 };
-use crate::catalog::CatalogProvider;
-use crate::config::{DEFAULT_VOLUME, StorageMode};
+use crate::catalog::{CatalogProvider, ProviderChain};
+use crate::config::DEFAULT_VOLUME;
 use crate::error::{DsotError, Result};
 use crate::files::ScanError;
-use crate::files::backend::require_managed;
-use crate::files::health::{StorageHealth, check_volume};
 use crate::files::local::LocalStorage;
-use crate::files::marker::ensure_marker;
 use crate::files::volume::blocking;
 
-/// Release ids suggested for an album in the inbox.
-const MAX_SUGGESTIONS: usize = 3;
+/// Releases suggested for an album in the inbox, and how many of them can be
+/// from the same catalog.
+const MAX_SUGGESTIONS: usize = 6;
+const MAX_PER_CATALOG: usize = 3;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -44,7 +47,10 @@ pub struct ImportOptions {
     pub dry_run: bool,
     /// Trust the tags of the files instead of looking for a release.
     pub as_is: bool,
-    /// Import everything as this release of the provider.
+    /// Only ask the catalog with this name.
+    pub provider: Option<String>,
+    /// Import everything as this release, like `deezer:302127`. The name of
+    /// the catalog can be left out for MBIDs, and if `provider` is set.
     pub explicit_release_id: Option<String>,
     pub min_confidence: f32,
 }
@@ -57,6 +63,7 @@ impl Default for ImportOptions {
             write_tags: false,
             dry_run: false,
             as_is: false,
+            provider: None,
             explicit_release_id: None,
             min_confidence: DEFAULT_MIN_CONFIDENCE,
         }
@@ -84,16 +91,17 @@ pub struct ImportReport {
     pub errors: Vec<ScanError>,
 }
 
-/// Import every album below `source_dir` into a managed volume. Without a
-/// provider, the tags of the files are used.
+/// Import every album below `source_dir` into a managed volume. Without any
+/// catalogs, the tags of the files are used.
 pub async fn import_directory(
     storage: &LocalStorage,
     source_dir: &Path,
-    provider: Option<&dyn CatalogProvider>,
+    catalogs: Option<&ProviderChain>,
     options: &ImportOptions,
 ) -> Result<ImportReport> {
     let target = prepare_target(storage, source_dir, options)?;
     check_source(&target)?;
+    let catalogs = Catalogs::select(catalogs, options)?;
     let (source, skipped) = (target.source.clone(), target.root.clone());
     let found = blocking(move || Ok(group_directory_without(&source, Some(&skipped)))).await?;
     let mut report = ImportReport {
@@ -102,27 +110,23 @@ pub async fn import_directory(
         errors: found.errors,
         ..Default::default()
     };
-    if let Some(id) = &options.explicit_release_id {
-        let provider = provider.filter(|_| !options.as_is).ok_or_else(|| {
-            DsotError::Import("a release can only be named when a catalog is used".to_string())
-        })?;
+    if let Catalogs::Release(provider, id) = &catalogs {
         let (group, origins, source) =
-            named_release(&target.source, found.groups, provider, id).await?;
+            named_release(&target.source, found.groups, *provider, id).await?;
         let album = commit(&target, group, origins, source).await?;
         report.imported.push(album);
         return Ok(report);
     }
     for group in found.groups {
-        let decision = match provider.filter(|_| !options.as_is) {
-            Some(provider) => match_album_group(&group, provider, options.min_confidence).await,
-            None => {
-                let origins = vec![inbox::reference(&group)];
-                let album = commit(&target, group, origins, Source::Tags).await?;
-                report.imported.push(album);
-                continue;
+        let source = match &catalogs {
+            Catalogs::Chain(chain) => {
+                let decision =
+                    match_album_group_in_chain(&group, chain, options.min_confidence).await;
+                route(&group, decision, options.min_confidence)
             }
+            _ => Ok(Source::Tags),
         };
-        match route(&group, decision, options.min_confidence) {
+        match source {
             Ok(source) => {
                 let origins = vec![inbox::reference(&group)];
                 let album = commit(&target, group, origins, source).await?;
@@ -137,6 +141,40 @@ pub async fn import_directory(
         }
     }
     Ok(report)
+}
+
+/// Where to look for releases.
+enum Catalogs<'a> {
+    Tags,
+    Chain(Cow<'a, ProviderChain>),
+    /// Only this one release.
+    Release(&'a dyn CatalogProvider, String),
+}
+
+impl<'a> Catalogs<'a> {
+    fn select(chain: Option<&'a ProviderChain>, options: &ImportOptions) -> Result<Self> {
+        let provider = options.provider.as_deref();
+        let Some(chain) = chain.filter(|_| !options.as_is) else {
+            if options.explicit_release_id.is_some() || provider.is_some() {
+                let message = "a release or catalog can only be named when catalogs are used";
+                return Err(DsotError::Import(message.to_string()));
+            }
+            return Ok(Self::Tags);
+        };
+        if let Some(reference) = &options.explicit_release_id {
+            let (provider, id) = chain.resolve(provider, reference)?;
+            return Ok(Self::Release(provider, id));
+        }
+        let chain = match provider {
+            Some(name) => Cow::Owned(chain.only(name)?),
+            None => Cow::Borrowed(chain),
+        };
+        if chain.providers().next().is_none() {
+            let message = "no catalog is available; see `catalog.providers` in the configuration";
+            return Err(DsotError::Import(message.to_string()));
+        }
+        Ok(Self::Chain(chain))
+    }
 }
 
 async fn commit(
@@ -156,66 +194,6 @@ async fn commit(
     .await
 }
 
-fn prepare_target(
-    storage: &LocalStorage,
-    source_dir: &Path,
-    options: &ImportOptions,
-) -> Result<Target> {
-    let name = &options.target_volume;
-    let config = storage.volume(name)?;
-    require_managed(name, config.mode)?;
-    if options.write_tags && config.no_metadata {
-        return Err(DsotError::StorageNoMetadata(name.clone()));
-    }
-    storage.store().with(|store| {
-        let mut library = store.library();
-        StorageHealth::from(check_volume(&library, name, config)?).require(name)?;
-        if options.dry_run {
-            return Ok(());
-        }
-        ensure_marker(&mut library, name, &config.path)
-    })?;
-    Ok(Target {
-        storage: storage.clone(),
-        root: canonical(&config.path)?,
-        source: canonical(source_dir)?,
-        config: config.clone(),
-        options: options.clone(),
-    })
-}
-
-fn canonical(path: &Path) -> Result<PathBuf> {
-    std::fs::canonicalize(path).map_err(DsotError::io(path))
-}
-
-/// Whether it is fine to import from the source.
-fn check_source(target: &Target) -> Result<()> {
-    let (source, options) = (&target.source, &target.options);
-    if !source.is_dir() {
-        let message = format!("{} is not a folder", source.display());
-        return Err(DsotError::Import(message));
-    }
-    if source.starts_with(&target.root) {
-        return Err(DsotError::Import(format!(
-            "{} is in volume \"{}\" already; scan and organize that instead",
-            source.display(),
-            options.target_volume
-        )));
-    }
-    if options.mode == ImportMode::Move {
-        for (name, volume) in &target.storage.config().local {
-            let Ok(root) = canonical(&volume.path) else {
-                continue; // not mounted
-            };
-            let overlaps = source.starts_with(&root) || root.starts_with(source);
-            if volume.mode == StorageMode::ReadOnly && overlaps {
-                return Err(DsotError::StorageReadOnly(name.clone()));
-            }
-        }
-    }
-    Ok(())
-}
-
 /// Turn a decision into an import, or into the reason why there is none.
 fn route(
     group: &AlbumGroup,
@@ -224,11 +202,13 @@ fn route(
 ) -> std::result::Result<Source, InboxRoutedAlbum> {
     let (reason, mut suggestions) = match decision {
         MatchDecision::Matched {
+            provider,
             release,
             score,
             track_map,
         } => {
             return Ok(Source::Release {
+                provider,
                 release,
                 score: Some(score),
                 track_map,
@@ -251,6 +231,12 @@ fn route(
         }
         MatchDecision::ProviderError(error) => (format!("lookup failed: {error}"), Vec::new()),
     };
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    suggestions.retain(|candidate| {
+        let count = counts.entry(candidate.provider.clone()).or_default();
+        *count += 1;
+        *count <= MAX_PER_CATALOG
+    });
     suggestions.truncate(MAX_SUGGESTIONS);
     Err(InboxRoutedAlbum {
         source_dir: group.source_dir.clone(),

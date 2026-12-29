@@ -8,14 +8,17 @@
 mod align;
 mod commit;
 mod entries;
+mod fallback;
 mod group;
 mod inbox;
 mod named;
 mod pipeline;
 mod pressing;
 mod score;
+mod target;
 
 pub use commit::{ImportStatus, ImportedAlbum, ImportedFile};
+pub use fallback::match_album_group_in_chain;
 pub use group::{AlbumGroup, GroupingReport, ProbedFile, group_directory};
 pub use pipeline::{ImportMode, ImportOptions, ImportReport, InboxRoutedAlbum, import_directory};
 pub use score::{

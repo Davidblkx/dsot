@@ -137,10 +137,10 @@ dsot file pin <ASSET_ID>                 # keep it available offline
 dsot file sync-to player --pinned        # copy to a managed volume or bucket
 dsot file cache prune
 
-dsot file import ~/Downloads --dry-run   # match folders of albums to MusicBrainz releases
+dsot file import ~/Downloads --dry-run   # match folders of albums to releases of online catalogs
 dsot file import ~/Downloads             # copy them into the default volume (or --move)
 dsot inbox list                          # albums without a certain match; then:
-dsot file import <DIR> --mbid <RELEASE>  # choose the release, or --as-is to trust the tags
+dsot file import <DIR> --release-id discogs:249504   # or --as-is to trust the tags
 dsot file organize --dry-run             # rename files after the library and the layout
 dsot file write-tags --volume default    # write the library's metadata into the files
 ```
@@ -148,6 +148,14 @@ dsot file write-tags --volume default    # write the library's metadata into the
 Tags are only written when you ask for it. Set `no_metadata = true` on a storage to protect its files from that; it is the default for S3 storages.
 
 Add `--json` to any command for scripting, and run `dsot config init` for a commented configuration file.
+
+Albums are looked up on Deezer, then MusicBrainz, then Discogs, until one matches; change the order with `catalog.providers`. Discogs needs a free [personal access token](https://www.discogs.com/settings/developers) in `DSOT_DISCOGS_TOKEN` and is skipped without one.
+
+```bash
+dsot catalog providers                   # which catalogs are used, and why not
+dsot catalog search "Trust" --artist Low --provider deezer
+dsot catalog import deezer:302127        # add a release without having files
+```
 
 ### MusicBrainz Examples
 

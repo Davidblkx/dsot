@@ -9,10 +9,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::catalog::{FakeCatalog, id, release, twins};
+use common::catalog::{FakeCatalog, chain, id, release, twins};
 use common::{Device, audio};
 use dsot_core::DsotError;
-use dsot_core::catalog::CatalogProvider;
 use dsot_core::config::StorageMode;
 use dsot_core::files::AudioProbe;
 use dsot_core::files::importer::{
@@ -57,8 +56,8 @@ async fn try_import(
     catalog: Option<&FakeCatalog>,
     options: &ImportOptions,
 ) -> dsot_core::Result<ImportReport> {
-    let catalog = catalog.map(|catalog| catalog as &dyn CatalogProvider);
-    import_directory(&device.storage(), dir, catalog, options).await
+    let catalogs = catalog.map(|catalog| chain(&[catalog]));
+    import_directory(&device.storage(), dir, catalogs.as_ref(), options).await
 }
 
 async fn import(

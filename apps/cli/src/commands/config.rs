@@ -1,7 +1,8 @@
 use anyhow::{Result, bail};
 use clap::Subcommand;
 use dsot_core::config::{
-    DsotConfig, LocalVolumeConfig, S3BackendConfig, Secret, StorageConfig, write_default_config,
+    CatalogConfig, DsotConfig, LocalVolumeConfig, S3BackendConfig, Secret, StorageConfig,
+    write_default_config,
 };
 
 use crate::context::{ConfigSources, Output};
@@ -95,8 +96,23 @@ fn describe(config: &DsotConfig) -> String {
     ]
     .map(|(key, value)| format!("{key} = {value}"))
     .into();
+    lines.extend(describe_catalog(&config.catalog));
     lines.extend(describe_storage(&config.storage));
     lines.join("\n")
+}
+
+fn describe_catalog(catalog: &CatalogConfig) -> Vec<String> {
+    let (deezer, discogs) = (&catalog.deezer, &catalog.discogs);
+    [
+        ("providers", format!("[{}]", catalog.providers.join(", "))),
+        ("deezer.enabled", deezer.enabled.to_string()),
+        ("deezer.base_url", optional(&deezer.base_url)),
+        ("discogs.enabled", discogs.enabled.to_string()),
+        ("discogs.token", secret(&discogs.token)),
+        ("discogs.base_url", optional(&discogs.base_url)),
+    ]
+    .map(|(key, value)| format!("catalog.{key} = {value}"))
+    .into()
 }
 
 fn describe_storage(storage: &StorageConfig) -> Vec<String> {
@@ -128,13 +144,18 @@ fn volume_fields(volume: &LocalVolumeConfig) -> Vec<(&'static str, String)> {
     ]
 }
 
+fn optional(value: &Option<String>) -> String {
+    value.clone().unwrap_or_else(|| "(not set)".to_string())
+}
+
+/// `Debug` hides the values of credentials.
+fn secret(value: &Option<Secret>) -> String {
+    value
+        .as_ref()
+        .map_or_else(|| "(not set)".to_string(), |secret| format!("{secret:?}"))
+}
+
 fn s3_fields(backend: &S3BackendConfig) -> Vec<(&'static str, String)> {
-    let optional = |value: &Option<String>| value.clone().unwrap_or_else(|| "(not set)".into());
-    // `Debug` hides the values of credentials.
-    let secret = |value: &Option<Secret>| match value {
-        Some(secret) => format!("{secret:?}"),
-        None => "(not set)".to_string(),
-    };
     vec![
         ("endpoint", optional(&backend.endpoint)),
         ("region", backend.region.clone()),

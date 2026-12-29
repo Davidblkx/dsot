@@ -12,6 +12,7 @@ use crate::error::{DsotError, Result};
 /// Lowest score at which files that look like several albums are accepted as
 /// the one release that the user named.
 const MIN_JOINED_SCORE: f32 = 0.6;
+
 /// Fit all files to a release the user chose, whatever they looked like.
 pub(super) async fn named_release(
     source_dir: &Path,
@@ -48,6 +49,7 @@ pub(super) async fn named_release(
         )));
     };
     let source = Source::Release {
+        provider: provider.name().to_string(),
         release: Box::new(release),
         score: None,
         track_map,

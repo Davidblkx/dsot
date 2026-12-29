@@ -1,20 +1,38 @@
 //! A catalog with a few releases, answering without a network.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use dsot_core::catalog::{
     CatalogArtist, CatalogProvider, CatalogRecording, CatalogRelease, CatalogReleaseGroup,
-    CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack,
+    CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack, ProviderChain,
 };
 use dsot_core::files::BoxFuture;
 use dsot_core::{DsotError, Result};
 
-#[derive(Default)]
+#[derive(Clone)]
 pub struct FakeCatalog {
+    pub name: &'static str,
     pub releases: Vec<CatalogRelease>,
     /// Fail every request with this HTTP status.
     pub broken: Option<u16>,
-    pub requests: Mutex<Vec<String>>,
+    pub requests: Arc<Mutex<Vec<String>>>,
+}
+
+impl Default for FakeCatalog {
+    fn default() -> Self {
+        Self {
+            name: "musicbrainz",
+            releases: Vec::new(),
+            broken: None,
+            requests: Arc::default(),
+        }
+    }
+}
+
+/// The catalogs in this order.
+pub fn chain(catalogs: &[&FakeCatalog]) -> ProviderChain {
+    let shared = |catalog: &&FakeCatalog| Arc::new((*catalog).clone()) as Arc<dyn CatalogProvider>;
+    ProviderChain::new(catalogs.iter().map(shared))
 }
 
 impl FakeCatalog {
@@ -40,7 +58,7 @@ impl FakeCatalog {
 
 impl CatalogProvider for FakeCatalog {
     fn name(&self) -> &str {
-        "fake"
+        self.name
     }
 
     /// Finds everything: telling releases apart is up to the caller.
@@ -93,6 +111,7 @@ pub fn release(digit: u8, artist: &str, title: &str, discs: &[&[&str]]) -> Catal
             .zip(titles.iter())
             .map(move |(position, title)| CatalogTrack {
                 mbid: None,
+                external_id: None,
                 disc_number,
                 position,
                 title: title.to_string(),

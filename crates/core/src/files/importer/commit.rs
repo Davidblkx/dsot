@@ -42,7 +42,9 @@ pub struct ImportedAlbum {
     pub source_dir: PathBuf,
     pub title: String,
     pub artist: Option<String>,
-    /// Id of the release in the catalog that was asked, if any.
+    /// Name of the catalog the release is from, if any.
+    pub provider: Option<String>,
+    /// Id of the release there.
     pub external_id: Option<String>,
     /// Confidence of an automatic match.
     pub score: Option<f32>,

@@ -1,6 +1,6 @@
 //! Inbox entries of albums that need a decision.
 
-use super::{AlbumGroup, InboxRoutedAlbum};
+use super::{AlbumGroup, InboxRoutedAlbum, ScoredCandidate};
 use crate::error::Result;
 use crate::files::LocalStorage;
 use crate::model::{EntityId, InboxItem, InboxKind, InboxStatus};
@@ -22,7 +22,7 @@ fn content(group: &AlbumGroup, routed: &InboxRoutedAlbum) -> String {
     let ids: Vec<_> = routed
         .suggestions
         .iter()
-        .map(|s| s.external_id.as_str())
+        .map(ScoredCandidate::reference)
         .collect();
     if !ids.is_empty() {
         text = format!("{text}; suggested releases: {}", ids.join(", "));

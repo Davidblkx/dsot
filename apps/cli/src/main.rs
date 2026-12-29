@@ -7,8 +7,8 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 use commands::{
-    artist, config, device, file, inbox, init, mb, recording, release, release_group, search,
-    serve, storage, sync, track,
+    artist, catalog, config, device, file, inbox, init, mb, recording, release, release_group,
+    search, serve, storage, sync, track,
 };
 use context::{ConfigSources, Context, Output};
 
@@ -64,6 +64,9 @@ enum Command {
     Inbox(inbox::InboxCommand),
     /// Search the whole library.
     Search(search::SearchArgs),
+    /// Search and import from online catalogs: Deezer, MusicBrainz, Discogs.
+    #[command(subcommand)]
+    Catalog(catalog::CatalogCommand),
     /// Search and import from MusicBrainz.
     #[command(subcommand)]
     Mb(mb::MbCommand),
@@ -121,6 +124,7 @@ async fn run(command: Command, sources: &ConfigSources, context: &Context) -> Re
         Command::Track(command) => track::run(command, context),
         Command::Inbox(command) => inbox::run(command, context),
         Command::Search(args) => search::run(&args, context),
+        Command::Catalog(command) => catalog::run(command, context).await,
         Command::Mb(command) => mb::run(command, context).await,
         Command::File(command) => file::run(command, context).await,
         Command::Storage(command) => storage::run(command, sources, context).await,

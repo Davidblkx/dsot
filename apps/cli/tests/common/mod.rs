@@ -64,6 +64,9 @@ impl Device {
             .env("HOME", self.path())
             .env("XDG_CONFIG_HOME", self.path().join("config"))
             .env("DSOT_NETWORK_RELAY_ENABLED", "false")
+            // Nothing listens there, so no test asks the real services.
+            .env("DSOT_DEEZER_BASE_URL", "http://127.0.0.1:9")
+            .env("DSOT_DISCOGS_BASE_URL", "http://127.0.0.1:9")
             .env_remove("HOSTNAME")
             .env_remove("XDG_MUSIC_DIR")
             .env_remove("RUST_LOG")

@@ -44,6 +44,19 @@ relay_urls = []
 # Another server with the same API, such as a mirror.
 # base_url = "https://musicbrainz.org"
 
+[catalog]
+# Where `dsot file import` looks for albums, in this order, until one matches.
+# providers = ["deezer", "musicbrainz", "discogs"]
+
+[catalog.deezer]
+# enabled = true
+
+[catalog.discogs]
+# enabled = true
+# Personal access token from https://www.discogs.com/settings/developers.
+# Discogs is skipped without one. Better set DSOT_DISCOGS_TOKEN instead.
+# token = ""
+
 [storage]
 # Sources of an audio file are tried by ascending priority: by default local
 # volumes (10), the cache (20), paired devices (50), then cloud storage (100).

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use bakunin_config::Value;
 
-use super::{ConfigWarning, DsotConfig, LogLevel, storage};
+use super::{ConfigWarning, DsotConfig, LogLevel, catalog, storage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum FieldKind {
@@ -28,6 +28,12 @@ pub(super) const FIELDS: &[(&str, FieldKind)] = &[
     ("network.peer_priority", FieldKind::Integer),
     ("musicbrainz.contact", FieldKind::Text),
     ("musicbrainz.base_url", FieldKind::Text),
+    ("catalog.providers", FieldKind::List),
+    ("catalog.deezer.enabled", FieldKind::Bool),
+    ("catalog.deezer.base_url", FieldKind::Text),
+    ("catalog.discogs.enabled", FieldKind::Bool),
+    ("catalog.discogs.token", FieldKind::Text),
+    ("catalog.discogs.base_url", FieldKind::Text),
     ("storage.cache_max_bytes", FieldKind::Integer),
     ("storage.cache_priority", FieldKind::Integer),
 ];
@@ -66,6 +72,7 @@ pub(super) fn apply(
         |v| http_url(v).map(Some),
     );
 
+    catalog::apply(&mut config.catalog, &raw, warnings);
     storage::apply(config, &raw, env, warnings);
     find_unknown_keys(&raw, "", warnings);
 }

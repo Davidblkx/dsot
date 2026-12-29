@@ -7,6 +7,7 @@
 mod cells;
 mod devices;
 mod entities;
+mod external_ids;
 mod files;
 mod library;
 mod local_files;

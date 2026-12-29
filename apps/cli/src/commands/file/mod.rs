@@ -20,7 +20,8 @@ pub use session::{FileSession, PeerArgs, SourceArgs};
 pub enum FileCommand {
     /// Index the audio files of local volumes without modifying them.
     Scan(scan::ScanArgs),
-    /// Import a folder of albums, matching them to MusicBrainz releases.
+    /// Import a folder of albums, matching them to releases of online
+    /// catalogs.
     ///
     /// Albums without a certain match are left alone and listed in the inbox.
     Import(import::ImportArgs),

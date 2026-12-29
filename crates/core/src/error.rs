@@ -16,6 +16,9 @@ pub enum DsotError {
     #[error("MusicBrainz response cannot be imported: {0}")]
     MusicBrainzIncomplete(String),
 
+    #[error("{provider}: {message}")]
+    Catalog { provider: String, message: String },
+
     // --- Configuration -----------------------------------------------------
     #[error("invalid TOML syntax in {}: {message}", path.display())]
     ConfigSyntax { path: PathBuf, message: String },

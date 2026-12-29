@@ -23,6 +23,20 @@ pub(crate) fn normalize(text: &str) -> String {
     words.join(" ")
 }
 
+/// A date as far as it is known: catalogs fill unknown parts with zeros.
+pub(super) fn known_date(date: &str) -> Option<String> {
+    let known = date.trim().split('-').map(str::trim);
+    let known: Vec<_> = known
+        .take_while(|part| part.parse().is_ok_and(|n: u32| n > 0))
+        .collect();
+    (!known.is_empty()).then(|| known.join("-"))
+}
+
+/// `None` for text that says nothing.
+pub(super) fn present(text: Option<String>) -> Option<String> {
+    text.filter(|text| !text.trim().is_empty())
+}
+
 /// The base letters of a lowercase Latin letter with a diacritic.
 fn fold(c: char) -> Option<&'static str> {
     Some(match c {
@@ -102,6 +116,20 @@ mod tests {
         }
         assert_eq!(normalize(" ( ) "), "( )");
         assert_eq!(normalize("東京 事変"), "東京 事変");
+    }
+
+    #[test]
+    fn unknown_parts_of_dates_are_dropped() {
+        for (date, known) in [
+            ("2002-09-24", Some("2002-09-24")),
+            ("2002-09-00", Some("2002-09")),
+            ("1979", Some("1979")),
+            ("0000-00-00", None),
+            ("", None),
+            ("Unknown", None),
+        ] {
+            assert_eq!(known_date(date).as_deref(), known);
+        }
     }
 
     #[test]

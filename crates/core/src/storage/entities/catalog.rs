@@ -2,16 +2,27 @@ use rusqlite::Row;
 
 use super::{LibraryEntity, MbidEntity, SearchableEntity, id, mbid, opt_text, text};
 use crate::model::{
-    Artist, ArtistAlias, EntityId, Recording, Release, ReleaseGroup, ReleaseGroupType, Track,
+    Artist, ArtistAlias, EntityId, EntityKind, Recording, Release, ReleaseGroup, ReleaseGroupType,
+    Track,
 };
 use crate::storage::projector::{ColumnKind as Kind, ColumnSpec};
 use crate::sync::CellValue;
 
-impl MbidEntity for Artist {}
-impl MbidEntity for ReleaseGroup {}
-impl MbidEntity for Release {}
-impl MbidEntity for Recording {}
-impl MbidEntity for Track {}
+impl MbidEntity for Artist {
+    const KIND: EntityKind = EntityKind::Artist;
+}
+impl MbidEntity for ReleaseGroup {
+    const KIND: EntityKind = EntityKind::ReleaseGroup;
+}
+impl MbidEntity for Release {
+    const KIND: EntityKind = EntityKind::Release;
+}
+impl MbidEntity for Recording {
+    const KIND: EntityKind = EntityKind::Recording;
+}
+impl MbidEntity for Track {
+    const KIND: EntityKind = EntityKind::Track;
+}
 
 impl SearchableEntity for Artist {}
 impl SearchableEntity for ReleaseGroup {}

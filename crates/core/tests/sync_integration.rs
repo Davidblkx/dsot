@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use dsot_core::model::{
-    Artist, ArtistAlias, AudioAsset, AudioCodec, BackendKind, EntityId, FileLocation, Recording,
+    Artist, ArtistAlias, AudioAsset, AudioCodec, BackendKind, EntityId, EntityKind, ExternalId,
+    FileLocation, Recording,
 };
 use dsot_core::storage::{
     ColumnKind, ColumnProjector, ColumnSpec, DsotStore, LibraryEntity, SharedStore, TableProjector,
@@ -447,6 +448,32 @@ async fn milestone_2_devices_relay_the_artist_of_a_recording() {
     assert_eq!(root(&a), root(&c));
     let recordings: Vec<Recording> = c.with(|s| s.library().list()).unwrap();
     assert_eq!(recordings, [recording]);
+}
+
+#[tokio::test]
+async fn milestone_3_devices_relay_external_ids() {
+    let lab = Lab::new();
+    let (a, old, c) = (lab.peer(1), lab.peer(2), lab.peer(3));
+    let ignored = Arc::new(Unprojected("external_ids")) as Arc<dyn TableProjector>;
+    old.with(|s| s.upgrade_schema("DROP TABLE external_ids;", vec![ignored]))
+        .unwrap();
+    let artist = Artist::new("Low");
+    put(&a, &artist);
+    let id = a
+        .with(|s| {
+            s.library()
+                .register_external_id(EntityKind::Artist, artist.id, "deezer", "1165")
+        })
+        .unwrap();
+
+    sync(&a, &old).await;
+    assert_eq!(query(&old, "SELECT name FROM artists"), ["Low"]);
+    sync(&c, &old).await;
+    assert_eq!((root(&a), root(&a)), (root(&old), root(&c)));
+    let ids: Vec<ExternalId> = c.with(|s| s.library().list()).unwrap();
+    assert_eq!(ids, [id]);
+    let found = c.with(|s| s.library().find_by_external_id::<Artist>("deezer", "1165"));
+    assert_eq!(found.unwrap(), Some(artist));
 }
 
 #[tokio::test]

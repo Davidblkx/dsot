@@ -189,7 +189,7 @@ fn albums_are_matched_or_wait_in_the_inbox() {
         output.contains("not imported: single (1 files)"),
         "{output}"
     );
-    let hint = format!("single' --mbid {RELEASE}");
+    let hint = format!("single' --release-id musicbrainz:{RELEASE}");
     assert!(output.contains(&hint), "{output}");
     assert!(
         device

@@ -8,6 +8,7 @@ use super::{AlbumGroup, ProbedFile};
 use crate::catalog::text::{ratio, similarity};
 use crate::catalog::{
     CatalogProvider, CatalogRelease, CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack,
+    MUSICBRAINZ,
 };
 use crate::error::Result;
 
@@ -31,6 +32,8 @@ const LOOKUP_LIMIT: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ScoredCandidate {
+    /// Name of the catalog it is from.
+    pub provider: String,
     pub external_id: String,
     pub title: String,
     pub artist: String,
@@ -40,9 +43,18 @@ pub struct ScoredCandidate {
     pub score: f32,
 }
 
+impl ScoredCandidate {
+    /// Names the release for a later import, like `deezer:302127`.
+    pub fn reference(&self) -> String {
+        format!("{}:{}", self.provider, self.external_id)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum MatchDecision {
     Matched {
+        /// Name of the catalog the release is from.
+        provider: String,
         release: Box<CatalogRelease>,
         score: f32,
         /// Index in `release.tracks` for every file of the group.
@@ -99,35 +111,69 @@ fn duration_fit(difference_ms: u64) -> f32 {
     1.0 - ratio(beyond.min(12_000), 12_000)
 }
 
-/// Find the release of an album. A release named by the files themselves is
-/// trusted if its tracks fit; otherwise search results are compared.
+/// Find the release of an album in one catalog. A MusicBrainz release named by
+/// the files themselves is trusted if its tracks fit; otherwise search results
+/// are compared.
 pub async fn match_album_group(
     group: &AlbumGroup,
     provider: &dyn CatalogProvider,
     min_confidence: f32,
 ) -> MatchDecision {
     let mut pool = Vec::new();
-    if let Some(mbid) = group.release_mbid_hint {
-        match provider.lookup_release(&mbid.to_string()).await {
-            Ok(release) => {
-                let track_map = complete_map(group, &release);
-                if group.tracks.len() == release.tracks.len()
-                    && let Some(track_map) = track_map
-                {
-                    return MatchDecision::Matched {
-                        release: Box::new(release),
-                        score: 1.0,
-                        track_map,
-                    };
-                }
-                pool.push(release);
-            }
-            // The id may be outdated, so other releases are still considered.
-            Err(error) => log::info!("cannot look up release {mbid}: {error}"),
+    if provider.name() == MUSICBRAINZ {
+        match by_hint(group, provider).await {
+            Hint::Matched(decision) => return *decision,
+            Hint::Candidate(release) => pool.push(*release),
+            Hint::None => {}
         }
     }
+    by_search(group, provider, pool, min_confidence).await
+}
+
+/// What the release id in the files is worth.
+pub(super) enum Hint {
+    Matched(Box<MatchDecision>),
+    /// It exists, but does not have the tracks.
+    Candidate(Box<CatalogRelease>),
+    None,
+}
+
+pub(super) async fn by_hint(group: &AlbumGroup, musicbrainz: &dyn CatalogProvider) -> Hint {
+    let Some(mbid) = group.release_mbid_hint else {
+        return Hint::None;
+    };
+    match musicbrainz.lookup_release(&mbid.to_string()).await {
+        Ok(release) => {
+            let track_map = complete_map(group, &release);
+            if group.tracks.len() == release.tracks.len()
+                && let Some(track_map) = track_map
+            {
+                return Hint::Matched(Box::new(MatchDecision::Matched {
+                    provider: musicbrainz.name().to_string(),
+                    release: Box::new(release),
+                    score: 1.0,
+                    track_map,
+                }));
+            }
+            Hint::Candidate(Box::new(release))
+        }
+        // The id may be outdated, so other releases are still considered.
+        Err(error) => {
+            log::info!("cannot look up release {mbid}: {error}");
+            Hint::None
+        }
+    }
+}
+
+/// Compare the search results of a catalog, and the releases in `pool`.
+pub(super) async fn by_search(
+    group: &AlbumGroup,
+    provider: &dyn CatalogProvider,
+    mut pool: Vec<CatalogRelease>,
+    min_confidence: f32,
+) -> MatchDecision {
     match add_candidates(group, provider, &mut pool).await {
-        Ok(()) => decide(group, pool, min_confidence),
+        Ok(()) => decide(group, provider.name(), pool, min_confidence),
         Err(error) => MatchDecision::ProviderError(error.to_string()),
     }
 }
@@ -164,11 +210,17 @@ async fn add_candidates(
     Ok(())
 }
 
-fn decide(group: &AlbumGroup, pool: Vec<CatalogRelease>, min_confidence: f32) -> MatchDecision {
+fn decide(
+    group: &AlbumGroup,
+    provider: &str,
+    pool: Vec<CatalogRelease>,
+    min_confidence: f32,
+) -> MatchDecision {
     let scored = pool.into_iter().map(|r| (score_release(group, &r), r));
     let mut scored: Vec<_> = scored.collect();
     scored.sort_by(|(a, _), (b, _)| b.total_cmp(a));
     let summaries = scored.iter().map(|(score, release)| ScoredCandidate {
+        provider: provider.to_string(),
         external_id: release.external_id.clone(),
         title: release.title.clone(),
         artist: release.artist.name.clone(),
@@ -203,6 +255,7 @@ fn decide(group: &AlbumGroup, pool: Vec<CatalogRelease>, min_confidence: f32) ->
     };
     let (score, release, track_map) = pressings.swap_remove(chosen);
     MatchDecision::Matched {
+        provider: provider.to_string(),
         release: Box::new(release.clone()),
         score,
         track_map,

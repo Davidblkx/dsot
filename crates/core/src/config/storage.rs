@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Serialize, Serializer};
 
 use super::DsotConfig;
-pub(super) use parse::{apply, default_tree, is_credential_variable};
+pub(super) use parse::{apply, default_tree, is_credential_variable, secret};
 
 /// Volume every device has without configuring anything.
 pub const DEFAULT_VOLUME: &str = "default";

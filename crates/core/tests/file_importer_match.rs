@@ -177,6 +177,7 @@ async fn the_release_with_the_same_tracks_is_chosen() {
         release,
         score,
         track_map,
+        ..
     } = decide(&group, &catalog).await
     else {
         panic!("no match")

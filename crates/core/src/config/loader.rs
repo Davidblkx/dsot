@@ -7,8 +7,8 @@ use bakunin_config::config_layer::{ConfigLayerError, FileHandler, handlers::Toml
 use bakunin_config::{BakuninConfig, BakuninError, Value};
 
 use super::{
-    ConfigLoadResult, ConfigWarning, DeviceConfig, DsotConfig, LogConfig, MusicBrainzConfig,
-    NetworkConfig, RawTree, StorageConfig, env, extract, storage,
+    CatalogConfig, ConfigLoadResult, ConfigWarning, DeviceConfig, DsotConfig, LogConfig,
+    MusicBrainzConfig, NetworkConfig, RawTree, StorageConfig, catalog, env, extract, storage,
 };
 use crate::error::{DsotError, Result};
 
@@ -130,6 +130,7 @@ fn defaults(options: &ConfigLoadOptions) -> DsotConfig {
         log: LogConfig::default(),
         network: NetworkConfig::default(),
         musicbrainz: MusicBrainzConfig::default(),
+        catalog: CatalogConfig::default(),
         storage: StorageConfig::default(),
         raw: RawTree(Value::new_map()),
     }
@@ -162,6 +163,7 @@ fn default_tree(config: &DsotConfig) -> Value {
                 ),
             ]),
         ),
+        ("catalog", catalog::default_tree(&config.catalog)),
         ("storage", storage::default_tree(&config.storage)),
     ])
 }

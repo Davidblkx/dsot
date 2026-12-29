@@ -4,10 +4,10 @@ use music_brainz::entities as mb;
 use music_brainz::model::artist::ArtistCredit;
 use music_brainz::model::release::ReleaseMedia;
 
-use super::text::normalize;
+use super::text::{normalize, present};
 use super::{
     CatalogArtist, CatalogProvider, CatalogRecording, CatalogRelease, CatalogReleaseGroup,
-    CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack,
+    CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack, MUSICBRAINZ,
 };
 use crate::error::{DsotError, Result};
 use crate::files::BoxFuture;
@@ -25,7 +25,7 @@ impl MusicBrainzCatalogProvider {
 
 impl CatalogProvider for MusicBrainzCatalogProvider {
     fn name(&self) -> &str {
-        "MusicBrainz"
+        MUSICBRAINZ
     }
 
     fn search_releases<'a>(
@@ -64,10 +64,6 @@ fn lucene_query(query: &CatalogSearchQuery) -> String {
     }
 }
 
-fn present(text: Option<String>) -> Option<String> {
-    text.filter(|text| !text.trim().is_empty())
-}
-
 fn summary(release: mb::Release) -> CatalogReleaseSummary {
     let counts = release.media.iter().flatten().map(|m| m.track_count);
     let count: Option<i32> = counts.sum();
@@ -104,6 +100,7 @@ fn convert(source: mb::Release) -> Result<CatalogRelease> {
         mbid: Some(source.id.parse()?),
         release_group: CatalogReleaseGroup {
             mbid: Some(group.id.parse()?),
+            external_id: Some(group.id.clone()),
             title: group.title.clone(),
             primary_type: group.primary_type.as_ref().and_then(group_type),
         },
@@ -125,6 +122,7 @@ fn first_artist(credits: Option<&[ArtistCredit]>) -> Result<Option<CatalogArtist
     };
     Ok(Some(CatalogArtist {
         mbid: Some(artist.id.parse()?),
+        external_id: Some(artist.id.clone()),
         name: artist.name.clone(),
         sort_name: present(artist.sort_name.clone()),
         disambiguation: present(artist.disambiguation.clone()),
@@ -144,11 +142,13 @@ fn tracks(media: &[ReleaseMedia]) -> Result<Vec<CatalogTrack>> {
             let mut isrcs = recording.isrcs.iter().flatten();
             tracks.push(CatalogTrack {
                 mbid: Some(track.id.parse::<Mbid>()?),
+                external_id: Some(track.id.clone()),
                 disc_number,
                 position: position(track.position, index),
                 title: title.clone(),
                 recording: CatalogRecording {
                     mbid: Some(recording.id.parse()?),
+                    external_id: Some(recording.id.clone()),
                     title: recording.title.clone(),
                     artist: first_artist(recording.artists.as_deref())?,
                     duration_ms: recording.length.or(track.length),

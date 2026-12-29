@@ -2,14 +2,13 @@ use std::path::PathBuf;
 
 use anyhow::{Result, bail};
 use clap::Args;
-use dsot_core::catalog::{CatalogProvider, MusicBrainzCatalogProvider};
+use dsot_core::catalog::ProviderChain;
 use dsot_core::config::DEFAULT_VOLUME;
 use dsot_core::files::importer::{
     DEFAULT_MIN_CONFIDENCE, ImportMode, ImportOptions, ImportReport, ImportStatus, ImportedAlbum,
     InboxRoutedAlbum, import_directory,
 };
 use dsot_core::model::Mbid;
-use dsot_core::musicbrainz::LiveProvider;
 
 use super::FileSession;
 use crate::context::Context;
@@ -30,11 +29,17 @@ pub struct ImportArgs {
     /// Only show what would be imported.
     #[arg(long)]
     dry_run: bool,
-    /// Trust the tags of the files and do not ask MusicBrainz.
-    #[arg(long, conflicts_with_all = ["mbid", "min_confidence"])]
+    /// Trust the tags of the files and do not ask any catalog.
+    #[arg(long, conflicts_with_all = ["provider", "release_id", "mbid", "min_confidence"])]
     as_is: bool,
+    /// Only ask this catalog, instead of all in `catalog.providers`.
+    #[arg(long, value_name = "NAME")]
+    provider: Option<String>,
+    /// Import all files as this release, such as deezer:302127.
+    #[arg(long, value_name = "PROVIDER:ID", conflicts_with = "min_confidence")]
+    release_id: Option<String>,
     /// Import all files as this MusicBrainz release.
-    #[arg(long, value_name = "RELEASE", conflicts_with = "min_confidence")]
+    #[arg(long, value_name = "RELEASE", conflicts_with_all = ["provider", "release_id", "min_confidence"])]
     mbid: Option<Mbid>,
     /// How sure an automatic match must be, from 0 to 1.
     #[arg(long, value_name = "FLOAT", default_value_t = DEFAULT_MIN_CONFIDENCE, value_parser = confidence)]
@@ -60,17 +65,15 @@ pub async fn run(args: &ImportArgs, context: &Context, session: &FileSession) ->
         write_tags: args.write_tags,
         dry_run: args.dry_run,
         as_is: args.as_is,
-        explicit_release_id: args.mbid.map(|mbid| mbid.to_string()),
+        provider: args.provider.clone(),
+        explicit_release_id: args
+            .mbid
+            .map(|mbid| mbid.to_string())
+            .or_else(|| args.release_id.clone()),
         min_confidence: args.min_confidence,
     };
-    let provider = if args.as_is {
-        None
-    } else {
-        let live = LiveProvider::new(&context.config.musicbrainz)?;
-        Some(MusicBrainzCatalogProvider::new(live))
-    };
-    let provider = provider.as_ref().map(|p| p as &dyn CatalogProvider);
-    let report = import_directory(&session.storage, &args.dir, provider, &options).await?;
+    let catalogs = (!args.as_is).then(|| ProviderChain::from_config(&context.config));
+    let report = import_directory(&session.storage, &args.dir, catalogs.as_ref(), &options).await?;
     context.output.emit(&report, || describe(&report))?;
     let failed: usize = report.imported.iter().map(|album| album.errors.len()).sum();
     if failed > 0 {
@@ -108,8 +111,10 @@ fn describe_import(album: &ImportedAlbum, report: &ImportReport, lines: &mut Vec
         (Some(_), None) => "chosen release".to_string(),
         (None, None) => "as-is".to_string(),
     };
+    let from = album.provider.as_ref().zip(album.external_id.as_ref());
+    let from = from.map_or_else(String::new, |(name, id)| format!(", from {name}:{id}"));
     lines.push(format!(
-        "{verb} {artist} - {} ({how}): {} files to {}",
+        "{verb} {artist} - {} ({how}): {} files to {}{from}",
         album.title,
         album.files.len(),
         report.target_volume
@@ -138,9 +143,9 @@ fn describe_inbox(album: &InboxRoutedAlbum, lines: &mut Vec<String>) {
             "  {:.2}  {} - {} ({date}, {} tracks)",
             candidate.score, candidate.artist, candidate.title, candidate.track_count
         ));
-        let id = &candidate.external_id;
+        let id = candidate.reference();
         lines.push(format!(
-            "        dsot file import {} --mbid {id}",
+            "        dsot file import {} --release-id {id}",
             quoted(album)
         ));
     }

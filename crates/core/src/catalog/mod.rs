@@ -3,12 +3,21 @@
 //! The importer only knows [`CatalogProvider`], so another catalog can be
 //! added without changing how files are matched and stored.
 
+mod chain;
+mod deezer;
+mod discogs;
+mod discogs_pos;
+mod http;
 mod musicbrainz;
 mod persist;
 pub(crate) mod text;
 
 use serde::Serialize;
 
+pub use chain::{ProviderChain, ProviderStatus, parse_release_ref};
+pub use deezer::DeezerCatalogProvider;
+pub use discogs::DiscogsCatalogProvider;
+pub use http::RequestPolicy;
 pub use musicbrainz::MusicBrainzCatalogProvider;
 pub use persist::{PersistedRelease, save_catalog_release};
 
@@ -16,9 +25,16 @@ use crate::error::Result;
 use crate::files::BoxFuture;
 use crate::model::{Mbid, ReleaseGroupType};
 
+/// Names of the known providers.
+pub const DEEZER: &str = "deezer";
+pub const DISCOGS: &str = "discogs";
+pub const MUSICBRAINZ: &str = "musicbrainz";
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct CatalogArtist {
     pub mbid: Option<Mbid>,
+    /// Its id at the provider, if it has one of its own.
+    pub external_id: Option<String>,
     pub name: String,
     pub sort_name: Option<String>,
     pub disambiguation: Option<String>,
@@ -27,6 +43,8 @@ pub struct CatalogArtist {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct CatalogReleaseGroup {
     pub mbid: Option<Mbid>,
+    /// Its id at the provider, if it has one of its own.
+    pub external_id: Option<String>,
     pub title: String,
     /// `None` if the catalog does not say.
     pub primary_type: Option<ReleaseGroupType>,
@@ -35,6 +53,8 @@ pub struct CatalogReleaseGroup {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct CatalogRecording {
     pub mbid: Option<Mbid>,
+    /// Its id at the provider, if it has one of its own.
+    pub external_id: Option<String>,
     pub title: String,
     /// `None` if it is the artist of the release.
     pub artist: Option<CatalogArtist>,
@@ -45,6 +65,8 @@ pub struct CatalogRecording {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct CatalogTrack {
     pub mbid: Option<Mbid>,
+    /// Its id at the provider, if it has one of its own.
+    pub external_id: Option<String>,
     pub disc_number: u32,
     pub position: u32,
     pub title: String,
@@ -86,6 +108,7 @@ pub struct CatalogSearchQuery {
 
 /// An online catalog of releases.
 pub trait CatalogProvider: Send + Sync {
+    /// Lowercase identifier, stored with the ids of its entities.
     fn name(&self) -> &str;
 
     /// Releases like the wanted one, best match first.

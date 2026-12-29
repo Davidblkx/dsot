@@ -267,7 +267,7 @@ fn text(value: &Value) -> Result<String, String> {
 }
 
 /// The value itself must not end up in a warning.
-fn secret(value: &Value) -> Result<Option<Secret>, String> {
+pub(in crate::config) fn secret(value: &Value) -> Result<Option<Secret>, String> {
     match value {
         Value::String(text) if text.is_empty() => Ok(None),
         Value::String(text) => Ok(Some(Secret::new(text.as_str()))),

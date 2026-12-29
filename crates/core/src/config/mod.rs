@@ -3,6 +3,7 @@
 //! Every field is extracted individually from the merged value tree, so one bad
 //! value only resets that field and never discards the rest of the file.
 
+mod catalog;
 mod env;
 mod extract;
 mod loader;
@@ -16,6 +17,7 @@ use std::str::FromStr;
 use bakunin_config::Value;
 use serde::Serialize;
 
+pub use catalog::{CatalogConfig, DeezerConfig, DiscogsConfig};
 pub use loader::{ConfigLoadOptions, default_config_path, load};
 pub use storage::{
     CACHE_VOLUME, DEFAULT_LAYOUT, DEFAULT_VOLUME, LocalVolumeConfig, PEERS_NAME, S3BackendConfig,
@@ -31,6 +33,7 @@ pub struct DsotConfig {
     pub log: LogConfig,
     pub network: NetworkConfig,
     pub musicbrainz: MusicBrainzConfig,
+    pub catalog: CatalogConfig,
     pub storage: StorageConfig,
     #[serde(skip)]
     raw: RawTree,

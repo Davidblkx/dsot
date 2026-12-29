@@ -3,7 +3,9 @@ use uuid::Uuid;
 
 use super::*;
 use crate::catalog::save_catalog_release;
-use crate::model::{Artist, Recording, Release, ReleaseGroup, ReleaseGroupType, Track};
+use crate::model::{
+    Artist, EntityKind, ExternalId, Recording, Release, ReleaseGroup, ReleaseGroupType, Track,
+};
 use crate::storage::DsotStore;
 use crate::sync::NodeId;
 
@@ -86,9 +88,9 @@ fn responses_become_neutral_releases() {
 fn saving_a_release_twice_changes_nothing() {
     let mut store = store();
     let release = convert(fixture()).unwrap();
-    let saved = save_catalog_release(&mut store.library(), &release).unwrap();
+    let saved = save_catalog_release(&mut store.library(), MUSICBRAINZ, &release).unwrap();
     let root = store.root_hash().unwrap();
-    let again = save_catalog_release(&mut store.library(), &release).unwrap();
+    let again = save_catalog_release(&mut store.library(), MUSICBRAINZ, &release).unwrap();
     assert_eq!((again, store.root_hash().unwrap()), (saved.clone(), root));
 
     let library = store.library();
@@ -118,7 +120,7 @@ fn entries_made_from_tags_are_completed() {
     library.put(&track).unwrap();
 
     let source = convert(fixture()).unwrap();
-    let saved = save_catalog_release(&mut library, &source).unwrap();
+    let saved = save_catalog_release(&mut library, MUSICBRAINZ, &source).unwrap();
     assert_eq!(
         (saved.artist.id, saved.release_group.id, saved.release.id),
         (artist.id, group.id, release.id)
@@ -135,13 +137,17 @@ fn entries_made_from_tags_are_completed() {
     let mut bare = source;
     bare.mbid = None;
     bare.artist.mbid = None;
+    bare.artist.external_id = None;
     bare.release_group.mbid = None;
+    bare.release_group.external_id = None;
     for track in &mut bare.tracks {
         track.mbid = None;
+        track.external_id = None;
         track.recording.mbid = None;
+        track.recording.external_id = None;
         track.recording.isrc = None;
     }
-    let again = save_catalog_release(&mut library, &bare).unwrap();
+    let again = save_catalog_release(&mut library, MUSICBRAINZ, &bare).unwrap();
     assert_eq!(again, saved);
 }
 
@@ -159,4 +165,94 @@ fn searches_tolerate_punctuation() {
         "release:(the wall deluxe cd1) AND artist:(ac dc)"
     );
     assert_eq!(query("( ) \"\\", None), "release:\"( ) \"");
+}
+
+/// A release of a catalog without MBIDs.
+fn foreign(id: &str) -> CatalogRelease {
+    let artist = |id: &str, name: &str| CatalogArtist {
+        external_id: Some(id.into()),
+        name: name.into(),
+        ..Default::default()
+    };
+    let tracks = [("71", "Canada"), ("72", "Time")].into_iter().zip(1..);
+    let tracks = tracks.map(|((id, title), position)| CatalogTrack {
+        external_id: Some(id.into()),
+        disc_number: 1,
+        position,
+        title: title.into(),
+        recording: CatalogRecording {
+            external_id: Some(id.into()),
+            title: title.into(),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    CatalogRelease {
+        external_id: id.into(),
+        title: "Trust".into(),
+        artist: artist("27", "Low"),
+        release_group: CatalogReleaseGroup {
+            title: "Trust".into(),
+            ..Default::default()
+        },
+        barcode: Some("724384960650".into()),
+        tracks: tracks.collect(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn ids_of_any_provider_prevent_duplicates() {
+    let mut store = store();
+    let mut source = foreign("302127");
+    let saved = save_catalog_release(&mut store.library(), "Deezer", &source).unwrap();
+    let root = store.root_hash().unwrap();
+    let again = save_catalog_release(&mut store.library(), "deezer", &source).unwrap();
+    assert_eq!((again, store.root_hash().unwrap()), (saved.clone(), root));
+    let mut library = store.library();
+    let ids: Vec<ExternalId> = library.list().unwrap();
+    assert_eq!(ids.len(), 6, "artist, release, two tracks and recordings");
+    assert!(ids.iter().all(|id| id.provider == "deezer"));
+
+    // Still the same after everything was renamed there.
+    source.title = "Trust (Deluxe)".into();
+    source.artist.name = "LOW (band)".into();
+    for track in &mut source.tracks {
+        track.title += " (Live)";
+        track.recording.title += " (Live)";
+    }
+    let renamed = save_catalog_release(&mut library, "deezer", &source).unwrap();
+    assert_eq!(renamed.release, saved.release);
+    assert_eq!(renamed.tracks, saved.tracks);
+    assert_eq!(library.list::<Artist>().unwrap().len(), 1);
+    assert_eq!(library.list::<Recording>().unwrap().len(), 2);
+}
+
+#[test]
+fn editions_of_other_catalogs_are_kept_apart() {
+    let mut store = store();
+    let mut library = store.library();
+    let digital = save_catalog_release(&mut library, "deezer", &foreign("302127")).unwrap();
+    let mut source = foreign("9");
+    source.artist.external_id = Some("55".into());
+    let same = save_catalog_release(&mut library, "discogs", &source).unwrap();
+    assert_eq!(same.release.id, digital.release.id, "same barcode");
+    let kind = EntityKind::Release;
+    let ids = library.external_ids_of(&kind, digital.release.id).unwrap();
+    let ids: Vec<_> = ids.iter().map(|id| id.provider.as_str()).collect();
+    assert_eq!(ids, ["deezer", "discogs"]);
+
+    for (id, barcode) in [("10", None), ("11", Some("999".to_string()))] {
+        source.external_id = id.into();
+        source.barcode = barcode;
+        let vinyl = save_catalog_release(&mut library, "discogs", &source).unwrap();
+        assert_ne!(vinyl.release.id, digital.release.id);
+        assert_eq!(vinyl.release_group.id, digital.release_group.id);
+    }
+
+    // Another artist of the same name, as far as the catalog knows.
+    let mut other = foreign("12");
+    other.artist.external_id = Some("28".into());
+    let other = save_catalog_release(&mut library, "deezer", &other).unwrap();
+    assert_ne!(other.artist.id, digital.artist.id);
 }
