@@ -76,12 +76,11 @@ Every design and implementation choice in DSOT should uphold these invariants:
 ├── Cargo.toml                  # Cargo workspace root
 ├── README.md                   # Project North Star (this file)
 ├── AGENTS.md                   # Engineering & workflow instructions for AI agents
-├── src/
+├── crates/
 │   ├── core/                   # dsot-core: domain model, storage, sync, network, files
-│   ├── libs/
-│   │   └── music_brainz/       # Standalone, rate-limited MusicBrainz API client
-│   └── apps/
-│       └── cli/                # dsot-cli (`dsot` binary): primary client & dev driver
+│   └── music_brainz/           # Standalone, rate-limited MusicBrainz API client
+├── apps/
+│   └── cli/                    # dsot-cli (`dsot` binary): primary client & dev driver
 ├── docs/
 │   ├── adr/                    # Architecture Decision Records
 │   └── architecture/           # Lightweight C4 docs (L1, L2, L3)

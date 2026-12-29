@@ -1,8 +1,8 @@
 [workspace]
 members = [
-    "src/core",
-    "src/libs/music_brainz",
-    "src/apps/cli",
+    "crates/core",
+    "crates/music_brainz",
+    "apps/cli",
 ]
 resolver = "2"
 
@@ -29,5 +29,5 @@ urlencoding = "2.1"
 uuid = { version = "1", features = ["v4", "v7", "serde"] }
 
 # Workspace crates
-dsot-core = { path = "src/core" }
-music_brainz = { path = "src/libs/music_brainz" }
+dsot-core = { path = "crates/core" }
+music_brainz = { path = "crates/music_brainz" }

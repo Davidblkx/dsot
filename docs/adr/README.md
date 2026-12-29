@@ -14,4 +14,5 @@ Each ADR should include:
 
 ## Index
 
-*(No ADRs recorded yet — add `001-*` as foundational Milestone 1 designs are finalized.)*
+- [ADR 001: Single-SQLite Storage, Cell-Level LWW Sync, and Schema Evolution](./001-sync-and-schema-evolution.md)
+- [ADR 002: Layered, Resilient Device Configuration (`bakunin_config`)](./002-configuration.md)

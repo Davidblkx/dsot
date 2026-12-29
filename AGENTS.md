@@ -9,14 +9,14 @@ Instructions for AI coding agents working on DSOT (`next_gen`). Read [README.md]
 3. **Internal IDs vs. external anchors:** Always use `dsot_core::model::EntityId` (UUIDv7) as internal primary keys. Store `Mbid` and other external IDs as optional fields—never require an MBID to create or sync a local entity.
 4. **Peer-first networking:** Use Iroh for device-to-device transport and `iroh-blobs` for content-addressed media transfer. Do not build a mandatory central server.
 5. **Single-owner, multi-device first:** Avoid premature multi-user auth/token machinery while keeping storage boundaries clean for future expansion.
-6. **UI-agnostic core:** `src/core/` (`dsot-core`) must never depend on CLI or GUI crates. Keep public APIs clean and FFI-friendly for future native shells (including Android Auto).
-7. **Simplicity over macro/crate sprawl:** Keep core domain/storage/sync/network modules inside `src/core/` unless a crate is genuinely standalone (like `src/libs/music_brainz`). Avoid opaque procedural macros that force dummy tables or hide SQL behavior.
+6. **UI-agnostic core:** `crates/core/` (`dsot-core`) must never depend on CLI or GUI crates. Keep public APIs clean and FFI-friendly for future native shells (including Android Auto).
+7. **Simplicity over macro/crate sprawl:** Keep core domain/storage/sync/network modules inside `crates/core/` unless a crate is genuinely standalone (like `crates/music_brainz`). Avoid opaque procedural macros that force dummy tables or hide SQL behavior.
 
 ## Workspace Layout
 
-- `src/core/` (`dsot-core`) — Core domain model, SQLite storage, sync engine, Iroh networking, and file/backend abstractions.
-- `src/libs/` — Standalone, reusable external-API or utility crates (currently `music_brainz`).
-- `src/apps/cli/` (`dsot-cli`, binary `dsot`) — Primary client interface for testing and daily usage.
+- `crates/core/` (`dsot-core`) — Core domain model, SQLite storage, sync engine, Iroh networking, and file/backend abstractions.
+- `crates/music_brainz/` (`music_brainz`) — Standalone, rate-limited MusicBrainz API client (and future genuinely standalone library crates live under `crates/`).
+- `apps/cli/` (`dsot-cli`, binary `dsot`) — Primary client interface for testing and daily usage (future client apps live under `apps/`).
 - `docs/` — ADRs (`docs/adr/`) and C4 architecture docs (`docs/architecture/`). Update docs when making consequential architectural changes; never document planned features as already implemented.
 - `work/` — Structured planning pipeline:
   - `work/thoughts/` — Unstructured ideas and explorations.
