@@ -17,4 +17,5 @@ Each ADR should include:
 - [ADR 001: Single-SQLite Storage, Cell-Level LWW Sync, and Schema Evolution](./001-sync-and-schema-evolution.md)
 - [ADR 002: Layered, Resilient Device Configuration (`bakunin_config`)](./002-configuration.md)
 - [ADR 003: Library-First Hybrid Runtime, Node Modes, and Iroh Relays](./003-runtime-and-node-topology.md)
-- [ADR 004: Digital Audio Files, 3-Layer Split, and Pluggable Storage Backends](./004-digital-files-and-storage-backends.md)
+- [ADR 004: Digital Audio Files, Storage Volumes, Health/Priority Resolution, and Pluggable Backends](./004-digital-files-and-storage-backends.md)
+- [ADR 005: Automatic Album Import, Structured File Organization, and Opt-In Tag Writing](./005-local-file-import-organization-and-tagging.md)
