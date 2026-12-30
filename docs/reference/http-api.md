@@ -76,6 +76,8 @@ Every error returns a consistent JSON envelope:
 | `GET /api/v1/storage/status` | Storage volumes, health, priorities, and file counts |
 | `POST /api/v1/storage/scan` | Scan local volumes |
 | `POST /api/v1/storage/organize` | Organize a managed volume (`dry_run` supported) |
+| `GET /api/v1/storage/mirror/status` | State of [mirroring](../guide/storage.md#automatic-nas--archive-mirroring): `enabled_volumes`, `active`, `current_volume`, `completed`, `pending`, `failed_peers`, `errors`, `bytes_transferred`, `last_run_ms` |
+| `POST /api/v1/storage/mirror` | Fill a managed storage (`{ "volume": "..." }`), or all with `auto_mirror` if it is missing or `null`. Answers when the run is done, which can take hours; it goes on if you disconnect |
 | `GET /api/v1/storage/dangling?volume=` | Audio files in managed local volumes that are not in the library (`volume` is optional) |
 | `POST /api/v1/storage/dangling/delete` | Delete such files (`{ "files": [{ "volume": "...", "relative_path": "..." }] }`) |
 | `GET /api/v1/files`, `GET /api/v1/files/{id}` | List / inspect indexed audio files |

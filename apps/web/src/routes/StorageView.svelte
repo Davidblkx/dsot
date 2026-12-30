@@ -2,6 +2,7 @@
   import CachePanel from '../components/CachePanel.svelte'
   import ImportModal from '../components/ImportModal.svelte'
   import Loading from '../components/Loading.svelte'
+  import MirrorPanel from '../components/MirrorPanel.svelte'
   import OrganizeModal from '../components/OrganizeModal.svelte'
   import type { ScanReport, StorageStatus } from '../lib/client'
   import { useClient } from '../lib/context'
@@ -86,9 +87,16 @@
                 tags protected
               </span>
             {/if}
+            {#if storage.auto_mirror}
+              <span class="badge info" title="Gets a copy of every file">auto-mirror</span>
+            {/if}
           </div>
           {#if storage.file_count !== null}
-            <p class="muted">{plural(storage.file_count, 'file')}</p>
+            <p class="muted">
+              {plural(storage.file_count, 'file')}{storage.mirror_pending
+                ? `, ${storage.mirror_pending} still to mirror`
+                : ''}
+            </p>
           {/if}
           {#if storage.kind === 'local'}
             <div class="row">
@@ -123,6 +131,7 @@
     {/if}
   {/snippet}
 </Loading>
+<MirrorPanel onprogress={storages.reload} />
 <CachePanel />
 {#if organizing !== null}
   <OrganizeModal volume={organizing} onclose={() => (organizing = null)} />

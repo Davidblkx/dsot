@@ -13,6 +13,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import pt.davidpires.dsot.ViewModelTest
+import pt.davidpires.dsot.data.flag
+import pt.davidpires.dsot.data.section
 import pt.davidpires.dsot.data.text
 import pt.davidpires.dsot.data.with
 import pt.davidpires.dsot.ffi.FfiException
@@ -118,6 +120,18 @@ class SettingsViewModelTest : ViewModelTest() {
         model.findDangling()
         advanceUntilIdle()
         assertEquals(0, model.dangling.value?.files?.size)
+    }
+
+    @Test
+    fun `read-only storages are not mirrored to`() = test { model ->
+        model.set(true, "storage", "local", "default", "auto_mirror")
+        model.setMode("local", "default", "read_only")
+        val volume = model.now.edited.section("storage", "local", "default")
+        assertEquals("read_only", volume.text("mode"))
+        assertFalse(volume.flag("auto_mirror"))
+        model.set(true, "storage", "local", "default", "auto_mirror")
+        model.setMode("local", "default", "managed")
+        assertTrue(model.now.edited.flag("storage", "local", "default", "auto_mirror"))
     }
 
     @Test

@@ -63,6 +63,9 @@ export interface DsotClient {
   storageStatus(): Promise<T.StorageStatus[]>
   storageScan(request?: T.ScanRequest): Promise<T.ScanReport>
   storageOrganize(request: T.OrganizeRequest): Promise<T.OrganizeReport>
+  mirrorStatus(): Promise<T.MirrorStatus>
+  /** Fill a managed storage, or all with `auto_mirror`. Can take very long. */
+  mirrorNow(volume?: string): Promise<T.MirrorReport>
   /** Audio files that are not in the library, in one managed volume or in all. */
   findDanglingFiles(volume?: string): Promise<T.DanglingFilesReport>
   deleteDanglingFiles(files: T.DanglingFileRef[]): Promise<T.DeleteDanglingReport>

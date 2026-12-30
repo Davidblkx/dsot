@@ -1,20 +1,25 @@
 //! Content-addressed cache of downloaded files.
 
+mod writer;
+
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Serialize;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt};
 use uuid::Uuid;
 
 use super::hash;
 use super::local::{LocalStorage, join_rel, mtime_ms};
+use super::throttle::BandwidthLimiter;
 use crate::config::CACHE_VOLUME;
 use crate::error::{DsotError, Result};
 use crate::model::{LocalFile, LocalFileSource};
 use crate::storage::LibraryService;
+pub use writer::BlobWriter;
+use writer::TempFile;
 
 /// Partial downloads older than this were left behind by a crash.
 const STALE_TEMP_AGE: Duration = Duration::from_secs(24 * 60 * 60);
@@ -24,6 +29,7 @@ const STALE_TEMP_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 pub struct BlobCache {
     storage: LocalStorage,
     root: PathBuf,
+    limiter: BandwidthLimiter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,8 +51,17 @@ pub struct PruneReport {
 }
 
 impl BlobCache {
-    pub(super) const fn new(storage: LocalStorage, root: PathBuf) -> Self {
-        Self { storage, root }
+    pub(super) fn new(storage: LocalStorage, root: PathBuf) -> Self {
+        Self {
+            storage,
+            root,
+            limiter: BandwidthLimiter::default(),
+        }
+    }
+
+    /// Slow down everything downloaded through this handle.
+    pub(super) fn limited_by(self, limiter: BandwidthLimiter) -> Self {
+        Self { limiter, ..self }
     }
 
     pub(super) fn root(&self) -> &Path {
@@ -162,6 +177,24 @@ impl BlobCache {
         })
     }
 
+    /// Remove a download that is no longer needed here, unless it is pinned.
+    pub(super) async fn discard(&self, blake3: &str) -> Result<()> {
+        let (cache, blake3) = (self.clone(), blake3.to_string());
+        self.storage
+            .store()
+            .with_async(move |store| {
+                let mut library = store.library();
+                let file = library.local_file(CACHE_VOLUME, &rel_path(&blake3))?;
+                match file {
+                    Some(file) if !library.is_content_pinned(&blake3)? => {
+                        cache.evict(&mut library, &file)
+                    }
+                    _ => Ok(()),
+                }
+            })
+            .await
+    }
+
     fn evict(&self, library: &mut LibraryService<'_>, file: &LocalFile) -> Result<()> {
         let path = self.blob_path(&file.blake3)?;
         match fs::remove_file(&path) {
@@ -216,68 +249,4 @@ impl BlobCache {
 
 fn rel_path(blake3: &str) -> String {
     format!("{}/{blake3}", &blake3[..2])
-}
-
-/// Removed when dropped, unless it was moved to its final place.
-#[derive(Debug)]
-struct TempFile(PathBuf);
-
-impl Drop for TempFile {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
-    }
-}
-
-/// An unfinished download. Dropping it discards the data.
-#[derive(Debug)]
-pub struct BlobWriter {
-    cache: BlobCache,
-    blake3: String,
-    byte_size: u64,
-    target: PathBuf,
-    file: tokio::fs::File,
-    temp: TempFile,
-    hasher: blake3::Hasher,
-    written: u64,
-}
-
-impl BlobWriter {
-    pub async fn write(&mut self, bytes: &[u8]) -> Result<()> {
-        self.written += bytes.len() as u64;
-        if self.written > self.byte_size {
-            // Do not let a faulty source fill the disk.
-            return Err(DsotError::HashMismatch {
-                expected: self.blake3.clone(),
-                actual: format!("more than the expected {} bytes", self.byte_size),
-            });
-        }
-        self.hasher.update(bytes);
-        self.file
-            .write_all(bytes)
-            .await
-            .map_err(DsotError::io(&self.temp.0))
-    }
-
-    /// Verify the content and add it to the cache.
-    pub async fn finish(mut self) -> Result<PathBuf> {
-        hash::expect(&self.blake3, self.hasher.finalize().to_hex().to_string())?;
-        self.file
-            .flush()
-            .await
-            .map_err(DsotError::io(&self.temp.0))?;
-        self.file
-            .sync_all()
-            .await
-            .map_err(DsotError::io(&self.temp.0))?;
-        if let Some(folder) = self.target.parent() {
-            tokio::fs::create_dir_all(folder)
-                .await
-                .map_err(DsotError::io(folder))?;
-        }
-        tokio::fs::rename(&self.temp.0, &self.target)
-            .await
-            .map_err(DsotError::io(&self.target))?;
-        self.cache.record(&self.blake3, &self.target).await?;
-        Ok(self.target.clone())
-    }
 }

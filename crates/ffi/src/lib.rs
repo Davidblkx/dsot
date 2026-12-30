@@ -18,6 +18,7 @@ mod import;
 mod inbox;
 mod library;
 mod logging;
+mod mirror;
 mod records;
 mod storage;
 
@@ -30,5 +31,6 @@ pub use github::*;
 pub use import::*;
 pub use inbox::*;
 pub use logging::init_logging;
+pub use mirror::*;
 pub use records::*;
 pub use storage::*;

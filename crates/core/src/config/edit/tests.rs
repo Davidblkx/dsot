@@ -4,6 +4,8 @@ use tempfile::TempDir;
 use super::*;
 use crate::config::{LogLevel, StorageMode, load};
 
+mod mirroring;
+
 const TEXT: &str = r#"# My server
 
 [device]

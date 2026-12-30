@@ -9,6 +9,7 @@ import type {
   DsotClient,
   Health,
   InboxEntry,
+  MirrorStatus,
   Release,
   StorageStatus,
 } from '../src/lib/client'
@@ -31,7 +32,11 @@ export function fakeClient(
   answers: Record<string, unknown> = {},
   capabilities: Partial<Capabilities> = {},
 ): Fake {
-  const all: Record<string, unknown> = { listInbox: [], ...answers }
+  const all: Record<string, unknown> = {
+    listInbox: [],
+    mirrorStatus: mirrorStatus(),
+    ...answers,
+  }
   const methods = new Map<string, unknown>([['capabilities', { ...WEB, ...capabilities }]])
   return new Proxy({} as Fake, {
     get(_, name) {
@@ -96,6 +101,19 @@ export const inboxEntry = (changes: Partial<InboxEntry> = {}): InboxEntry => ({
   ...changes,
 })
 
+export const mirrorStatus = (changes: Partial<MirrorStatus> = {}): MirrorStatus => ({
+  enabled_volumes: [],
+  active: false,
+  current_volume: null,
+  completed: 0,
+  pending: 0,
+  failed_peers: [],
+  errors: [],
+  bytes_transferred: 0,
+  last_run_ms: null,
+  ...changes,
+})
+
 export const storage = (changes: Partial<StorageStatus> = {}): StorageStatus => ({
   name: 'default',
   kind: 'local',
@@ -105,6 +123,8 @@ export const storage = (changes: Partial<StorageStatus> = {}): StorageStatus => 
   location: '/music',
   health: { status: 'available' },
   file_count: 3,
+  auto_mirror: false,
+  mirror_pending: null,
   ...changes,
 })
 
@@ -132,6 +152,8 @@ export const config = (): Config => ({
   storage: {
     cache_max_bytes: 10 * 1024 ** 3,
     cache_priority: 20,
+    mirror_max_concurrent: 1,
+    mirror_max_bytes_per_sec: 0,
     local: {
       default: {
         path: '/music',
@@ -140,6 +162,7 @@ export const config = (): Config => ({
         layout: '{title}',
         advertise_to_peers: true,
         no_metadata: false,
+        auto_mirror: false,
       },
     },
     s3: {
@@ -152,6 +175,7 @@ export const config = (): Config => ({
         mode: 'read_only',
         path_style: false,
         no_metadata: true,
+        auto_mirror: false,
         access_key_id: '***',
         secret_access_key: '***',
       },

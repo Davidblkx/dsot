@@ -88,6 +88,8 @@ export class TauriDsotClient implements DsotClient {
   storageScan = (request: T.ScanRequest = {}) => call<T.ScanReport>('storage_scan', { request })
   storageOrganize = (request: T.OrganizeRequest) =>
     call<T.OrganizeReport>('storage_organize', { request })
+  mirrorStatus = () => call<T.MirrorStatus>('mirror_status')
+  mirrorNow = (volume?: string) => call<T.MirrorReport>('mirror_now', { volume })
   findDanglingFiles = (volume?: string) =>
     call<T.DanglingFilesReport>('find_dangling_files', { volume })
   deleteDanglingFiles = (files: T.DanglingFileRef[]) =>

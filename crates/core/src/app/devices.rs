@@ -90,11 +90,17 @@ impl App {
             true => Some(self.0.working.lock().await),
             false => None,
         };
+        // It would add the files of the replaced library as well.
+        let _paused = match replace {
+            true => Some(self.0.mirror.pause().await),
+            false => None,
+        };
         let _syncing = self.0.syncing.lock().await;
         let device = node.pair(&ticket, replace).await?;
         let sync = node
             .sync_device(device.clone(), Some(ticket.endpoint_addr()))
             .await?;
+        self.0.mirror.wake();
         Ok(PairReport { device, sync })
     }
 
@@ -121,6 +127,7 @@ impl App {
         let _syncing = self.0.syncing.lock().await;
         let mut report = NetworkSyncReport::default();
         report.add(node.sync_device(device, None).await?);
+        self.0.mirror.wake();
         Ok(report)
     }
 
@@ -128,6 +135,8 @@ impl App {
     pub async fn sync_network(&self) -> Result<NetworkSyncReport> {
         let node = self.online_node().await?;
         let _syncing = self.0.syncing.lock().await;
-        node.sync_network(None).await
+        let report = node.sync_network(None).await?;
+        self.0.mirror.wake();
+        Ok(report)
     }
 }

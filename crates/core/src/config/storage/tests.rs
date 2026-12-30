@@ -208,3 +208,36 @@ fn tags_are_only_written_where_it_is_safe() {
     assert!(!local("player") && !local(DEFAULT_VOLUME));
     assert!(storage.s3["cloud"].no_metadata && !storage.s3["scratch"].no_metadata);
 }
+
+#[test]
+fn only_managed_storages_mirror() {
+    let result = load_with(
+        "[storage]\nmirror_max_concurrent = 3\nmirror_max_bytes_per_sec = 500\n\
+         [storage.local.nas]\npath = \"/n\"\nmode = \"managed\"\nauto_mirror = true\n\
+         [storage.local.archive]\npath = \"/a\"\nauto_mirror = true\n\
+         [storage.s3.cloud]\nbucket = \"b\"\nauto_mirror = true\n\
+         [storage.s3.old]\nbucket = \"b\"\nmode = \"read_only\"\nauto_mirror = true\n",
+        &[("DSOT_STORAGE_MIRROR_MAX_BYTES_PER_SEC", "1000")],
+    );
+    let refused = [
+        "storage.local.archive.auto_mirror",
+        "storage.s3.old.auto_mirror",
+    ];
+    assert_eq!(keys(&result), refused);
+    let storage = &result.config.storage;
+    assert_eq!(storage.auto_mirrored(), ["nas", "cloud"]);
+    assert_eq!(storage.mirror_max_concurrent, 3);
+    assert_eq!(storage.mirror_max_bytes_per_sec, 1000);
+}
+
+#[test]
+fn mirroring_is_off_and_gentle_unless_configured() {
+    for value in ["0", "9", "many"] {
+        let result = load_with("", &[("DSOT_STORAGE_MIRROR_MAX_CONCURRENT", value)]);
+        assert_eq!(keys(&result), ["storage.mirror_max_concurrent"]);
+        let storage = &result.config.storage;
+        assert_eq!(storage.mirror_max_concurrent, 1);
+        assert_eq!(storage.mirror_max_bytes_per_sec, 0);
+        assert!(storage.auto_mirrored().is_empty());
+    }
+}

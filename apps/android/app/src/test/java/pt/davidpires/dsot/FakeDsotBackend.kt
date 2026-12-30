@@ -15,6 +15,8 @@ import pt.davidpires.dsot.ffi.FfiCreateGitHubIssue
 import pt.davidpires.dsot.ffi.FfiCreatedGitHubIssue
 import pt.davidpires.dsot.ffi.FfiException
 import pt.davidpires.dsot.ffi.FfiGitHubStatus
+import pt.davidpires.dsot.ffi.FfiMirrorReport
+import pt.davidpires.dsot.ffi.FfiMirrorStatus
 import pt.davidpires.dsot.ffi.FileSummary
 import pt.davidpires.dsot.ffi.ImportReport
 import pt.davidpires.dsot.ffi.ImportRequest
@@ -72,6 +74,9 @@ class FakeDsotBackend : DsotBackend {
     /** Of a library that pairing would replace. */
     var losing: LocalDataSummary? = null
     var dangling = listOf(DanglingFile("default", "old/a.mp3", 2048u))
+    var mirror = FfiMirrorStatus(
+        listOf("default"), false, null, 0u, 1u, listOf("Laptop"), emptyList(), 0u, null,
+    )
     var importProblem: Problem? = null
     var github = FfiGitHubStatus(configured = true, repo = "me/music", logFileAvailable = true)
     val reports = mutableListOf<FfiCreateGitHubIssue>()
@@ -198,8 +203,8 @@ class FakeDsotBackend : DsotBackend {
 
     override fun storageStatus() = call("storageStatus") {
         listOf(
-            StorageStatus("default", "local", 0u, true, false, "/music", null, 2u),
-            StorageStatus("nas", "local", 1u, false, false, "/nas", "not mounted", null),
+            StorageStatus("default", "local", 0u, true, false, "/music", null, 2u, true, 1u),
+            StorageStatus("nas", "local", 1u, false, false, "/nas", "not mounted", null, false, null),
         )
     }
 
@@ -217,6 +222,13 @@ class FakeDsotBackend : DsotBackend {
     override fun importDirectory(request: ImportRequest) = call("importDirectory $request") {
         val album = ImportedAlbum("Trust", "Low", "trust", 2u, 0u)
         ImportReport(request.dryRun, listOf(album), emptyList(), listOfNotNull(importProblem))
+    }
+
+    override fun mirrorStatus() = call("mirrorStatus") { mirror }
+
+    override fun mirrorNow(volume: String?) = call("mirrorNow $volume") {
+        mirror = mirror.copy(completed = 1u, pending = 0u, bytesTransferred = 2048u, lastRunMs = 1)
+        FfiMirrorReport(listOf("default"), 1u, 2u, 2048u, emptyList(), emptyList(), false)
     }
 
     override fun findDanglingFiles(volume: String?) = call("findDanglingFiles $volume") {

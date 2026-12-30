@@ -66,6 +66,8 @@ Automatic syncs only happen while DSOT stays open (Desktop, Android, `dsot serve
 | --- | --- | --- | --- | --- |
 | `storage.cache_max_bytes` | u64 | `10737418240` (10 GiB) | `DSOT_STORAGE_CACHE_MAX_BYTES` | Target size for `dsot file cache prune` |
 | `storage.cache_priority` | u16 | `20` | `DSOT_STORAGE_CACHE_PRIORITY` | Read priority of the local download cache |
+| `storage.mirror_max_concurrent` | usize | `1` | `DSOT_STORAGE_MIRROR_MAX_CONCURRENT` | Files [mirrored](../guide/storage.md#automatic-nas--archive-mirroring) at the same time (`1` to `8`) |
+| `storage.mirror_max_bytes_per_sec` | u64 | `0` | `DSOT_STORAGE_MIRROR_MAX_BYTES_PER_SEC` | Speed limit for all mirrored files together (`0` for no limit) |
 
 ### Local Volumes (`[storage.local.<name>]`)
 
@@ -77,6 +79,7 @@ mode = "read_only"          # "read_only" (default) or "managed"
 layout = "{artist}/{album}/{disc}-{track:02} - {title}.{ext}"
 advertise_to_peers = true   # default: true (set false for removable players)
 no_metadata = false         # default: false (true protects files from write-tags)
+auto_mirror = false         # default: false (true copies the whole library here; needs "managed")
 ```
 
 ### S3 Backends (`[storage.s3.<name>]`)
@@ -91,6 +94,7 @@ priority = 100                       # default: 100
 mode = "managed"                     # "read_only" or "managed"
 path_style = false                   # true for MinIO / some S3 clones
 no_metadata = true                   # default: true (protects S3 content hashes)
+auto_mirror = false                  # default: false (true uploads the whole library; needs "managed")
 access_key_id = ""                   # prefer DSOT_S3_<NAME>_ACCESS_KEY_ID
 secret_access_key = ""               # prefer DSOT_S3_<NAME>_SECRET_ACCESS_KEY
 ```

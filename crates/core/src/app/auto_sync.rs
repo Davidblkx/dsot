@@ -135,6 +135,7 @@ impl AutoSync {
         };
         let _syncing = app.syncing.lock().await;
         report(&node.sync_network(Some(peer)).await);
+        app.mirror.wake();
     }
 
     async fn sync(&mut self) {
@@ -147,11 +148,12 @@ impl AutoSync {
         };
         report(&node.sync_network(None).await);
         self.schedule.synced(Instant::now());
+        app.mirror.wake();
     }
 }
 
 /// `None` once the node is gone.
-async fn next_event(events: &mut Receiver<NodeEvent>) -> Option<NodeEvent> {
+pub(super) async fn next_event(events: &mut Receiver<NodeEvent>) -> Option<NodeEvent> {
     loop {
         match events.recv().await {
             Ok(event) => return Some(event),

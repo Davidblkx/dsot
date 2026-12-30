@@ -169,6 +169,27 @@ fn dangling_files_are_found_and_deleted() {
 }
 
 #[test]
+fn storages_are_mirrored_on_request() {
+    let phone = phone();
+    let refused = phone.app.mirror_now(None).unwrap_err();
+    assert!(matches!(refused, FfiError::InvalidInput { .. }));
+    let unknown = phone.app.mirror_now(Some("usb".into())).unwrap_err();
+    assert!(matches!(unknown, FfiError::NotFound { .. }));
+
+    let patch = r#"{"storage":{"local":{"default":{"auto_mirror":true}}}}"#;
+    phone.app.patch_config_json(patch.into()).unwrap();
+    let status = phone.app.mirror_status().unwrap();
+    assert_eq!(status.enabled_volumes, ["default"]);
+    assert_eq!((status.active, status.pending), (false, 0));
+    let report = phone.app.mirror_now(None).unwrap();
+    assert_eq!(report.volumes, ["default"]);
+    assert_eq!((report.completed, report.errors), (0, vec![]));
+    assert!(phone.app.mirror_status().unwrap().last_run_ms.is_some());
+    let rows = phone.app.storage_status().unwrap();
+    assert!(rows[0].auto_mirror && rows[0].mirror_pending == Some(0));
+}
+
+#[test]
 fn settings_are_changed_as_json() {
     let phone = phone();
     let patch = r#"{"device":{"name":"Fold"},"catalog":{"discogs":{"token":"s3cret"}}}"#;

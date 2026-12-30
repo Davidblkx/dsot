@@ -95,6 +95,10 @@ fn apply_storage(document: &mut Document, patch: &StoragePatch) -> Result<()> {
     let mut section = document.section(&["storage"])?;
     section.set("cache_max_bytes", patch.cache_max_bytes.as_ref())?;
     section.set("cache_priority", patch.cache_priority.as_ref())?;
+    let concurrent = patch.mirror_max_concurrent.as_ref();
+    section.set("mirror_max_concurrent", concurrent)?;
+    let speed = patch.mirror_max_bytes_per_sec.as_ref();
+    section.set("mirror_max_bytes_per_sec", speed)?;
     // Removed first, so that a storage can be replaced by one of another kind.
     for (kind, names) in [("local", &patch.remove_local), ("s3", &patch.remove_s3)] {
         for name in names {
@@ -118,7 +122,8 @@ fn apply_volume(section: &mut Section<'_>, patch: &LocalVolumePatch) -> Result<(
     section.set("mode", patch.mode.as_ref())?;
     section.set("layout", patch.layout.as_ref())?;
     section.set("advertise_to_peers", patch.advertise_to_peers.as_ref())?;
-    section.set("no_metadata", patch.no_metadata.as_ref())
+    section.set("no_metadata", patch.no_metadata.as_ref())?;
+    section.set("auto_mirror", patch.auto_mirror.as_ref())
 }
 
 fn apply_backend(section: &mut Section<'_>, patch: &S3BackendPatch) -> Result<()> {
@@ -130,6 +135,7 @@ fn apply_backend(section: &mut Section<'_>, patch: &S3BackendPatch) -> Result<()
     section.set("mode", patch.mode.as_ref())?;
     section.set("path_style", patch.path_style.as_ref())?;
     section.set("no_metadata", patch.no_metadata.as_ref())?;
+    section.set("auto_mirror", patch.auto_mirror.as_ref())?;
     section.set_secret("access_key_id", patch.access_key_id.as_ref())?;
     section.set_secret("secret_access_key", patch.secret_access_key.as_ref())
 }

@@ -3,6 +3,7 @@
 mod orphans;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use serde::Serialize;
 
@@ -62,8 +63,18 @@ pub async fn upload_asset(
         return Ok(locator);
     }
     let source = fetcher.fetch(&asset).await?.path;
-    let locator = target.upload_from_path(&asset, &source).await?;
-    register(storage, target, &asset, &locator).await?;
+    store(storage, target, &asset, &source).await
+}
+
+/// Add a file to a storage and remember that it is there.
+pub(super) async fn store(
+    storage: &LocalStorage,
+    target: &dyn FileBackend,
+    asset: &AudioAsset,
+    source: &Path,
+) -> Result<String> {
+    let locator = target.upload_from_path(asset, source).await?;
+    register(storage, target, asset, &locator).await?;
     Ok(locator)
 }
 
@@ -123,12 +134,8 @@ pub async fn sync_to_storage(
                 continue;
             }
         };
-        let stored = async {
-            let locator = target.upload_from_path(asset, &source).await?;
-            register(storage, target, asset, &locator).await
-        };
-        match stored.await {
-            Ok(()) => report.copied += 1,
+        match store(storage, target, asset, &source).await {
+            Ok(_) => report.copied += 1,
             Err(error) => report.errors.push(problem(error)),
         }
     }
@@ -138,7 +145,7 @@ pub async fn sync_to_storage(
     Ok(report)
 }
 
-async fn require_writable(target: &dyn FileBackend) -> Result<()> {
+pub(super) async fn require_writable(target: &dyn FileBackend) -> Result<()> {
     target.require_managed()?;
     target.health().await.require(target.name())
 }

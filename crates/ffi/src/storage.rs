@@ -36,6 +36,10 @@ pub struct StorageStatus {
     /// Why it cannot be used; `None` if it can.
     pub unavailable: Option<String>,
     pub file_count: Option<u32>,
+    /// Whether it gets a copy of every file.
+    pub auto_mirror: bool,
+    /// Files it does not have yet, if it does.
+    pub mirror_pending: Option<u32>,
 }
 
 impl From<files::StorageStatus> for StorageStatus {
@@ -52,6 +56,8 @@ impl From<files::StorageStatus> for StorageStatus {
                 StorageHealth::Unavailable { reason } => Some(reason),
             },
             file_count: status.file_count.map(count),
+            auto_mirror: status.auto_mirror,
+            mirror_pending: status.mirror_pending.map(count),
         }
     }
 }

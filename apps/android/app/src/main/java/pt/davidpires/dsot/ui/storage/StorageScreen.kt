@@ -53,6 +53,7 @@ fun StorageScreen(services: Services) {
                 Button({ model.scan() }, enabled = !busy) { Text("Scan all") }
                 scanned?.let { ScanResult(it) }
                 for (storage in loaded.all) Volume(model, storage, busy)
+                MirrorSection(model)
                 Downloads(loaded.cache, busy) { model.prune() }
             }
             importing?.let { ImportDialog(model, it, loaded.managed, busy) }
@@ -112,10 +113,12 @@ private fun Volume(model: StorageViewModel, storage: StorageStatus, busy: Boolea
             Badge(if (storage.managed) "managed" else "read-only")
             Badge("priority ${storage.priority}")
             if (storage.noMetadata) Badge("tags protected", palette.info)
+            if (storage.autoMirror) Badge("auto-mirror", palette.info)
         }
         storage.unavailable?.let { Muted(it) }
         storage.location?.let { Mono(it) }
         storage.fileCount?.let { Muted(plural(it, "file")) }
+        storage.mirrorPending?.takeIf { it > 0u }?.let { Muted("$it still to mirror") }
         if (storage.kind != "local") return@Section
         Wrapping {
             TextButton({ model.scan(storage.name) }, enabled = !busy) { Text("Scan") }

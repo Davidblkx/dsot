@@ -179,3 +179,33 @@ fn dangling_files_are_listed_and_deleted() {
     assert_eq!(report["deleted"]["freed_bytes"], 5);
     assert!(!music.join("old").exists() && music.join("known.wav").exists());
 }
+
+#[test]
+fn storages_are_mirrored() {
+    let device = Device::new();
+    let music = device.add_volume("music", "read_only");
+    let error = device.error(&["storage", "mirror"]);
+    assert!(error.contains("auto_mirror"), "{error}");
+    let archive = device.add_volume("archive", "managed");
+    device.configure("auto_mirror = true\n");
+    audio::write_track(&music.join("a.wav"), 1, "1", "Canada");
+    device.text(&["file", "scan"]);
+    let text = device.text(&["storage", "status"]);
+    assert!(text.contains("mirrors everything, 1 pending"), "{text}");
+
+    let report = device.json(&["storage", "mirror"]);
+    assert_eq!(
+        (&report["completed"], &report["skipped"]),
+        (&1.into(), &0.into())
+    );
+    assert!(archive.join("Low/Trust/1-01 - Canada.wav").exists());
+    let text = device.text(&["storage", "mirror", "--volume", "archive"]);
+    assert!(text.starts_with("0 copied"), "{text}");
+    let status = device.json(&["storage", "status"]);
+    let rows = status.as_array().unwrap();
+    let archive = rows.iter().find(|row| row["name"] == "archive").unwrap();
+    assert_eq!(archive["auto_mirror"], true);
+    assert_eq!(archive["mirror_pending"], 0);
+    let refused = device.error(&["storage", "mirror", "--volume", "music"]);
+    assert!(refused.contains("read-only"), "{refused}");
+}

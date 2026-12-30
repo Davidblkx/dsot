@@ -44,8 +44,8 @@ impl App {
         }
     }
 
-    /// Change `config.toml`. Storages, catalogs, GitHub and automatic syncs
-    /// are changed right away.
+    /// Change `config.toml`. Storages, mirroring, catalogs, GitHub and
+    /// automatic syncs are changed right away.
     pub async fn patch_config(&self, patch: ConfigPatch) -> Result<ConfigChange> {
         let _editing = self.0.editing.lock().await;
         let sources = self.0.sources.clone();
@@ -64,6 +64,7 @@ impl App {
         let endpoint_id = self.0.identity.endpoint_id();
         state.storage = LocalStorage::new(self.0.store.clone(), endpoint_id, &in_use);
 
+        let mirrors_differently = old.storage != new.storage;
         let is_online = self.node().await.is_some();
         let renamed = (old.device.name != new.device.name).then(|| new.device.name.clone());
         let change = ConfigChange {
@@ -71,6 +72,9 @@ impl App {
             restart_required: needs_restart(&state.started_with, new, is_online),
         };
         *self.0.state.write().unwrap_or_else(PoisonError::into_inner) = state;
+        if mirrors_differently {
+            self.0.mirror.restart();
+        }
         if let Some(new_name) = renamed {
             if let Some(node) = self.node().await {
                 node.set_device_name(&new_name);
@@ -97,5 +101,5 @@ fn needs_restart(old: &DsotConfig, new: &DsotConfig, is_online: bool) -> bool {
         || !old.network.is_same_node(&new.network)
         || old.http != new.http
         // The network offers the files of the volumes it was started with.
-        || (is_online && old.storage != new.storage)
+        || (is_online && !old.storage.has_same_storages(&new.storage))
 }

@@ -55,7 +55,8 @@ These flags work with every command:
 
 | Command | Description |
 | --- | --- |
-| `dsot storage status` | List all storages (local, cache, peers, S3) in priority order with health status |
+| `dsot storage status` | List all storages (local, cache, peers, S3) in priority order with health status and files still to mirror |
+| `dsot storage mirror [--volume <NAME>]` | Copy every file of the library to a `managed` storage, or to all with `auto_mirror`, once |
 | `dsot storage remap <VOLUME> <NEW_PATH>` | Update a moved local volume's path in `config.toml` without re-indexing |
 | `dsot file scan` | Index local volumes read-only (reads tags via `lofty`, hashes with BLAKE3) |
 | `dsot file import <DIR> [--dry-run] [--move] [--provider <P>] [--release-id <P:ID>] [--mbid <UUID>] [--as-is]` | Match album folders against online catalogs and copy/move into a managed volume |

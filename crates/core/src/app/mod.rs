@@ -13,6 +13,7 @@ mod github;
 mod inbox;
 mod library;
 mod library_types;
+mod mirror;
 mod storage;
 
 use std::sync::{Arc, PoisonError, RwLock};
@@ -31,10 +32,12 @@ pub use library_types::{
 };
 pub use storage::{ImportRequest, OrganizeOutcome, OrganizeRequest, ScanRequest};
 
+pub use crate::files::{MirrorReport, MirrorStatus};
 pub use crate::network::{NetworkSyncReport, SyncOutcome};
 pub use crate::storage::LocalDataSummary;
 
 use auto_sync::AutoSyncSettings;
+use mirror::Mirror;
 
 use crate::catalog::ProviderChain;
 use crate::config::{ConfigLoadOptions, ConfigLoadResult, DsotConfig, load};
@@ -59,12 +62,14 @@ struct Inner {
     /// Held while this device syncs with others by its own initiative.
     syncing: Mutex<()>,
     auto_sync: watch::Sender<AutoSyncSettings>,
+    mirror: Mirror,
     online: tokio::sync::RwLock<Option<Online>>,
 }
 
 struct Online {
     node: Arc<DsotNode>,
     auto_sync: JoinHandle<()>,
+    auto_mirror: JoinHandle<()>,
 }
 
 /// What follows from the configuration.
@@ -116,6 +121,7 @@ impl App {
             working: Arc::default(),
             syncing: Mutex::default(),
             auto_sync: watch::Sender::new(auto_sync),
+            mirror: Mirror::default(),
             online: tokio::sync::RwLock::default(),
         })))
     }
@@ -193,19 +199,27 @@ impl App {
         let changes = store.with_async(|store| Ok(store.local_changes()));
         let auto_sync = self.auto_sync(&node, changes.await?);
         let result = node.clone();
-        *online = Some(Online { node, auto_sync });
+        let auto_mirror = self.auto_mirror(&node);
+        *online = Some(Online {
+            node,
+            auto_sync,
+            auto_mirror,
+        });
         Ok(result)
     }
 
     pub async fn stop_network(&self) -> Result<()> {
         // Requests that are still running keep their node until they are done.
         let online = self.0.online.write().await.take();
-        let Some(Online { node, auto_sync }) = online else {
+        let Some(online) = online else {
             return Ok(());
         };
-        auto_sync.abort();
-        let _ = auto_sync.await; // it was cancelled
-        node.shutdown().await
+        for task in [online.auto_sync, online.auto_mirror] {
+            task.abort();
+            let _ = task.await; // it was cancelled
+        }
+        let _paused = self.0.mirror.pause().await;
+        online.node.shutdown().await
     }
 
     /// The node, if connected.

@@ -26,8 +26,8 @@ pub use github::{DEFAULT_GITHUB_REPO, GitHubConfig, parse_github_repo};
 pub use http::HttpConfig;
 pub use loader::{ConfigLoadOptions, default_config_path, load};
 pub use storage::{
-    CACHE_VOLUME, DEFAULT_LAYOUT, DEFAULT_VOLUME, LocalVolumeConfig, PEERS_NAME, S3BackendConfig,
-    Secret, StorageConfig, StorageMode, default_volume_path,
+    CACHE_VOLUME, DEFAULT_LAYOUT, DEFAULT_VOLUME, LocalVolumeConfig, MAX_MIRROR_CONCURRENT,
+    PEERS_NAME, S3BackendConfig, Secret, StorageConfig, StorageMode, default_volume_path,
 };
 pub use template::{DEFAULT_CONFIG_TEMPLATE, write_default_config};
 

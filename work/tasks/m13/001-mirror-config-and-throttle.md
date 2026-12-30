@@ -38,9 +38,9 @@ Add per-volume `auto_mirror` (on `LocalVolumeConfig` and `S3BackendConfig`, reje
 
 ## Acceptance Criteria
 
-- [ ] `StorageConfig`, `LocalVolumeConfig`, `S3BackendConfig`, `DSOT_STORAGE_MIRROR_*` env vars, `DEFAULT_CONFIG_TEMPLATE`, and `ConfigEditor` all pass unit tests (including rejecting `auto_mirror = true` on `read_only`).
-- [ ] `BandwidthLimiter` unit tests pass deterministically offline.
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly.
+- [x] `StorageConfig`, `LocalVolumeConfig`, `S3BackendConfig`, `DSOT_STORAGE_MIRROR_*` env vars, `DEFAULT_CONFIG_TEMPLATE`, and `ConfigEditor` all pass unit tests (including rejecting `auto_mirror = true` on `read_only`).
+- [x] `BandwidthLimiter` unit tests pass deterministically offline.
+- [x] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly.
 
 ---
 

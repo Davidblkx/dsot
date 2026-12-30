@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use super::{FileBackend, LocalStorage, StorageHealth, build_s3_backends};
+use super::{FileBackend, LocalStorage, StorageHealth, build_s3_backends, pending_mirror_count};
 use crate::config::{CACHE_VOLUME, NetworkConfig, PEERS_NAME, StorageMode};
 use crate::error::{DsotError, Result};
 use crate::model::{BackendKind, LocalFileSource};
@@ -20,6 +20,10 @@ pub struct StorageStatus {
     pub health: StorageHealth,
     /// Files known to be there; `None` for paired devices.
     pub file_count: Option<usize>,
+    /// Whether it gets a copy of every file.
+    pub auto_mirror: bool,
+    /// Files it does not have yet, if it does.
+    pub mirror_pending: Option<usize>,
 }
 
 /// All storages in the order they are tried.
@@ -65,8 +69,18 @@ fn bucket_row(
         location: Some(config.bucket.clone()),
         health,
         file_count: Some(files.len()),
+        auto_mirror: config.auto_mirror,
+        mirror_pending: pending(storage, &name, config.auto_mirror)?,
         name,
     })
+}
+
+fn pending(storage: &LocalStorage, name: &str, auto_mirror: bool) -> Result<Option<usize>> {
+    let count = || {
+        let store = storage.store();
+        store.with(|store| pending_mirror_count(&store.library(), storage, name))
+    };
+    auto_mirror.then(count).transpose()
 }
 
 fn local_rows(storage: &LocalStorage) -> Result<Vec<StorageStatus>> {
@@ -85,6 +99,8 @@ fn local_rows(storage: &LocalStorage) -> Result<Vec<StorageStatus>> {
             location: Some(volume.path.display().to_string()),
             health: storage.volume_health(name)?,
             file_count: Some(files.len()),
+            auto_mirror: volume.auto_mirror,
+            mirror_pending: pending(storage, name, volume.auto_mirror)?,
         });
     }
     let cached = storage.store().with(|store| {
@@ -100,6 +116,8 @@ fn local_rows(storage: &LocalStorage) -> Result<Vec<StorageStatus>> {
         location: None,
         health: StorageHealth::Available,
         file_count: Some(cached.len()),
+        auto_mirror: false,
+        mirror_pending: None,
     });
     Ok(rows)
 }
@@ -118,5 +136,7 @@ fn peers_row(network: &NetworkConfig) -> StorageStatus {
             StorageHealth::unavailable("networking is disabled")
         },
         file_count: None,
+        auto_mirror: false,
+        mirror_pending: None,
     }
 }

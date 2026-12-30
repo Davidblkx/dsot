@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::Mutex;
 
-use super::{FileBackend, LocalStorage, StorageHealth};
+use super::{BandwidthLimiter, FileBackend, LocalStorage, StorageHealth};
 use crate::config::CACHE_VOLUME;
 use crate::error::{DsotError, Result};
 use crate::model::{AudioAsset, LocalFile, LocalFileSource};
@@ -37,6 +37,7 @@ enum Candidate {
 pub struct FileFetcher {
     storage: LocalStorage,
     backends: Vec<Arc<dyn FileBackend>>,
+    limiter: BandwidthLimiter,
     health: Mutex<HashMap<String, (Instant, StorageHealth)>>,
 }
 
@@ -45,8 +46,14 @@ impl FileFetcher {
         Self {
             storage,
             backends,
+            limiter: BandwidthLimiter::default(),
             health: Mutex::default(),
         }
+    }
+
+    /// Slow down all downloads together.
+    pub fn limited_by(self, limiter: BandwidthLimiter) -> Self {
+        Self { limiter, ..self }
     }
 
     pub const fn storage(&self) -> &LocalStorage {
@@ -69,7 +76,7 @@ impl FileFetcher {
                         problems.push(format!("{name}: {reason}"));
                         continue;
                     }
-                    let cache = self.storage.cache();
+                    let cache = self.storage.cache().limited_by(self.limiter.clone());
                     match backend.download_to_cache(asset, &locator, &cache).await {
                         Ok(path) => {
                             return Ok(Fetched {

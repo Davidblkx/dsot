@@ -8,14 +8,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use data_encoding::HEXLOWER;
-use reqwest::{Body, Client, Method, StatusCode};
+use reqwest::{Client, Method, StatusCode};
 use sha2::{Digest, Sha256};
 use tokio::time::timeout;
 
 use super::backend::{BoxFuture, FileBackend, require_managed};
 use super::volume::blocking;
-use super::{BlobCache, StorageHealth, hash};
-use crate::config::{S3BackendConfig, StorageConfig, StorageMode};
+use super::{BandwidthLimiter, BlobCache, StorageHealth, hash};
+use crate::config::{MAX_MIRROR_CONCURRENT, S3BackendConfig, StorageConfig, StorageMode};
 use crate::error::{DsotError, Result};
 use crate::model::{AudioAsset, BackendKind};
 use request::{Payload, describe};
@@ -26,12 +26,17 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 /// Uploads slower than this are considered stuck.
 const MIN_UPLOAD_BYTES_PER_SEC: u64 = 16 * 1024;
 
+/// Highest value of `storage.mirror_max_concurrent`.
+const MAX_PARALLEL_UPLOADS: u32 = 8;
+const _: () = assert!(MAX_PARALLEL_UPLOADS as usize == MAX_MIRROR_CONCURRENT);
+
 /// One bucket. Objects are named after their content.
 #[derive(Debug, Clone)]
 pub struct S3Backend {
     name: String,
     config: S3BackendConfig,
     client: Client,
+    limiter: BandwidthLimiter,
 }
 
 /// Every backend configured in `[storage.s3]`.
@@ -67,7 +72,13 @@ impl S3Backend {
             client: client.map_err(|error| backend_error(name, describe(&error)))?,
             name: name.to_string(),
             config,
+            limiter: BandwidthLimiter::default(),
         })
+    }
+
+    /// Slow down uploads.
+    pub(super) fn limited_by(self, limiter: BandwidthLimiter) -> Self {
+        Self { limiter, ..self }
     }
 
     /// `<prefix>/<aa>/<blake3>`
@@ -153,10 +164,13 @@ impl S3Backend {
         let payload = Payload {
             sha256,
             size: asset.byte_size,
-            body: Body::from(file),
+            body: request::file_body(file, self.limiter.clone()),
         };
         let limit = asset.byte_size / MIN_UPLOAD_BYTES_PER_SEC;
-        let limit = IDLE_TIMEOUT + Duration::from_secs(limit);
+        // Others that are mirrored at the same time take their share.
+        let slowed = self.limiter.time_for(asset.byte_size);
+        let slowed = slowed.saturating_mul(MAX_PARALLEL_UPLOADS);
+        let limit = slowed.saturating_add(IDLE_TIMEOUT + Duration::from_secs(limit));
         let response = self.send(Method::PUT, &key, Some(payload), limit).await?;
         self.expect_success("PUT", response).await?;
         Ok(key)

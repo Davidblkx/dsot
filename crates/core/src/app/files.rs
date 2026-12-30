@@ -116,10 +116,8 @@ impl App {
         let asset: AudioAsset = self.library(move |library| library.require(id)).await?;
         let storage = self.state().storage;
         let mut backends: Vec<Arc<dyn FileBackend>> = Vec::new();
-        if let Some(node) = self.node().await {
-            for device in self.devices().await? {
-                backends.push(Arc::new(node.peer_backend(device.endpoint_addr()?)));
-            }
+        for peer in self.peer_files().await? {
+            backends.push(peer.files);
         }
         for backend in build_s3_backends(storage.config())? {
             backends.push(backend);

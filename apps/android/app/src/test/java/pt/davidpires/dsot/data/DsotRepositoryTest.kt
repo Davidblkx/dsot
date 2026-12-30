@@ -52,6 +52,7 @@ class DsotRepositoryTest {
         repository.read { listArtists() }
         repository.restart()
         assertEquals(listOf(true, false), backends.map { it.isClosed })
+        assertTrue("nothing keeps running", "stopNetwork" in backends[0].calls)
         assertSame(backends[1], repository.read { this })
         assertEquals(1, repository.changes.value)
     }

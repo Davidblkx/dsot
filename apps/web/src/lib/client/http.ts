@@ -124,6 +124,8 @@ export class HttpDsotClient implements DsotClient {
   storageScan = (request: T.ScanRequest = {}) => this.post<T.ScanReport>('/storage/scan', request)
   storageOrganize = (request: T.OrganizeRequest) =>
     this.post<T.OrganizeReport>('/storage/organize', request)
+  mirrorStatus = () => this.get<T.MirrorStatus>('/storage/mirror/status')
+  mirrorNow = (volume?: string) => this.post<T.MirrorReport>('/storage/mirror', { volume })
   findDanglingFiles = (volume?: string) =>
     this.get<T.DanglingFilesReport>('/storage/dangling', { volume })
   deleteDanglingFiles = (files: T.DanglingFileRef[]) =>

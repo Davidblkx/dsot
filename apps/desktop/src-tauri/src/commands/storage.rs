@@ -1,6 +1,6 @@
 use dsot_core::app::{
-    FileDetails, FileFilter, FileSummary, ImportRequest, OrganizeOutcome, OrganizeRequest,
-    ScanRequest,
+    FileDetails, FileFilter, FileSummary, ImportRequest, MirrorReport, MirrorStatus,
+    OrganizeOutcome, OrganizeRequest, ScanRequest,
 };
 use dsot_core::files::importer::ImportReport;
 use dsot_core::files::{
@@ -27,6 +27,16 @@ pub async fn storage_organize(
     request: OrganizeRequest,
 ) -> CommandResult<OrganizeOutcome> {
     Ok(state.app().await?.organize(request).await?)
+}
+
+#[tauri::command]
+pub async fn mirror_status(state: Desktop<'_>) -> CommandResult<MirrorStatus> {
+    Ok(state.app().await?.mirror_status().await?)
+}
+
+#[tauri::command]
+pub async fn mirror_now(state: Desktop<'_>, volume: Option<String>) -> CommandResult<MirrorReport> {
+    Ok(state.app().await?.mirror_now(volume).await?)
 }
 
 #[tauri::command]

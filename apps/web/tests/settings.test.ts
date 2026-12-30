@@ -221,3 +221,40 @@ test('the theme is remembered', async () => {
   await userEvent.click(screen.getByLabelText('Light'))
   expect(localStorage.getItem('dsot.theme')).toBe('light')
 })
+
+test('mirroring needs a managed storage', async () => {
+  const client = fakeClient({
+    getConfig: view(),
+    patchConfig: { ...view(), restart_required: false },
+  })
+  show(client, SettingsView)
+  await open('Storage')
+  const user = userEvent.setup()
+  const label = /Mirror the whole library here/
+  const cloud = within(await screen.findByRole('region', { name: 'cloud' }))
+  expect(cloud.getByLabelText(label)).toBeDisabled()
+  await user.selectOptions(cloud.getByLabelText('Mode'), 'managed')
+  await user.click(cloud.getByLabelText(label))
+  const folder = within(screen.getByRole('region', { name: 'default' }))
+  await user.click(folder.getByLabelText(label))
+  await user.selectOptions(folder.getByLabelText('Mode'), 'read_only')
+  expect(folder.getByLabelText(label)).not.toBeChecked()
+
+  const speed = screen.getByLabelText(/Speed limit for mirroring/)
+  await user.clear(speed)
+  await user.type(speed, '2.5')
+  const parallel = screen.getByLabelText('Files to mirror at the same time')
+  await user.clear(parallel)
+  await user.type(parallel, '3')
+  await user.click(await button('Save'))
+  await waitFor(() =>
+    expect(client.patchConfig).toHaveBeenCalledWith({
+      storage: {
+        mirror_max_concurrent: 3,
+        mirror_max_bytes_per_sec: 2_500_000,
+        local: { default: { mode: 'read_only' } },
+        s3: { cloud: { mode: 'managed', auto_mirror: true } },
+      },
+    }),
+  )
+})

@@ -2,18 +2,42 @@
 
 use std::time::{Duration, SystemTime};
 
+use n0_future::stream::unfold;
 use reqwest::{Body, Method, Response, Url};
+use tokio::fs::File;
+use tokio::io::AsyncReadExt;
 use tokio::time::timeout;
 
 use super::sigv4::{EMPTY_SHA256, Request, SigningKey, authorize, timestamp};
 use super::{CONNECT_TIMEOUT, S3Backend, backend_error};
 use crate::config::Secret;
 use crate::error::{DsotError, Result};
+use crate::files::BandwidthLimiter;
+
+const UPLOAD_CHUNK: usize = 64 * 1024;
 
 pub(super) struct Payload {
     pub(super) sha256: String,
     pub(super) size: u64,
     pub(super) body: Body,
+}
+
+/// Send a file, not faster than allowed.
+pub(super) fn file_body(file: File, limiter: BandwidthLimiter) -> Body {
+    let chunks = unfold((file, limiter), |(mut file, limiter)| async {
+        let mut chunk = vec![0; UPLOAD_CHUNK];
+        let result = match file.read(&mut chunk).await {
+            Ok(0) => return None,
+            Ok(read) => {
+                chunk.truncate(read);
+                limiter.acquire(read as u64).await;
+                Ok(chunk)
+            }
+            Err(error) => Err(error),
+        };
+        Some((result, (file, limiter)))
+    });
+    Body::wrap_stream(chunks)
 }
 
 impl S3Backend {

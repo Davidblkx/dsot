@@ -81,6 +81,23 @@ test('automatic syncs are configured', () => {
   })
 })
 
+test('mirroring is configured', () => {
+  const patch = patchAfter((c) => {
+    c.storage.mirror_max_concurrent = 2
+    c.storage.mirror_max_bytes_per_sec = 1_500_000
+    c.storage.local['default']!.auto_mirror = true
+    c.storage.s3['cloud']!.auto_mirror = true
+  })
+  expect(patch).toEqual({
+    storage: {
+      mirror_max_concurrent: 2,
+      mirror_max_bytes_per_sec: 1_500_000,
+      local: { default: { auto_mirror: true } },
+      s3: { cloud: { auto_mirror: true } },
+    },
+  })
+})
+
 test('GitHub is configured', () => {
   const patch = patchAfter((c) => {
     c.github = { token: '***', repo: 'me/music', default_labels: ['app'], base_url: '' }

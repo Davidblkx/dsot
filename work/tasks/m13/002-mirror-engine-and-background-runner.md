@@ -54,10 +54,10 @@ Implement the core newest-first storage mirror engine (`crates/core/src/files/mi
 
 ## Acceptance Criteria
 
-- [ ] 2-node Iroh test: `laptop` scans files, pairs & syncs with `nas` (`auto_mirror = true`), and `nas` automatically mirrors all missing audio files into its managed volume with verified BLAKE3 hashes.
-- [ ] Offline/resume test: `laptop` stops networking mid-way / before sweep → `nas` records offline peer cleanly without crashing; `laptop` reconnects & syncs → `nas` mirrors remaining files automatically.
-- [ ] `App::patch_config` toggles `auto_mirror` and tuning live without requiring a restart (`restart_required` unchanged for local mirror tuning).
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly (including `code_hygiene.rs`).
+- [x] 2-node Iroh test: `laptop` scans files, pairs & syncs with `nas` (`auto_mirror = true`), and `nas` automatically mirrors all missing audio files into its managed volume with verified BLAKE3 hashes.
+- [x] Offline/resume test: `laptop` stops networking mid-way / before sweep → `nas` records offline peer cleanly without crashing; `laptop` reconnects & syncs → `nas` mirrors remaining files automatically.
+- [x] `App::patch_config` toggles `auto_mirror` and tuning live without requiring a restart (`restart_required` unchanged for local mirror tuning).
+- [x] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly (including `code_hygiene.rs`).
 
 ---
 

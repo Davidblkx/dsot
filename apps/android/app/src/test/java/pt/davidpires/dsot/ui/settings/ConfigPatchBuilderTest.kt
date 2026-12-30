@@ -69,6 +69,26 @@ class ConfigPatchBuilderTest {
     }
 
     @Test
+    fun `mirroring is configured`() {
+        val patch = patch(
+            "storage.mirror_max_concurrent" to 2,
+            "storage.mirror_max_bytes_per_sec" to checkNotNull(bytesPerSecond("1,5")),
+            "storage.local.default.auto_mirror" to JsonPrimitive(true),
+            "storage.s3.b2.auto_mirror" to JsonPrimitive(true),
+        )
+        val expected = """{"storage":{"mirror_max_concurrent":2,"mirror_max_bytes_per_sec":1500000,
+            "local":{"default":{"auto_mirror":true}},"s3":{"b2":{"auto_mirror":true}}}}"""
+        assertEquals(json(expected), patch)
+    }
+
+    @Test
+    fun `speeds are typed in megabytes`() {
+        assertEquals(listOf("0", "2.5", "10"), listOf("0", "2500000", "10000000").map(::megabytes))
+        assertEquals(1L, bytesPerSecond("0.000001"))
+        for (typed in listOf("", "-1", "fast", "1e99")) assertEquals(null, bytesPerSecond(typed))
+    }
+
+    @Test
     fun `hidden secrets are never sent, also next to a change`() {
         for (hidden in HIDDEN) {
             val patch = patch(

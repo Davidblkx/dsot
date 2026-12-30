@@ -1,5 +1,6 @@
 //! `[storage]`: local volumes, the download cache and S3-compatible backends.
 
+mod credentials;
 mod parse;
 
 use std::collections::BTreeMap;
@@ -9,7 +10,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize, Serializer};
 
 use super::DsotConfig;
-pub(super) use parse::{apply, default_tree, is_credential_variable, secret};
+pub(super) use credentials::is_credential_variable;
+pub(super) use parse::{apply, default_tree, secret};
 
 /// Volume every device has without configuring anything.
 pub const DEFAULT_VOLUME: &str = "default";
@@ -17,6 +19,8 @@ pub const DEFAULT_VOLUME: &str = "default";
 pub const CACHE_VOLUME: &str = "_cache";
 /// Reserved name standing for all paired devices.
 pub const PEERS_NAME: &str = "peers";
+/// Most files that can be mirrored at the same time.
+pub const MAX_MIRROR_CONCURRENT: usize = 8;
 pub const DEFAULT_LAYOUT: &str = "{artist}/{album}/{disc}-{track:02} - {title}.{ext}";
 
 /// Whether DSOT may add and remove files in a storage.
@@ -82,6 +86,10 @@ pub struct StorageConfig {
     /// Size the download cache is pruned to.
     pub cache_max_bytes: u64,
     pub cache_priority: u16,
+    /// Files mirrored at the same time.
+    pub mirror_max_concurrent: usize,
+    /// Limit for all mirrored files together; 0 for none.
+    pub mirror_max_bytes_per_sec: u64,
     pub local: BTreeMap<String, LocalVolumeConfig>,
     pub s3: BTreeMap<String, S3BackendConfig>,
 }
@@ -92,9 +100,42 @@ impl Default for StorageConfig {
         Self {
             cache_max_bytes: 10 * 1024 * 1024 * 1024,
             cache_priority: 20,
+            mirror_max_concurrent: 1,
+            mirror_max_bytes_per_sec: 0,
             local: BTreeMap::new(),
             s3: BTreeMap::new(),
         }
+    }
+}
+
+impl StorageConfig {
+    /// Whether both only differ in how they mirror, which can change any time.
+    pub(crate) fn has_same_storages(&self, other: &Self) -> bool {
+        self.without_mirroring() == other.without_mirroring()
+    }
+
+    fn without_mirroring(&self) -> Self {
+        let defaults = Self::default();
+        let mut config = Self {
+            mirror_max_concurrent: defaults.mirror_max_concurrent,
+            mirror_max_bytes_per_sec: defaults.mirror_max_bytes_per_sec,
+            ..self.clone()
+        };
+        for volume in config.local.values_mut() {
+            volume.auto_mirror = false;
+        }
+        for backend in config.s3.values_mut() {
+            backend.auto_mirror = false;
+        }
+        config
+    }
+
+    /// Storages that get a copy of every file, by name.
+    pub fn auto_mirrored(&self) -> Vec<String> {
+        let local = self.local.iter().filter(|(_, volume)| volume.auto_mirror);
+        let s3 = self.s3.iter().filter(|(_, backend)| backend.auto_mirror);
+        let names = local.map(|(name, _)| name).chain(s3.map(|(name, _)| name));
+        names.cloned().collect()
     }
 }
 
@@ -112,6 +153,8 @@ pub struct LocalVolumeConfig {
     /// Never write tags into the files of this volume. Always the case for
     /// read-only volumes.
     pub no_metadata: bool,
+    /// Get a copy of every file in the library. Only for managed volumes.
+    pub auto_mirror: bool,
 }
 
 impl LocalVolumeConfig {
@@ -123,6 +166,7 @@ impl LocalVolumeConfig {
             layout: DEFAULT_LAYOUT.to_string(),
             advertise_to_peers: true,
             no_metadata: matches!(mode, StorageMode::ReadOnly),
+            auto_mirror: false,
         }
     }
 }
@@ -143,6 +187,8 @@ pub struct S3BackendConfig {
     /// Keep files with a copy here as they are: writing tags would change
     /// their content hash, so the copy would no longer be one.
     pub no_metadata: bool,
+    /// Get a copy of every file in the library. Only for managed buckets.
+    pub auto_mirror: bool,
     pub access_key_id: Option<Secret>,
     pub secret_access_key: Option<Secret>,
 }
@@ -158,6 +204,7 @@ impl S3BackendConfig {
             mode: StorageMode::Managed,
             path_style: false,
             no_metadata: true,
+            auto_mirror: false,
             access_key_id: None,
             secret_access_key: None,
         }

@@ -28,10 +28,10 @@ Expose storage mirroring and live `MirrorStatus` across **CLI (`apps/cli`)**, **
 
 ## Acceptance Criteria
 
-- [ ] `dsot storage mirror [--volume <NAME>]` and `dsot storage status` work cleanly (human and `--json` output).
-- [ ] `GET /api/v1/storage/mirror/status` and `POST /api/v1/storage/mirror` require auth and pass HTTP router tests.
-- [ ] `apps/desktop/src-tauri` passes `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`.
-- [ ] `crates/ffi` passes `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`.
+- [x] `dsot storage mirror [--volume <NAME>]` and `dsot storage status` work cleanly (human and `--json` output).
+- [x] `GET /api/v1/storage/mirror/status` and `POST /api/v1/storage/mirror` require auth and pass HTTP router tests.
+- [x] `apps/desktop/src-tauri` passes `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`.
+- [x] `crates/ffi` passes `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`.
 
 ---
 

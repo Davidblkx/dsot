@@ -69,6 +69,11 @@ relay_urls = []
 # Size `dsot file cache prune` reduces the download cache to, in bytes.
 # cache_max_bytes = 10737418240
 # cache_priority = 20
+# Storages with `auto_mirror` get a copy of every file in the library
+# while DSOT keeps running. How many files at the same time (1 to 8), and how
+# many bytes per second all of them together may use (0 for no limit).
+# mirror_max_concurrent = 1
+# mirror_max_bytes_per_sec = 0
 
 # The "default" volume is a `dsot` folder in your music directory.
 # Add other folders, drives or players under a name of your choice:
@@ -84,6 +89,8 @@ relay_urls = []
 # advertise_to_peers = true
 # Set to true to never write tags into the files of a managed volume.
 # no_metadata = false
+# Set to true to copy every file of the library to this managed volume.
+# auto_mirror = false
 
 # S3-compatible storage (AWS S3, Backblaze B2, Cloudflare R2, MinIO…):
 # [storage.s3.cloud]
@@ -96,6 +103,8 @@ relay_urls = []
 # path_style = false
 # Writing tags changes a file, so files with a copy here are left alone.
 # no_metadata = true
+# Set to true to upload every file of the library.
+# auto_mirror = false
 # Credentials can also be set with DSOT_S3_CLOUD_ACCESS_KEY_ID and
 # DSOT_S3_CLOUD_SECRET_ACCESS_KEY.
 # access_key_id = ""

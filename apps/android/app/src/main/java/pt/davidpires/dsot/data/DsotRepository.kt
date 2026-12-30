@@ -44,6 +44,8 @@ class DsotRepository(
     /** Use the current settings. Waits for everything that is running. */
     suspend fun restart() {
         withContext(io) {
+            // Ends a mirror run, which could take hours.
+            lock.read { backend }?.stopNetwork()
             lock.write {
                 backend?.close()
                 backend = null

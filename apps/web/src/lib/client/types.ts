@@ -195,6 +195,10 @@ export interface StorageStatus {
   location: string | null
   health: { status: 'available' } | { status: 'unavailable'; reason: string }
   file_count: number | null
+  /** Whether it gets a copy of every file. */
+  auto_mirror: boolean
+  /** Files it does not have yet, if it does. */
+  mirror_pending: number | null
 }
 
 export interface PathProblem {
@@ -222,6 +226,34 @@ export interface ScanReport {
   pruned: number
   inbox_queued: number
   errors: PathProblem[]
+}
+
+export interface MirrorStatus {
+  /** Storages with `auto_mirror`. */
+  enabled_volumes: string[]
+  active: boolean
+  current_volume: string | null
+  /** Files copied by the current run, or by the last one that copied any. */
+  completed: number
+  /** Files that the enabled storages lack in total. */
+  pending: number
+  /** Names of devices that did not respond. */
+  failed_peers: string[]
+  errors: ItemProblem[]
+  bytes_transferred: number
+  last_run_ms: number | null
+}
+
+export interface MirrorReport {
+  volumes: string[]
+  completed: number
+  /** Files that nothing could provide right now. */
+  skipped: number
+  bytes_transferred: number
+  failed_peers: string[]
+  errors: ItemProblem[]
+  /** Ended early, because the network or the settings changed. */
+  stopped: boolean
 }
 
 export interface DanglingFileRef {
@@ -395,6 +427,7 @@ export interface LocalVolumeConfig {
   layout: string
   advertise_to_peers: boolean
   no_metadata: boolean
+  auto_mirror: boolean
 }
 
 export interface S3BackendConfig {
@@ -406,6 +439,7 @@ export interface S3BackendConfig {
   mode: StorageMode
   path_style: boolean
   no_metadata: boolean
+  auto_mirror: boolean
   access_key_id: string | null
   secret_access_key: string | null
 }
@@ -472,6 +506,9 @@ export interface Config {
   storage: {
     cache_max_bytes: number
     cache_priority: number
+    mirror_max_concurrent: number
+    /** 0 for no limit. */
+    mirror_max_bytes_per_sec: number
     local: Record<string, LocalVolumeConfig>
     s3: Record<string, S3BackendConfig>
   }
@@ -499,6 +536,8 @@ export type ConfigPatch = {
   storage?: {
     cache_max_bytes?: number
     cache_priority?: number
+    mirror_max_concurrent?: number
+    mirror_max_bytes_per_sec?: number
     local?: Record<string, Record<string, unknown>>
     s3?: Record<string, Record<string, unknown>>
     remove_local?: string[]

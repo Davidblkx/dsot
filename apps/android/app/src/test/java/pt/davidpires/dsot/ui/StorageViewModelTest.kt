@@ -5,6 +5,8 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import pt.davidpires.dsot.ViewModelTest
 import pt.davidpires.dsot.ui.common.valueOrNull
 import pt.davidpires.dsot.ui.storage.StorageViewModel
+import pt.davidpires.dsot.ui.storage.summary
 
 /** With Robolectric, as `Uri` is a class of Android. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -48,6 +51,40 @@ class StorageViewModelTest : ViewModelTest() {
         advanceUntilIdle()
         assertEquals(listOf("Deleted 1 download, 1.0 KiB are free"), messages)
     }
+
+    @Test
+    fun `mirroring is watched only while it is shown`() = test { model ->
+        val shown = backgroundScope.launch { model.mirror.collect {} }
+        val asked = { backend.calls.count { it == "mirrorStatus" } }
+        advanceTimeBy(1_000)
+        assertEquals("To default: 0 files copied (0 B), 1 pending", summary(model.shownMirror()))
+        assertEquals(1, asked())
+        backend.mirror = backend.mirror.copy(active = true, currentVolume = "nas")
+        advanceTimeBy(15_000)
+        assertEquals("nas", model.shownMirror().currentVolume)
+        val before = asked()
+        advanceTimeBy(10_000)
+        assertEquals("more often while something happens", before + 5, asked())
+        shown.cancel()
+        advanceTimeBy(6_000) // a rotated screen is back sooner
+        val after = asked()
+        advanceTimeBy(60_000)
+        assertEquals(after, asked())
+    }
+
+    @Test
+    fun `a mirror run can be started`() = test { model ->
+        model.mirrorNow()
+        model.mirrorNow()
+        assertTrue(model.mirroring.value)
+        assertFalse("other things can be done", model.busy.value)
+        advanceUntilIdle()
+        assertFalse(model.mirroring.value)
+        assertEquals(listOf("mirrorNow null"), backend.calls.filter { it.startsWith("mirrorNow") })
+        assertEquals(listOf("1 file copied, 2 not available right now"), messages)
+    }
+
+    private fun StorageViewModel.shownMirror() = checkNotNull(mirror.value.valueOrNull)
 
     @Test
     fun `files are only renamed after a preview with the same options`() = test { model ->

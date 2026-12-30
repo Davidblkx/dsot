@@ -90,6 +90,51 @@ dsot file sync-to dap --pinned           # bulk-copy pinned (or --artist / --rel
 dsot file remove-copy <ASSET_ID> dap     # remove a copy from a managed volume/bucket
 ```
 
+## Automatic NAS / Archive Mirroring
+
+Turn on `auto_mirror` for a storage that should hold **a copy of every audio file in your library**, such as a NAS folder or an S3 bucket. The device it belongs to then fetches whatever is missing by itself, for as long as `dsot serve` or an app is running there.
+
+```toml
+[storage]
+mirror_max_concurrent = 1            # files at the same time (1 to 8)
+mirror_max_bytes_per_sec = 5000000   # for all of them together; 0 for no limit
+
+[storage.local.nas]
+path = "/srv/music"
+mode = "managed"
+auto_mirror = true
+```
+
+The same settings are under **Settings → Storage** in the apps. They apply right away, without a restart. Only `managed` storages can be mirrored to: on a `read_only` storage, `auto_mirror` is ignored with a warning.
+
+**When it runs:** after every [sync](./sync.md) with another device, after the regular and debounced automatic syncs of this device, and when you change the storage settings. If all automatic syncs are turned off, it only runs when another device syncs with this one or when you start it.
+
+**What it does:**
+
+- The latest files come first, so a new album is copied before the rest of a long backlog.
+- Each file comes from the best available source: another local volume, the download cache, a paired device, or an S3 bucket.
+- A device that is offline or drops the connection is left alone until the next run. Files that something else has are still copied, and the rest follows once the device is back.
+- Every file is verified with its BLAKE3 hash before it is placed according to the `layout` of the volume. Incomplete downloads are deleted and start over.
+- Downloads pass through the cache, so there has to be room for the files in transit. They do not stay there, unless they are pinned.
+- If a storage refuses three files in one run, for example because the disk is full, the run ends for that storage and the reason is shown.
+
+**Watching and starting it:** the **Storage** view shows whether a run is active, how many files were copied, how many are pending, and which devices could not be reached. **Mirror now** starts a run. From the command line:
+
+```bash
+dsot storage status                  # also shows how many files are pending
+dsot storage mirror                  # fill all storages with auto_mirror, once
+dsot storage mirror --volume dap     # fill any managed storage, once
+```
+
+*(Like other commands, `dsot storage mirror` needs the data directory for itself. While `dsot serve` is running, use the web interface or the [HTTP API](../reference/http-api.md) instead.)*
+
+**Good to know:**
+
+- The speed limit applies to downloads and to uploads to S3 on the device that mirrors. Copies between folders of the same device are not slowed down.
+- Mirroring only adds files. Deleting something from the library does not delete it from the mirror; such files can be [cleaned up](#cleaning-up-dangling-files).
+- Writing tags changes a file, so the mirror fetches the new version **and keeps the old one next to it**. The old one is listed as dangling until the next scan of the mirror, which adds it to the library as a separate file. Tag your files before you turn on mirroring, or set `no_metadata = true` where the originals are.
+- Pending only counts files that a configured storage or a paired device is known to have.
+
 ## Cleaning Up Dangling Files
 
 A *dangling* file is an audio file in a `managed` local volume that is not in your library, such as one left behind when the device [joined another network](./sync.md#replacing-an-existing-library).

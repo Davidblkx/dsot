@@ -196,6 +196,20 @@ fn dangling_files_are_deleted_on_request() {
 }
 
 #[test]
+fn storages_are_mirrored_on_request() {
+    let desktop = Desktop::new();
+    let error = desktop.call("mirror_now", json!({})).unwrap_err();
+    assert_eq!(error["status"], 400);
+    let report = desktop.ok("mirror_now", json!({ "volume": "default" }));
+    assert_eq!(report["completed"], 0);
+    let patch = json!({ "storage": { "local": { "default": { "auto_mirror": true } } } });
+    desktop.ok("patch_config", json!({ "patch": patch }));
+    let status = desktop.ok("mirror_status", json!({}));
+    assert_eq!(status["enabled_volumes"], json!(["default"]));
+    assert_eq!(status["active"], false);
+}
+
+#[test]
 fn a_library_is_not_replaced_without_asking() {
     let host = Desktop::online();
     let joiner = Desktop::online();

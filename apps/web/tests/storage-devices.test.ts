@@ -10,7 +10,7 @@ import {
 } from '../src/lib/client'
 import DevicesView from '../src/routes/DevicesView.svelte'
 import StorageView from '../src/routes/StorageView.svelte'
-import { fakeClient, show, storage } from './fakes'
+import { fakeClient, mirrorStatus, show, storage } from './fakes'
 
 const button = (name: string) => screen.findByRole('button', { name })
 const cacheStats = { files: 1, bytes: 10, pinned_files: 0, pinned_bytes: 0, max_bytes: 100 }
@@ -50,6 +50,54 @@ test('storages show their state', async () => {
   for (const text of ['available', 'managed', '3 files'])
     expect(other.getByText(text)).toBeVisible()
   expect(other.queryByText('tags protected')).toBeNull()
+})
+
+test('mirroring is watched and started', async () => {
+  let status = mirrorStatus({
+    enabled_volumes: ['default'],
+    pending: 2,
+    failed_peers: ['laptop'],
+    errors: [{ item: 'cloud', reason: 'no credentials' }],
+  })
+  let finish = () => {}
+  const client = fakeClient({
+    storageStatus: [storage({ auto_mirror: true, mirror_pending: 2 })],
+    cacheStats,
+    mirrorStatus: () => status,
+    mirrorNow: () =>
+      new Promise((resolve) => {
+        status = { ...status, active: true, current_volume: 'default' }
+        finish = () => {
+          status = mirrorStatus({ enabled_volumes: ['default'], completed: 1, pending: 1 })
+          resolve({ completed: 1, skipped: 1, stopped: false })
+        }
+      }),
+  })
+  show(client, StorageView)
+  const panel = within(await screen.findByRole('region', { name: 'Mirroring' }))
+  expect(await panel.findByText('idle')).toBeVisible()
+  expect(panel.getByText(/0 files copied .* 2 pending/)).toBeVisible()
+  expect(panel.getByText('Not reachable: laptop')).toBeVisible()
+  expect(panel.getByText('cloud: no credentials')).toBeVisible()
+  const card = within(screen.getByRole('listitem', { name: 'default' }))
+  expect(card.getByText('auto-mirror')).toBeVisible()
+  expect(card.getByText('3 files, 2 still to mirror')).toBeVisible()
+
+  await userEvent.click(panel.getByRole('button', { name: 'Mirror now' }))
+  expect(await panel.findByText('active')).toBeVisible()
+  expect(panel.getByRole('button', { name: 'Mirroring…' })).toBeDisabled()
+  finish()
+  expect(await panel.findByText(/1 file copied, 1 not available right now/)).toBeVisible()
+  expect(await panel.findByText('idle')).toBeVisible()
+  expect(panel.getByRole('button', { name: 'Mirror now' })).toBeEnabled()
+  await waitFor(() => expect(client.storageStatus).toHaveBeenCalledTimes(2))
+})
+
+test('without a mirror there is nothing to start', async () => {
+  show(fakeClient({ storageStatus: [storage()], cacheStats }), StorageView)
+  expect(await screen.findByText(/No storage gets a copy of every file/)).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Mirror now' })).toBeNull()
+  expect(screen.queryByText('auto-mirror')).toBeNull()
 })
 
 test('files are only renamed after a preview', async () => {

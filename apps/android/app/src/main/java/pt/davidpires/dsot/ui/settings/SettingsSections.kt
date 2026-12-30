@@ -193,6 +193,7 @@ fun VolumesSection(editor: Editor, saved: JsonObject) {
             Bucket(editor, name)
         }
     }
+    MirrorSettings(editor)
     Section("Add storage") {
         Muted(
             "Android only lets DSOT use folders of its own, like the one of the default volume. " +
@@ -223,8 +224,11 @@ private fun VolumeSection(
         }
         content()
         editor.Number("Priority", "storage", kind, name, "priority", hint = PRIORITY_HINT)
-        editor.Choice("Mode", MODES, "storage", kind, name, "mode")
+        editor.Choice("Mode", MODES, "storage", kind, name, "mode") {
+            editor.model.setMode(kind, name, it)
+        }
         editor.Toggle("Never write tags into these files", "storage", kind, name, "no_metadata")
+        AutoMirrorToggle(editor, kind, name)
         TextButton({ editor.model.set(null, "storage", kind, name) }) { Text("Remove $name") }
     }
 }
@@ -260,6 +264,7 @@ private fun newFolder(existing: JsonObject) = buildJsonObject {
     put("layout", existing.text("default", "layout").ifEmpty { LAYOUT })
     put("advertise_to_peers", true)
     put("no_metadata", false)
+    put("auto_mirror", false)
 }
 
 private fun newBucket() = buildJsonObject {
@@ -271,6 +276,7 @@ private fun newBucket() = buildJsonObject {
     put("mode", "managed")
     put("path_style", false)
     put("no_metadata", true)
+    put("auto_mirror", false)
     put("access_key_id", JsonNull)
     put("secret_access_key", JsonNull)
 }

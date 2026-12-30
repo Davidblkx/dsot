@@ -65,6 +65,8 @@ async fn problems_are_reported_as_json() {
         ("GET", "/storage/dangling?volume=usb", Value::Null, 404),
         ("POST", "/storage/dangling/delete", json!({}), 422),
         ("POST", "/storage/organize", json!({ "volume": "usb" }), 404),
+        ("POST", "/storage/mirror", Value::Null, 400),
+        ("POST", "/storage/mirror", json!({ "volume": "usb" }), 404),
         ("POST", "/files/import", json!({ "path": "x" }), 400),
         ("PATCH", "/config", json!({ "http": { "bind": "x" } }), 400),
         ("PATCH", "/config", json!({ "htp": {} }), 422),
@@ -182,4 +184,43 @@ async fn a_library_is_only_replaced_if_asked_to() {
     assert_eq!(report["outcomes"].as_array().unwrap().len(), 1);
     joiner_app.stop_network().await.unwrap();
     host_app.stop_network().await.unwrap();
+}
+
+#[tokio::test]
+async fn storages_are_mirrored_on_request() {
+    let server = Server::open();
+    let archive = server.dir.path().join("archive");
+    std::fs::create_dir(&archive).unwrap();
+    std::fs::write(server.dir.path().join("music/a.wav"), wav()).unwrap();
+    server.call("POST", "/storage/scan", Value::Null).await;
+    let archive = json!({ "path": archive, "mode": "managed", "auto_mirror": true });
+    let patch = json!({ "storage": { "local": { "archive": archive } } });
+    assert_eq!(server.call("PATCH", "/config", patch).await.0, 200);
+
+    let before = server.get("/storage/mirror/status").await;
+    assert_eq!(before["enabled_volumes"], json!(["archive"]));
+    assert_eq!(
+        (&before["pending"], &before["active"]),
+        (&json!(1), &json!(false))
+    );
+    let (status, report) = server
+        .call("POST", "/storage/mirror", json!({ "volume": null }))
+        .await;
+    assert_eq!((status, &report["completed"]), (200, &json!(1)), "{report}");
+    let after = server.get("/storage/mirror/status").await;
+    assert_eq!(
+        (&after["pending"], &after["completed"]),
+        (&json!(0), &json!(1))
+    );
+    let rows = server.get("/storage/status").await;
+    assert_eq!(rows[0]["mirror_pending"], 0);
+}
+
+/// A few silent samples.
+fn wav() -> Vec<u8> {
+    let mut bytes = b"RIFF\x44\0\0\0WAVEfmt \x10\0\0\0".to_vec();
+    bytes.extend([1, 0, 1, 0, 0x40, 0x1F, 0, 0, 0x80, 0x3E, 0, 0, 2, 0, 16, 0]);
+    bytes.extend(b"data\x20\0\0\0");
+    bytes.extend([0; 32]);
+    bytes
 }

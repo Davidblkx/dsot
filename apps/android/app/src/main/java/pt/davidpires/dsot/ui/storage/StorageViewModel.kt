@@ -1,18 +1,28 @@
 package pt.davidpires.dsot.ui.storage
 
 import android.net.Uri
+import androidx.lifecycle.viewModelScope
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pt.davidpires.dsot.data.DsotRepository
 import pt.davidpires.dsot.data.FolderCopier
 import pt.davidpires.dsot.data.deleteEmptyFolders
 import pt.davidpires.dsot.ffi.CacheStats
+import pt.davidpires.dsot.ffi.FfiMirrorReport
+import pt.davidpires.dsot.ffi.FfiMirrorStatus
 import pt.davidpires.dsot.ffi.ImportReport
 import pt.davidpires.dsot.ffi.ImportRequest
 import pt.davidpires.dsot.ffi.OrganizeReport
@@ -20,9 +30,14 @@ import pt.davidpires.dsot.ffi.ScanReport
 import pt.davidpires.dsot.ffi.StorageStatus
 import pt.davidpires.dsot.ui.common.DsotViewModel
 import pt.davidpires.dsot.ui.common.Load
+import pt.davidpires.dsot.ui.common.attempt
 import pt.davidpires.dsot.ui.common.bytes
 import pt.davidpires.dsot.ui.common.orNothing
 import pt.davidpires.dsot.ui.common.plural
+import pt.davidpires.dsot.ui.common.valueOrNull
+
+private const val ACTIVE_MS = 2_000L
+private const val IDLE_MS = 15_000L
 
 data class Storages(val all: List<StorageStatus>, val cache: CacheStats) {
     /** Volumes that can be imported into. */
@@ -66,6 +81,47 @@ class StorageViewModel(
 
     val storages: StateFlow<Load<Storages>> = loaded {
         repository.read { Storages(storageStatus(), cacheStats()) }
+    }
+
+    private val _mirroring = MutableStateFlow(false)
+
+    /** Whether the user started a mirror run that is not done yet. */
+    val mirroring: StateFlow<Boolean> = _mirroring.asStateFlow()
+
+    /** Looked up again and again while it is shown. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val mirror: StateFlow<Load<FfiMirrorStatus>> =
+        combine(_mirroring, repository.changes) { isStarted, _ -> isStarted }
+            .transformLatest { isStarted ->
+                while (true) {
+                    val status = attempt { repository.read { mirrorStatus() } }
+                    emit(status)
+                    val isActive = isStarted || status.valueOrNull?.active == true
+                    delay(if (isActive) ACTIVE_MS else IDLE_MS)
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Load.Loading)
+
+    /** Does not keep anything else from being done, as it can take hours. */
+    fun mirrorNow() {
+        if (!_mirroring.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                when (val report = attempt { repository.write { mirrorNow(null) } }) {
+                    is Load.Ready -> say(describe(report.value))
+                    is Load.Failed -> say(report.message)
+                    Load.Loading -> Unit
+                }
+            } finally {
+                _mirroring.value = false
+            }
+        }
+    }
+
+    private fun describe(report: FfiMirrorReport): String {
+        val copied = "${plural(report.completed, "file")} copied"
+        val missing = if (report.skipped > 0u) ", ${report.skipped} not available right now" else ""
+        return if (report.stopped) "Mirroring stopped: $copied" else "$copied$missing"
     }
 
     /** All volumes without a name. */

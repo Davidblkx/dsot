@@ -55,17 +55,23 @@ class Editor(val config: JsonObject, val model: SettingsViewModel) {
     fun Toggle(label: String, vararg path: String, hint: String? = null) =
         SwitchRow(label, config.flag(*path), hint) { model.set(it, *path) }
 
-    /** Only complete numbers from 0 to [max] get into the configuration. */
+    /** Only complete numbers from [min] to [max] get into the configuration. */
     @Composable
-    fun Number(label: String, vararg path: String, max: Long = 65_535, hint: String? = null) {
+    fun Number(
+        label: String,
+        vararg path: String,
+        min: Long = 0,
+        max: Long = 65_535,
+        hint: String? = null,
+    ) {
         val current = config.text(*path)
         var text by remember(current) { mutableStateOf(current) }
-        val isValid = text.toLongOrNull()?.let { it in 0..max } ?: false
+        val isValid = text.toLongOrNull()?.let { it in min..max } ?: false
         OutlinedTextField(
             text,
             { typed ->
                 text = typed
-                val number = typed.toLongOrNull()?.takeIf { it in 0..max }
+                val number = typed.toLongOrNull()?.takeIf { it in min..max }
                 if (number != null) model.set(JsonPrimitive(number), *path)
             },
             Modifier.fillMaxWidth(),
@@ -78,13 +84,18 @@ class Editor(val config: JsonObject, val model: SettingsViewModel) {
     }
 
     @Composable
-    fun Choice(label: String, options: Map<String, String>, vararg path: String) {
+    fun Choice(
+        label: String,
+        options: Map<String, String>,
+        vararg path: String,
+        onChoose: (String) -> Unit = { model.set(it, *path) },
+    ) {
         val current = config.text(*path)
         Column {
             Muted(label)
             Wrapping {
                 for ((value, name) in options) {
-                    FilterChip(value == current, { model.set(value, *path) }, { Text(name) })
+                    FilterChip(value == current, { onChoose(value) }, { Text(name) })
                 }
             }
         }

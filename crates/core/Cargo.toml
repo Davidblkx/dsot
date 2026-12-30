@@ -36,7 +36,7 @@ uuid = { workspace = true }
 walkdir = { workspace = true }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["net"] }
+tokio = { workspace = true, features = ["net", "test-util"] }
 tempfile = { workspace = true }
 
 [lints]

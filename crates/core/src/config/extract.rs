@@ -39,6 +39,8 @@ pub(super) const FIELDS: &[(&str, FieldKind)] = &[
     ("catalog.discogs.base_url", FieldKind::Text),
     ("storage.cache_max_bytes", FieldKind::Integer),
     ("storage.cache_priority", FieldKind::Integer),
+    ("storage.mirror_max_concurrent", FieldKind::Integer),
+    ("storage.mirror_max_bytes_per_sec", FieldKind::Integer),
     ("http.enabled", FieldKind::Bool),
     ("http.bind", FieldKind::Text),
     ("http.auth_required", FieldKind::Bool),

@@ -91,6 +91,8 @@ pub struct DiscogsPatch {
 pub struct StoragePatch {
     pub cache_max_bytes: Option<u64>,
     pub cache_priority: Option<u16>,
+    pub mirror_max_concurrent: Option<u64>,
+    pub mirror_max_bytes_per_sec: Option<u64>,
     /// Volumes to add or change, by name.
     pub local: BTreeMap<String, LocalVolumePatch>,
     pub remove_local: Vec<String>,
@@ -108,6 +110,7 @@ pub struct LocalVolumePatch {
     pub layout: Option<String>,
     pub advertise_to_peers: Option<bool>,
     pub no_metadata: Option<bool>,
+    pub auto_mirror: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -123,6 +126,7 @@ pub struct S3BackendPatch {
     pub mode: Option<StorageMode>,
     pub path_style: Option<bool>,
     pub no_metadata: Option<bool>,
+    pub auto_mirror: Option<bool>,
     #[serde(deserialize_with = "present")]
     pub access_key_id: Option<Option<Secret>>,
     #[serde(deserialize_with = "present")]

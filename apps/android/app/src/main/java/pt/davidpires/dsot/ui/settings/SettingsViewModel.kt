@@ -83,6 +83,12 @@ class SettingsViewModel(
     fun set(value: List<String>, vararg path: String) =
         set(JsonArray(value.map(::JsonPrimitive)), *path)
 
+    /** Of a local volume or bucket. Read-only ones are never mirrored to. */
+    fun setMode(kind: String, name: String, mode: String) {
+        set(mode, "storage", kind, name, "mode")
+        if (mode == "read_only") set(false, "storage", kind, name, "auto_mirror")
+    }
+
     fun setLogFile(isOn: Boolean) =
         set(if (isOn) JsonPrimitive(log.path) else JsonNull, "log", "file")
 

@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use bakunin_config::Value;
 
 use super::{
-    CACHE_VOLUME, DEFAULT_VOLUME, LocalVolumeConfig, PEERS_NAME, S3BackendConfig, Secret,
-    StorageConfig, StorageMode,
+    CACHE_VOLUME, DEFAULT_VOLUME, LocalVolumeConfig, MAX_MIRROR_CONCURRENT, PEERS_NAME,
+    S3BackendConfig, Secret, StorageConfig, StorageMode, credentials,
 };
 use crate::config::extract::{
     Extractor, boolean, expected, http_url, integer, non_empty_text, path,
@@ -15,10 +15,6 @@ use crate::config::extract::{
 use crate::config::loader::tree;
 use crate::config::{ConfigWarning, DsotConfig};
 use crate::files::layout;
-
-const CREDENTIAL_PREFIX: &str = "DSOT_S3_";
-const KEY_ID_SUFFIX: &str = "_ACCESS_KEY_ID";
-const SECRET_SUFFIX: &str = "_SECRET_ACCESS_KEY";
 
 pub(in crate::config) fn default_tree(config: &StorageConfig) -> Value {
     tree([
@@ -29,6 +25,14 @@ pub(in crate::config) fn default_tree(config: &StorageConfig) -> Value {
         (
             "cache_priority",
             Value::Integer(i64::from(config.cache_priority)),
+        ),
+        (
+            "mirror_max_concurrent",
+            i64::try_from(config.mirror_max_concurrent).map_or(Value::None, Value::Integer),
+        ),
+        (
+            "mirror_max_bytes_per_sec",
+            i64::try_from(config.mirror_max_bytes_per_sec).map_or(Value::None, Value::Integer),
         ),
     ])
 }
@@ -44,6 +48,10 @@ pub(in crate::config) fn apply(
     let mut fields = Extractor::new(&section, "storage.", warnings);
     fields.set("cache_max_bytes", &mut storage.cache_max_bytes, integer);
     fields.set("cache_priority", &mut storage.cache_priority, integer);
+    let concurrent = &mut storage.mirror_max_concurrent;
+    fields.set("mirror_max_concurrent", concurrent, mirror_concurrency);
+    let speed = &mut storage.mirror_max_bytes_per_sec;
+    fields.set("mirror_max_bytes_per_sec", speed, integer);
 
     for (name, entry) in entries(&section, "local", warnings) {
         if let Some(volume) = local_volume(&name, &entry, warnings) {
@@ -59,7 +67,7 @@ pub(in crate::config) fn apply(
             storage.s3.insert(name, backend);
         }
     }
-    apply_credentials(&mut storage.s3, env, warnings);
+    credentials::apply(&mut storage.s3, env, warnings);
 }
 
 /// The named tables below `storage.<kind>`, in name order.
@@ -106,6 +114,7 @@ fn local_volume(
         "layout",
         "advertise_to_peers",
         "no_metadata",
+        "auto_mirror",
     ];
     let prefix = format!("storage.local.{name}.");
     unknown_keys(entry, KEYS, &prefix, warnings);
@@ -129,6 +138,7 @@ fn local_volume(
     volume.no_metadata = false;
     fields.set("no_metadata", &mut volume.no_metadata, boolean);
     volume.no_metadata |= volume.mode == StorageMode::ReadOnly;
+    volume.auto_mirror = auto_mirror(&mut fields, volume.mode);
     if volume.path.as_os_str().is_empty() {
         let invalid = !entry.get("path").is_none(); // already reported
         if !is_default && !invalid {
@@ -155,6 +165,7 @@ fn s3_backend(
         "mode",
         "path_style",
         "no_metadata",
+        "auto_mirror",
         "access_key_id",
         "secret_access_key",
     ];
@@ -174,6 +185,7 @@ fn s3_backend(
     fields.set("mode", &mut backend.mode, storage_mode);
     fields.set("path_style", &mut backend.path_style, boolean);
     fields.set("no_metadata", &mut backend.no_metadata, boolean);
+    backend.auto_mirror = auto_mirror(&mut fields, backend.mode);
     fields.set("access_key_id", &mut backend.access_key_id, secret);
     fields.set("secret_access_key", &mut backend.secret_access_key, secret);
     if backend.bucket.is_empty() && entry.get("bucket").is_none() {
@@ -181,6 +193,25 @@ fn s3_backend(
     }
     // Never talk to AWS when another service was meant.
     (endpoint_ok && !backend.bucket.is_empty()).then_some(backend)
+}
+
+/// Mirroring adds files, which read-only storages never allow.
+fn auto_mirror(fields: &mut Extractor<'_>, mode: StorageMode) -> bool {
+    let mut wanted = false;
+    fields.set("auto_mirror", &mut wanted, boolean);
+    if wanted && mode == StorageMode::ReadOnly {
+        let reason = "only a storage with mode = \"managed\" can mirror the library";
+        fields.invalid("auto_mirror", reason.to_string());
+        return false;
+    }
+    wanted
+}
+
+fn mirror_concurrency(value: &Value) -> Result<usize, String> {
+    let range = 1..=MAX_MIRROR_CONCURRENT;
+    let number = integer(value).ok().filter(|number| range.contains(number));
+    let what = format!("a whole number from 1 to {MAX_MIRROR_CONCURRENT}");
+    number.ok_or_else(|| expected(&what, value))
 }
 
 fn unknown_keys(entry: &Value, known: &[&str], prefix: &str, warnings: &mut Vec<ConfigWarning>) {
@@ -193,47 +224,6 @@ fn unknown_keys(entry: &Value, known: &[&str], prefix: &str, warnings: &mut Vec<
     warnings.extend(unknown.into_iter().map(|key| ConfigWarning::UnknownKey {
         key: format!("{prefix}{key}"),
     }));
-}
-
-/// Whether `name` follows the `DSOT_S3_<NAME>_…` pattern of credentials.
-pub(in crate::config) fn is_credential_variable(name: &str) -> bool {
-    credential_variable(name).is_some()
-}
-
-/// Backend part of the variable name, and whether it holds the secret key.
-fn credential_variable(name: &str) -> Option<(&str, bool)> {
-    let rest = name.strip_prefix(CREDENTIAL_PREFIX)?;
-    let secret = rest.strip_suffix(SECRET_SUFFIX).map(|name| (name, true));
-    secret.or_else(|| rest.strip_suffix(KEY_ID_SUFFIX).map(|name| (name, false)))
-}
-
-fn apply_credentials(
-    backends: &mut BTreeMap<String, S3BackendConfig>,
-    env: &[(String, String)],
-    warnings: &mut Vec<ConfigWarning>,
-) {
-    for (variable, value) in env {
-        let Some((target, is_secret)) = credential_variable(variable) else {
-            continue;
-        };
-        let mut matched = false;
-        for (name, backend) in backends.iter_mut() {
-            if !name.replace('-', "_").eq_ignore_ascii_case(target) {
-                continue;
-            }
-            matched = true;
-            let field = if is_secret {
-                &mut backend.secret_access_key
-            } else {
-                &mut backend.access_key_id
-            };
-            *field = Some(Secret::new(value.as_str()));
-        }
-        if !matched {
-            let key = variable.clone();
-            warnings.push(ConfigWarning::UnknownKey { key });
-        }
-    }
 }
 
 fn absolute_path(value: &Value) -> Result<PathBuf, String> {

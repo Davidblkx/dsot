@@ -29,10 +29,10 @@ Add **Mirror Status + "Mirror Now"** and **Settings → Storage** `auto_mirror` 
 
 ## Acceptance Criteria
 
-- [ ] Web & Desktop Storage view displays live mirror status and triggers `mirrorNow`; Settings edits `auto_mirror`, `mirror_max_concurrent`, and `mirror_max_bytes_per_sec` cleanly via `ConfigPatch`.
-- [ ] Android Storage & Settings unit tests pass cleanly (`./gradlew :app:testDebugUnitTest :app:lintDebug`).
-- [ ] `npm --prefix apps/web run check && npm --prefix apps/web run test && npm --prefix apps/web run build` and `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml` pass cleanly.
-- [ ] Zero broken Markdown links across `docs/`.
+- [x] Web & Desktop Storage view displays live mirror status and triggers `mirrorNow`; Settings edits `auto_mirror`, `mirror_max_concurrent`, and `mirror_max_bytes_per_sec` cleanly via `ConfigPatch`.
+- [x] Android Storage & Settings unit tests pass cleanly (`./gradlew :app:testDebugUnitTest :app:lintDebug`).
+- [x] `npm --prefix apps/web run check && npm --prefix apps/web run test && npm --prefix apps/web run build` and `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml` pass cleanly.
+- [x] Zero broken Markdown links across `docs/`.
 
 ---
 

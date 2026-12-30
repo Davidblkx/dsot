@@ -5,7 +5,7 @@ use anyhow::{Context as _, Result, anyhow, bail};
 use clap::Args;
 use dsot_core::DsotError;
 use dsot_core::files::{
-    Fetched, FileBackend, FileFetcher, LocalStorage, LocalVolumeBackend, S3Backend,
+    Fetched, FileBackend, FileFetcher, LocalStorage, LocalVolumeBackend, MirrorPeer, S3Backend,
     build_s3_backends,
 };
 use dsot_core::model::{AudioAsset, EntityId, PairedDevice};
@@ -73,18 +73,26 @@ impl FileSession {
         Ok(self.network.peer(peer_addr(&device, addrs)?))
     }
 
+    /// All paired devices. They are only contacted when needed.
+    pub fn mirror_peers(&self) -> Result<Vec<MirrorPeer>> {
+        let own = self.storage.endpoint_id();
+        let devices: Vec<PairedDevice> = self.with_library(|library| Ok(library.peers(own)?))?;
+        let peers = devices.into_iter().map(|device| {
+            Ok(MirrorPeer {
+                files: self.network.peer(peer_addr(&device, &[])?),
+                name: device.name,
+            })
+        });
+        peers.collect()
+    }
+
     /// Every remote source, limited to one paired device if requested.
     pub fn fetcher(&self, args: &PeerArgs) -> Result<FileFetcher> {
         let mut backends = Vec::new();
         if let Some(target) = &args.peer {
             backends.push(self.peer(target, &args.addr)?);
         } else {
-            let own = self.storage.endpoint_id();
-            let devices: Vec<PairedDevice> =
-                self.with_library(|library| Ok(library.peers(own)?))?;
-            for device in &devices {
-                backends.push(self.network.peer(peer_addr(device, &[])?));
-            }
+            backends.extend(self.mirror_peers()?.into_iter().map(|peer| peer.files));
         }
         for backend in build_s3_backends(self.storage.config())? {
             backends.push(backend);

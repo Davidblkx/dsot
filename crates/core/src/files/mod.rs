@@ -16,6 +16,7 @@ pub mod layout;
 mod local;
 mod marker;
 pub(crate) mod matcher;
+mod mirror;
 mod naming;
 mod organize;
 mod placing;
@@ -26,6 +27,7 @@ mod scanner;
 mod status;
 mod sync_to;
 mod tags;
+mod throttle;
 mod volume;
 
 pub use backend::{BoxFuture, FileBackend, LOCAL_KIND};
@@ -38,6 +40,10 @@ pub use fetcher::{Fetched, FileFetcher};
 pub use health::StorageHealth;
 pub use local::{LocalCopy, LocalStorage};
 pub use marker::MARKER_FILE;
+pub use mirror::{
+    MirrorMonitor, MirrorPeer, MirrorReport, MirrorStatus, mirror_storages, mirror_targets,
+    missing_assets_for_volume, pending_mirror_count,
+};
 pub use organize::{OrganizeOptions, OrganizeReport, PlannedMove, organize_volume};
 pub use probe::{AudioProbe, AudioTags};
 pub use remap::remap_local_volume;
@@ -52,4 +58,5 @@ pub use tags::{
     CanonicalTags, TagWriteOptions, TagWriteReport, TagWriteStatus, TagWriteSummary,
     write_asset_tags, write_release_tags, write_tags_to_file, write_volume_tags,
 };
+pub use throttle::BandwidthLimiter;
 pub use volume::LocalVolumeBackend;
