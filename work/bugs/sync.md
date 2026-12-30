@@ -54,6 +54,4 @@ A temporary test, since removed, with three `DsotNode`s on one machine without r
 
 ### Ideas for a fix (not decided)
 
-- After a device joined and synced, the device that made the ticket syncs with its other devices. Devices also sync when they start, for those that were offline.
-- Let an empty device make the ticket too: it then joins the library of the device that enters it. This changes the pairing protocol (`/dsot/pair/1`), so older versions have to be considered.
-- Say in the error what to do ("make the ticket on this device and enter it on the new one") instead of showing library ids.
+I think we should rethink this, sync should work like a network of devices. When a device pairs, it joins this network and if it has any data it is wipped (with a confirmation, I assume we need this, or could we merge what the device has with the rest of the network?). And when it joins it also syncs the list of other devices in the network and when we sync, we sync with the network automatically selecting the device with the most recent update. we should also have an optional setting to automatically sync with the network when a device starts and/or from time to time. The connection itself is still P2P using iroh but is exposed to the user as a full network. local files are never deleted by sync actions, instead the user has an option in settings to check and delete and dangling physical file
