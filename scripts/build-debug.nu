@@ -78,7 +78,9 @@ def build-desktop [bundle: bool]: nothing -> table {
     cd ($ROOT | path join apps desktop)
     npm-install
     # Tauri builds the web interface first.
-    ^npm run build -- --debug ...(if $bundle { [] } else { ["--no-bundle"] })
+    # The files for automatic updates need the signing key of the releases.
+    let no_updates = '{"bundle":{"createUpdaterArtifacts":false}}'
+    ^npm run build -- --debug ...(if $bundle { ["--config" $no_updates] } else { ["--no-bundle"] })
     let debug = target-dir src-tauri/Cargo.toml | path join debug
     [(artifact desktop ($debug | path join (exe dsot-desktop)))]
     | append (if $bundle { [(artifact desktop ($debug | path join bundle))] } else { [] })

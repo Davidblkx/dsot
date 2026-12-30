@@ -9,6 +9,8 @@ export interface Capabilities {
   supportsAuth: boolean
   canPickNativeFolder: boolean
   canOpenRemoteServer: boolean
+  /** The app can look for new versions of itself. */
+  supportsUpdates: boolean
 }
 
 /** Everything the interface can ask DSOT to do, however it reaches it. */
@@ -78,6 +80,11 @@ export interface DsotClient {
 
   githubStatus(): Promise<T.GitHubStatus>
   createGitHubIssue(request: T.CreateGitHubIssueRequest): Promise<T.CreatedGitHubIssue>
+
+  /** Only with `supportsUpdates`. */
+  checkForUpdate(): Promise<T.UpdateInfo>
+  /** Install the newest version and start it, which ends this one. */
+  installUpdate(): Promise<void>
 
   getConfig(): Promise<T.ConfigView>
   patchConfig(patch: T.ConfigPatch): Promise<T.ConfigChange>

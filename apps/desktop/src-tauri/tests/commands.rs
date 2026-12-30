@@ -3,6 +3,8 @@
 #![cfg(test)]
 
 use std::collections::BTreeSet;
+use std::io::{BufRead, BufReader, Write};
+use std::net::TcpListener;
 
 use dsot_core::config::ConfigLoadOptions;
 use dsot_desktop::{DesktopState, handler};
@@ -23,6 +25,10 @@ struct Desktop {
 
 impl Desktop {
     fn new() -> Self {
+        Self::with_updates_from("http://127.0.0.1:9/latest.json")
+    }
+
+    fn with_updates_from(endpoint: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let path = |name: &str| dir.path().join(name).display().to_string();
         let text = format!(
@@ -37,10 +43,15 @@ impl Desktop {
             config_path: Some(path("config.toml").into()),
             ..Default::default()
         };
+        let mut context = mock_context(noop_assets());
+        let updater = json!({ "pubkey": "", "endpoints": [endpoint] });
+        let plugins = &mut context.config_mut().plugins.0;
+        plugins.insert("updater".into(), updater);
         let app = mock_builder()
+            .plugin(tauri_plugin_updater::Builder::new().build())
             .manage(DesktopState::new(sources))
             .invoke_handler(handler())
-            .build(mock_context(noop_assets()))
+            .build(context)
             .unwrap();
         let window = WebviewWindowBuilder::new(&app, "main", Default::default());
         let window = window.build().unwrap();
@@ -179,6 +190,82 @@ fn issues_need_a_token() {
     let error = error.unwrap_err();
     assert_eq!(error["status"], 400);
     assert!(error["message"].as_str().unwrap().contains("github.token"));
+}
+
+/// Answers one request with this manifest.
+fn serve_manifest(manifest: Value) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/latest.json", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = BufReader::new(stream.try_clone().unwrap()).lines();
+        while request.next().is_some_and(|line| !line.unwrap().is_empty()) {}
+        let body = manifest.to_string();
+        let length = body.len();
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\ncontent-length: {length}\r\nconnection: close\r\n\r\n{body}"
+        )
+        .unwrap();
+    });
+    url
+}
+
+fn manifest(version: &str) -> Value {
+    let file = json!({ "url": "https://example.org/dsot", "signature": "x" });
+    json!({
+        "version": version,
+        "notes": "Better",
+        "pub_date": "2026-12-30T15:00:00Z",
+        "platforms": {
+            "linux-x86_64": file,
+            "linux-aarch64": file,
+            "darwin-aarch64": file,
+            "windows-x86_64": file,
+        },
+    })
+}
+
+#[test]
+fn a_new_version_is_found() {
+    let desktop = Desktop::with_updates_from(&serve_manifest(manifest("99.0.0")));
+    let info = desktop.ok("check_for_update", json!({}));
+    assert_eq!(info["available"], true);
+    assert_eq!(info["version"], "99.0.0");
+    assert_eq!(info["notes"], "Better");
+    assert_eq!(info["pub_date"], "2026-12-30T15:00:00Z");
+    let page = "https://github.com/Davidblkx/dsot/releases/tag/v99.0.0";
+    assert_eq!(info["release_url"], page);
+    assert_eq!(info["can_install_in_place"], !cfg!(target_os = "linux"));
+}
+
+#[test]
+fn older_versions_are_no_updates() {
+    let desktop = Desktop::with_updates_from(&serve_manifest(manifest("0.0.1")));
+    let info = desktop.ok("check_for_update", json!({}));
+    assert_eq!(info["available"], false);
+    assert_eq!(info["version"], Value::Null);
+    assert_eq!(info["release_url"], Value::Null);
+    assert!(info["current_version"].is_string());
+}
+
+#[test]
+fn updates_need_a_connection() {
+    let error = Desktop::new().call("check_for_update", json!({}));
+    let error = error.unwrap_err();
+    assert_eq!(error["status"], 502);
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("no answer from GitHub"), "{message}");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn packages_do_not_update_themselves() {
+    let desktop = Desktop::new();
+    let error = desktop.call("install_update", json!({})).unwrap_err();
+    assert_eq!(error["status"], 400);
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains("Download the new version"), "{message}");
 }
 
 #[test]

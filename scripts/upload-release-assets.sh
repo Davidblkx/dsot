@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Attach files to a GitHub Release, each with a .sha256 file next to it.
+# Signatures (.sig) do not need one.
 #
 #   TAG=v0.1.0 GH_TOKEN=... scripts/upload-release-assets.sh FILE...
 set -euo pipefail
@@ -15,8 +16,10 @@ sha256() {
 assets=()
 for file in "$@"; do
     [[ -s $file ]] || { echo "error: $file is missing or empty" >&2; exit 1; }
+    assets+=("$file")
+    [[ $file != *.sig ]] || continue
     printf '%s  %s\n' "$(sha256 "$file")" "$(basename "$file")" >"$file.sha256"
-    assets+=("$file" "$file.sha256")
+    cat "$file.sha256"
+    assets+=("$file.sha256")
 done
-cat "${@/%/.sha256}"
 gh release upload "$TAG" "${assets[@]}" --clobber

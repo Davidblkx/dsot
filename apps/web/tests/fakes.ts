@@ -23,6 +23,7 @@ const WEB: Capabilities = {
   supportsAuth: true,
   canPickNativeFolder: false,
   canOpenRemoteServer: false,
+  supportsUpdates: false,
 }
 
 /** A client with these answers. Everything else fails if it is used. */

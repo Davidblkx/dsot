@@ -1,13 +1,15 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
 
   import { useClient } from '../lib/context'
   import type { AuthStore } from '../lib/stores/auth.svelte'
   import { inboxCount } from '../lib/stores/inbox.svelte'
   import { router } from '../lib/stores/router.svelte'
+  import { updater } from '../lib/stores/updater.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import ReportIssueModal from './ReportIssueModal.svelte'
   import SearchBar from './SearchBar.svelte'
+  import UpdateBanner from './UpdateBanner.svelte'
 
   let { auth, children }: { auth: AuthStore; children: Snippet } = $props()
   const client = useClient()
@@ -35,6 +37,7 @@
   }
 
   $effect(() => void inboxCount.refresh(client))
+  onMount(() => void updater.checkOnStartup(client))
 </script>
 
 <a class="skip" href="#content" target="_self">Skip to content</a>
@@ -93,6 +96,7 @@
         </button>
       {/if}
     </header>
+    <UpdateBanner />
     <main id="content" tabindex="-1" class="stack">{@render children()}</main>
   </div>
 </div>

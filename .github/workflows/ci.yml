@@ -34,6 +34,9 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
+      - name: Test the scripts of the release
+        run: scripts/test-updater-manifest.sh
+
   web:
     name: Web (check, test, build)
     runs-on: ubuntu-latest

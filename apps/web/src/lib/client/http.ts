@@ -10,12 +10,16 @@ interface Options {
   fetch?: typeof fetch
 }
 
+const notInTheBrowser = () =>
+  Promise.reject(new ApiClientError(404, 'not_found', 'Only the desktop app updates itself.'))
+
 export class HttpDsotClient implements DsotClient {
   readonly capabilities: Capabilities = {
     mode: 'web',
     supportsAuth: true,
     canPickNativeFolder: false,
     canOpenRemoteServer: false,
+    supportsUpdates: false,
   }
 
   constructor(private readonly options: Options = {}) {}
@@ -138,6 +142,9 @@ export class HttpDsotClient implements DsotClient {
   githubStatus = () => this.get<T.GitHubStatus>('/github/status')
   createGitHubIssue = (request: T.CreateGitHubIssueRequest) =>
     this.post<T.CreatedGitHubIssue>('/github/issues', request)
+
+  checkForUpdate = notInTheBrowser
+  installUpdate = notInTheBrowser
 
   getConfig = () => this.get<T.ConfigView>('/config')
   patchConfig = (patch: T.ConfigPatch) => this.request<T.ConfigChange>('PATCH', '/config', patch)

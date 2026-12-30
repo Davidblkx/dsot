@@ -138,6 +138,16 @@ jobs:
         with:
           ref: refs/tags/${{ env.TAG }}
 
+      # Installed apps only accept updates that are signed with this key.
+      - name: Check the key for updates
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Missing repository secret: TAURI_SIGNING_PRIVATE_KEY. See docs/create-release.md."
+            exit 1
+          fi
+
       - name: Install the libraries that Tauri needs
         if: runner.os == 'Linux'
         run: |
@@ -188,7 +198,7 @@ jobs:
       # With all of these, Tauri signs and notarizes the app by itself.
       - name: Check the Apple secrets
         if: runner.os == 'macOS'
-        env: &apple
+        env:
           APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
           APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
           APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY || '' }}
@@ -209,7 +219,15 @@ jobs:
           fi
 
       - name: Build
-        env: *apple
+        env:
+          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           # Tauri would try to use empty values.
           for name in "${!APPLE_@}"; do
@@ -223,19 +241,30 @@ jobs:
           [ -z "$SIGNING_CONFIG" ] || options+=(--config "$SIGNING_CONFIG")
           npm --prefix apps/desktop run build -- "${options[@]}" -- --locked
 
-      - name: Collect the installers
+      # The names of the fragments are those that the app looks for: first with
+      # the kind of installer, then without.
+      - name: Collect the installers and updates
         run: |
-          mkdir -p dist
+          mkdir -p dist fragments
           bundle="apps/desktop/src-tauri/target/$TARGET/release/bundle"
+          update() { # PLATFORM FILE NAME: with the signature that Tauri made
+            cp "$2" "dist/$3"
+            cp "$2.sig" "dist/$3.sig"
+            scripts/write-updater-fragment.sh "$1" "dist/$3" > "fragments/updater-$1.json"
+          }
           case "$RUNNER_OS" in
             Linux)
               cp "$bundle"/deb/*.deb "dist/$NAME.deb"
-              cp "$bundle"/appimage/*.AppImage "dist/$NAME.AppImage"
+              update linux-x86_64 "$bundle"/appimage/*.AppImage "$NAME.AppImage"
               ;;
-            macOS) cp "$bundle"/dmg/*.dmg "dist/$NAME.dmg" ;;
+            macOS)
+              cp "$bundle"/dmg/*.dmg "dist/$NAME.dmg"
+              update darwin-aarch64 "$bundle"/macos/*.app.tar.gz "$NAME.app.tar.gz"
+              ;;
             Windows)
-              cp "$bundle"/msi/*.msi "dist/$NAME.msi"
-              cp "$bundle"/nsis/*-setup.exe "dist/$NAME-setup.exe"
+              update windows-x86_64 "$bundle"/nsis/*-setup.exe "$NAME-setup.exe"
+              # The other installer would add a second copy of the app.
+              update windows-x86_64-msi "$bundle"/msi/*.msi "$NAME.msi"
               ;;
           esac
 
@@ -243,6 +272,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/upload-release-assets.sh dist/*
+
+      - name: Keep the fragments for latest.json
+        uses: actions/upload-artifact@v7
+        with:
+          name: updater-${{ matrix.name }}
+          path: fragments/*.json
+          if-no-files-found: error
+          overwrite: true
 
       - name: Delete the Windows certificate
         if: always() && runner.os == 'Windows'
@@ -252,6 +289,39 @@ jobs:
           if ($env:WINDOWS_THUMBPRINT) {
             Remove-Item -DeleteKey "Cert:\CurrentUser\My\$env:WINDOWS_THUMBPRINT"
           }
+
+  # Last, so that the installed apps never hear about a file that is missing.
+  publish-updater-manifest:
+    name: Announce the update (latest.json)
+    needs: [verify-version, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: updater-*
+          path: fragments
+          merge-multiple: true
+
+      - name: Build latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" --json body --jq .body > notes.md
+          PUB_DATE=$(gh release view "$TAG" --json publishedAt --jq .publishedAt)
+          export PUB_DATE
+          scripts/build-updater-manifest.sh --notes-file notes.md \
+            fragments/updater-{linux-x86_64,darwin-aarch64,windows-x86_64,windows-x86_64-msi}.json \
+            > latest.json
+          cat latest.json
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" latest.json --clobber
 
   android:
     name: Android (signed APK)

@@ -7,6 +7,7 @@ pub mod github;
 pub mod inbox;
 pub mod library;
 pub mod storage;
+pub mod updater;
 
 use tauri::State;
 

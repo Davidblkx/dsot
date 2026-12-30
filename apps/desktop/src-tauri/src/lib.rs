@@ -16,6 +16,8 @@ pub fn run() -> tauri::Result<()> {
     let state = DesktopState::new(ConfigLoadOptions::from_system());
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .invoke_handler(handler())
         .setup(|app| Ok(open_windows(app)?))
@@ -93,5 +95,7 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         commands::devices::sync_now,
         commands::github::github_status,
         commands::github::create_github_issue,
+        commands::updater::check_for_update,
+        commands::updater::install_update,
     ]
 }

@@ -32,6 +32,7 @@ export class TauriDsotClient implements DsotClient {
     supportsAuth: false,
     canPickNativeFolder: true,
     canOpenRemoteServer: true,
+    supportsUpdates: true,
   }
 
   health = () => call<T.Health>('health')
@@ -103,6 +104,9 @@ export class TauriDsotClient implements DsotClient {
   githubStatus = () => call<T.GitHubStatus>('github_status')
   createGitHubIssue = (request: T.CreateGitHubIssueRequest) =>
     call<T.CreatedGitHubIssue>('create_github_issue', { request })
+
+  checkForUpdate = () => call<T.UpdateInfo>('check_for_update')
+  installUpdate = () => call<void>('install_update')
 
   getConfig = () => call<T.ConfigView>('get_config')
   patchConfig = (patch: T.ConfigPatch) => call<T.ConfigChange>('patch_config', { patch })

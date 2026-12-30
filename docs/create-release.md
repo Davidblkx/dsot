@@ -18,10 +18,12 @@ All parts of DSOT are released together and have the same version. Publishing on
 | **Web interface** | `dsot-web-vX.Y.Z.zip`, downloaded by `dsot web install` | `release.yml` | No |
 | **CLI** | `dsot-vX.Y.Z-linux-x86_64.tar.gz`, `-linux-aarch64.tar.gz`, `-macos-aarch64.tar.gz`, `-windows-x86_64.zip` | `release.yml` | No |
 | **Desktop app** | `dsot-desktop-vX.Y.Z-linux-x86_64.deb` and `.AppImage`, `-macos-aarch64.dmg`, `-windows-x86_64.msi` and `-windows-x86_64-setup.exe` | `release.yml` | macOS and Windows, once their secrets are set |
+| **Updates of the desktop app** | `latest.json`, `-macos-aarch64.app.tar.gz`, and a `.sig` file for it, the `.AppImage`, the `.msi` and the `-setup.exe` | `release.yml` | Always |
 | **Android app** | `dsot-vX.Y.Z-android.apk` (`arm64-v8a` and `armeabi-v7a`) | `release.yml` | Always |
 | **Docker image** | `ghcr.io/davidblkx/dsot` for `linux/amd64` and `linux/arm64`: `X.Y.Z`, `X.Y`, `sha-<short>` | `release-docker.yml` | No |
 
-- Every file has a `.sha256` file next to it.
+- Every file but `latest.json` and the `.sig` files has a `.sha256` file next to it.
+- Installed desktop apps read `latest.json` of the newest release to find updates. It is attached last, once all desktop builds are done.
 - Pushes to `main` that change the server also publish the image, as `latest` and `sha-<short>`.
 - The Linux files are built on Ubuntu 24.04 and need glibc 2.39 or later (Debian 13, Ubuntu 24.04, Fedora 40). On older systems, use the Docker image.
 - There are no builds for Macs with Intel processors.
@@ -52,6 +54,26 @@ Android only installs an update that is signed with the same key as the installe
    gh secret set ANDROID_KEY_ALIAS      # dsot
    gh secret set ANDROID_KEY_PASSWORD   # the same password
    ```
+
+### Updates of the desktop app (required)
+
+Installed apps only accept an update that is signed with the key whose public half is in `apps/desktop/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). This has nothing to do with the certificates of Apple and Windows below. Without the key, the desktop part of a release fails. **If the key is lost, installed apps can never update themselves again**: everyone has to download a version with a new key by hand.
+
+1. The key was created with this command, which is only needed again for a new key. Its public half then has to replace the one in `tauri.conf.json`:
+
+   ```bash
+   npm --prefix apps/desktop exec tauri -- signer generate -w ~/.tauri/dsot.key
+   ```
+
+2. Back up `~/.tauri/dsot.key` and its password in two safe places, like the Android keystore.
+3. Add the secrets:
+
+   ```bash
+   gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/dsot.key
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD   # only if the key has a password
+   ```
+
+The workflow also fails if the secret does not belong to the public key. Installers that you build yourself need the key too, unless you use `nu scripts/build-debug.nu desktop --bundle`.
 
 ### macOS (optional)
 
@@ -89,7 +111,7 @@ gh secret set WINDOWS_CERTIFICATE_PASSWORD
 ### GitHub
 
 - Do not turn on [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases) for the repository: the files are attached after a release is published.
-- While the repository is private, only people with access can download the files, and `dsot web install` cannot. The package `ghcr.io/davidblkx/dsot` has its own visibility, in its settings on GitHub.
+- While the repository is private, only people with access can download the files, and neither `dsot web install` nor the updates of the desktop app work. The package `ghcr.io/davidblkx/dsot` has its own visibility, in its settings on GitHub.
 
 ---
 
@@ -177,9 +199,17 @@ gh release create vX.Y.Z --target main --title "vX.Y.Z" --notes "<changes since 
 ## Step 6 — Verify the release
 
 1. The workflows **Release** and **Release Docker Image** passed: `gh run list --event release`. Look for warnings about missing signatures.
-2. All files are there, 11 of them with a checksum each: `gh release view vX.Y.Z --json assets --jq '.assets[].name'`.
-3. The image has both platforms: `docker buildx imagetools inspect ghcr.io/davidblkx/dsot:X.Y.Z`.
-4. Install the APK over the previous version on a phone: this proves that it was signed with the right key.
+2. All files are there: 12 with a checksum each, 4 `.sig` files and `latest.json`: `gh release view vX.Y.Z --json assets --jq '.assets[].name'`.
+3. `latest.json` has the new version and four platforms (`linux-x86_64`, `darwin-aarch64`, `windows-x86_64` and `windows-x86_64-msi`):
+
+   ```bash
+   curl -fsSL https://github.com/Davidblkx/dsot/releases/latest/download/latest.json |
+     jq '.version, (.platforms | keys)'
+   ```
+
+4. A desktop app with the previous version offers the update and installs it. Versions up to 0.2.0 cannot do this yet.
+5. The image has both platforms: `docker buildx imagetools inspect ghcr.io/davidblkx/dsot:X.Y.Z`.
+6. Install the APK over the previous version on a phone: this proves that it was signed with the right key.
 
 If something failed for a reason outside the code, such as a missing secret, fix that and run it again for the same tag. Files that are already attached are replaced:
 
@@ -188,6 +218,8 @@ gh run rerun <RUN_ID> --failed                 # only what failed
 gh workflow run release.yml -f tag=vX.Y.Z      # everything but the image
 gh workflow run release-docker.yml --ref vX.Y.Z
 ```
+
+Tags up to `v0.2.0` cannot be built again with the current workflow, as they do not have the scripts for updates.
 
 If the code has to change, release a new patch version. Do not move a published tag.
 
@@ -228,4 +260,4 @@ An AI agent or contributor without an authenticated `gh` or a token for the GitH
 - **Pushing a tag by hand**: nothing is built, and the release is missing from the Releases page.
 - **Forgetting `versionCode`**: phones refuse to install the update.
 - **Forgetting a lock file**: builds with `--locked` fail after the release is already public.
-- **Losing the Android keystore**: nobody can update the app any more.
+- **Losing the Android keystore or the key for desktop updates**: nobody can update these apps any more without installing them again.

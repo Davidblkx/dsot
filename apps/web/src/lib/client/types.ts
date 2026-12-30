@@ -391,6 +391,17 @@ export interface CreatedGitHubIssue {
   html_url: string
 }
 
+export interface UpdateInfo {
+  available: boolean
+  current_version: string
+  version: string | null
+  notes: string | null
+  pub_date: string | null
+  /** If not, the user has to download it from `release_url`. */
+  can_install_in_place: boolean
+  release_url: string | null
+}
+
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error'
 
 /** Secrets are `***` if they are set. */

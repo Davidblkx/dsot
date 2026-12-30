@@ -8,6 +8,7 @@
   import Network from '../components/settings/Network.svelte'
   import RemoteServer from '../components/settings/RemoteServer.svelte'
   import Server from '../components/settings/Server.svelte'
+  import Updates from '../components/settings/Updates.svelte'
   import Volumes from '../components/settings/Volumes.svelte'
   import type { Config, ConfigView } from '../lib/client'
   import { configPatch, isEmpty } from '../lib/config/patch'
@@ -23,11 +24,13 @@
     'Server',
     'GitHub',
     'Appearance',
+    'Updates',
   ] as const
   const client = useClient()
+  const tabs = TABS.filter((name) => name !== 'Updates' || client.capabilities.supportsUpdates)
   // Part of the address, so that links can open one.
   const choose = (name: string) => router.go(`/settings?tab=${name}`, { replace: true })
-  let tab = $derived(TABS.find((name) => name === router.query('tab')) ?? 'General')
+  let tab = $derived(tabs.find((name) => name === router.query('tab')) ?? 'General')
   let saved = $state.raw<ConfigView | null>(null)
   let form = $state<Config | null>(null)
   let message = $state<{ text: string; restart: boolean } | null>(null)
@@ -92,7 +95,7 @@
       </div>
     {/if}
     <div class="tabs" role="tablist">
-      {#each TABS as name (name)}
+      {#each tabs as name (name)}
         <button role="tab" type="button" aria-selected={tab === name} onclick={() => choose(name)}>
           {name}
         </button>
@@ -100,6 +103,8 @@
     </div>
     {#if tab === 'Appearance'}
       <Appearance />
+    {:else if tab === 'Updates'}
+      <Updates />
     {:else if form && saved}
       <form class="stack" onsubmit={save}>
         {#if tab === 'General'}
