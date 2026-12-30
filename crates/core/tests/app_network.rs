@@ -199,3 +199,30 @@ async fn regular_syncs_can_be_switched_on_while_running() {
     tokio::time::sleep(Duration::from_millis(1500)).await;
     assert_eq!(x.artists().await, ["New"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn renamed_devices_propagate_their_new_name() {
+    let quick = OFF.replace("debounce_secs = 0", "debounce_secs = 1");
+    let x = Device::start("old-laptop", &quick).await;
+    let y = Device::start("server", OFF).await;
+
+    // Renaming before pairing must not add data that blocks joining.
+    let patch = json!({ "device": { "name": "laptop" } });
+    x.app
+        .patch_config(serde_json::from_value(patch).unwrap())
+        .await
+        .unwrap();
+    x.join(&y).await;
+    assert_eq!(y.peers().await, ["laptop"]);
+
+    // Renaming after pairing updates the synced registry and spreads automatically.
+    let patch = json!({ "device": { "name": "studio-laptop" } });
+    x.app
+        .patch_config(serde_json::from_value(patch).unwrap())
+        .await
+        .unwrap();
+    eventually("y sees new name", async || {
+        y.peers().await == ["studio-laptop"]
+    })
+    .await;
+}

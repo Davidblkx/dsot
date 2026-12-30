@@ -65,11 +65,22 @@ impl App {
         state.storage = LocalStorage::new(self.0.store.clone(), endpoint_id, &in_use);
 
         let is_online = self.node().await.is_some();
+        let renamed = (old.device.name != new.device.name).then(|| new.device.name.clone());
         let change = ConfigChange {
             view: self.view(&state),
             restart_required: needs_restart(&state.started_with, new, is_online),
         };
         *self.0.state.write().unwrap_or_else(PoisonError::into_inner) = state;
+        if let Some(new_name) = renamed {
+            if let Some(node) = self.node().await {
+                node.set_device_name(&new_name);
+            }
+            let own = endpoint_id.to_string();
+            self.0
+                .store
+                .with_async(move |store| store.library().sync_own_device_name(&own, &new_name))
+                .await?;
+        }
         self.0.auto_sync.send_if_modified(|current| {
             let is_new = *current != auto_sync;
             *current = auto_sync;

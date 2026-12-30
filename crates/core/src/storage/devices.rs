@@ -23,6 +23,25 @@ impl LibraryService<'_> {
         Ok(device)
     }
 
+    /// Update this device's own name in the synced registry when it is already
+    /// registered. Leaves unpaired stores empty (`is_empty()` stays `true`) and
+    /// does nothing when the name already matches.
+    pub fn sync_own_device_name(&mut self, endpoint_id: &str, name: &str) -> Result<bool> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Ok(false);
+        }
+        let mut updated = false;
+        for mut device in self.devices_by_endpoint(endpoint_id)? {
+            if device.name != name {
+                device.name = name.to_string();
+                self.put(&device)?;
+                updated = true;
+            }
+        }
+        Ok(updated)
+    }
+
     /// Remove every registry entry of an endpoint, revoking its access.
     pub fn remove_device(&mut self, endpoint_id: &str) -> Result<()> {
         for device in self.devices_by_endpoint(endpoint_id)? {

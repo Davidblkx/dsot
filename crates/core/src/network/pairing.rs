@@ -1,6 +1,6 @@
 //! One-time pairing handshake.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
 use iroh::endpoint::Connection;
@@ -85,12 +85,34 @@ fn clean_name(name: &str) -> String {
     name.trim().to_string()
 }
 
+/// Shared, updatable device name announced in pairing handshakes.
+#[derive(Debug, Clone)]
+pub(super) struct DeviceName(Arc<RwLock<String>>);
+
+impl DeviceName {
+    pub(super) fn new(name: impl Into<String>) -> Self {
+        Self(Arc::new(RwLock::new(name.into())))
+    }
+
+    pub(super) fn get(&self) -> String {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub(super) fn set(&self, name: &str) {
+        let mut current = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        name.clone_into(&mut current);
+    }
+}
+
 /// Accepts a device presenting the secret of the open invitation.
 #[derive(Debug, Clone)]
 pub(super) struct PairProtocolHandler {
     pub(super) store: SharedStore,
     pub(super) invitation: Invitation,
-    pub(super) device_name: String,
+    pub(super) device_name: DeviceName,
     pub(super) events: EventSender,
 }
 
@@ -122,7 +144,7 @@ impl PairProtocolHandler {
         let response = PairResponse {
             accepted,
             library_id: accepted.then_some(library_id),
-            host_name: accepted.then(|| self.device_name.clone()),
+            host_name: accepted.then(|| self.device_name.get()),
         };
         send_frame(&mut send, &response).await?;
         send.finish().map_err(network_error)?;

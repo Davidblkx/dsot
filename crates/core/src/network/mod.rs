@@ -42,6 +42,7 @@ use crate::storage::SharedStore;
 use crate::sync::SyncStats;
 use auth::PeerGuard;
 use blobs::BlobProtocolHandler;
+use pairing::DeviceName;
 use pairing::{Invitation, PairProtocolHandler};
 use sync_transport::SyncProtocolHandler;
 
@@ -88,7 +89,7 @@ pub struct DsotNode {
     store: SharedStore,
     storage: LocalStorage,
     invitation: Invitation,
-    device_name: String,
+    device_name: DeviceName,
     events: EventSender,
     relay_enabled: bool,
     peer_priority: u16,
@@ -102,7 +103,14 @@ impl DsotNode {
         config: &DsotConfig,
     ) -> Result<Self> {
         let storage = LocalStorage::new(store.clone(), identity.endpoint_id(), config);
-        let device_name = &config.device.name;
+        let (own, name) = (
+            identity.endpoint_id().to_string(),
+            config.device.name.clone(),
+        );
+        store
+            .with_async(move |s| s.library().sync_own_device_name(&own, &name))
+            .await?;
+        let device_name = DeviceName::new(&config.device.name);
         let config = &config.network;
         let mode = relay_mode(config)?;
         // Without relays, also skip public address lookup and router probing,
@@ -148,11 +156,16 @@ impl DsotNode {
             store,
             storage,
             invitation,
-            device_name: device_name.clone(),
+            device_name,
             events,
             relay_enabled: config.relay_enabled,
             peer_priority: config.peer_priority,
         })
+    }
+
+    /// Update the name announced in future pairing handshakes.
+    pub fn set_device_name(&self, name: &str) {
+        self.device_name.set(name);
     }
 
     pub fn endpoint_id(&self) -> EndpointId {
@@ -209,8 +222,14 @@ impl DsotNode {
                 .await?;
         }
         let connection = self.connect(ticket.endpoint_addr(), PAIR_ALPN).await?;
-        let device =
-            pairing::join(&self.store, &connection, ticket, &self.device_name, replace).await?;
+        let device = pairing::join(
+            &self.store,
+            &connection,
+            ticket,
+            &self.device_name.get(),
+            replace,
+        )
+        .await?;
         // An open invitation may be for the library that was left.
         self.cancel_invitation();
         Ok(device)
