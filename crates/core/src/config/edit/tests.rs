@@ -208,6 +208,32 @@ fn hidden_secrets_are_never_written() {
 }
 
 #[test]
+fn github_is_edited() {
+    let setup = Setup::new("[github] # reports\ntoken = \"t0ken\" # mine\nrepo = \"a/b\"\n");
+    let patch = |github: Value| setup.apply(json!({ "github": github }));
+    let result = patch(json!({
+        "token": "***", "repo": "https://github.com/c/d", "default_labels": ["app"],
+        "base_url": null,
+    }));
+    let github = result.unwrap().config.github;
+    assert_eq!(
+        (github.repo.as_str(), github.default_labels),
+        ("c/d", vec!["app".into()])
+    );
+    let text = setup.text();
+    assert!(
+        text.starts_with("[github] # reports\ntoken = \"t0ken\" # mine\n"),
+        "{text}"
+    );
+    patch(json!({ "token": "[REDACTED]", "repo": "nonsense" })).unwrap_err();
+    assert_eq!(setup.text(), text);
+    assert_eq!(
+        patch(json!({ "token": null })).unwrap().config.github.token,
+        None
+    );
+}
+
+#[test]
 fn inline_tables_can_be_edited() {
     let setup = Setup::new("log = { level = \"warn\", file = \"/x\" }\ndevice.name = \"a\" # b\n");
     setup

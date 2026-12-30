@@ -18,10 +18,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import pt.davidpires.dsot.Services
 import pt.davidpires.dsot.ui.catalog.CatalogScreen
+import pt.davidpires.dsot.ui.common.LocalOpenReport
 import pt.davidpires.dsot.ui.common.LocalOpenSettings
 import pt.davidpires.dsot.ui.devices.DevicesScreen
 import pt.davidpires.dsot.ui.inbox.InboxScreen
 import pt.davidpires.dsot.ui.library.LibraryScreen
+import pt.davidpires.dsot.ui.report.ReportIssueDialog
 import pt.davidpires.dsot.ui.settings.SettingsScreen
 import pt.davidpires.dsot.ui.storage.StorageScreen
 import pt.davidpires.dsot.ui.theme.DsotIcons
@@ -47,6 +49,7 @@ fun DsotAppScaffold(
     windowInfo: WindowAdaptiveInfo = currentWindowAdaptiveInfo(),
 ) {
     var current by rememberSaveable { mutableStateOf(Destination.Library) }
+    var reporting by rememberSaveable { mutableStateOf(false) }
     val states = rememberSaveableStateHolder()
     val type = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(windowInfo)
     val hasBar = isBar(type)
@@ -68,10 +71,19 @@ fun DsotAppScaffold(
     ) {
         val openSettings = { current = Destination.Settings }
         CompositionLocalProvider(
+            LocalOpenReport provides { reporting = true },
             LocalOpenSettings provides openSettings.takeIf { hasBar && current != Destination.Settings },
         ) {
             states.SaveableStateProvider(current.name) { Content(current, services) }
         }
+    }
+    if (reporting) {
+        ReportIssueDialog(
+            services,
+            screen = current.label,
+            openSettings = { current = Destination.Settings },
+            onDismiss = { reporting = false },
+        )
     }
 }
 

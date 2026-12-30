@@ -8,6 +8,7 @@ mod catalog;
 mod config;
 mod devices;
 mod files;
+mod github;
 mod inbox;
 mod library;
 mod library_types;

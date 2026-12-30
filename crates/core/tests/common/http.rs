@@ -1,6 +1,6 @@
 //! A web server on localhost whose answers are chosen by a function.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 
@@ -12,6 +12,7 @@ pub struct Request {
     pub target: String,
     /// Lines like `name: value` with a lowercase name.
     pub headers: Vec<String>,
+    pub body: String,
 }
 
 pub struct Response {
@@ -85,15 +86,26 @@ impl MockHttp {
 }
 
 fn read(stream: &TcpStream) -> Option<Request> {
-    let mut lines = BufReader::new(stream).lines().map_while(Result::ok);
+    let mut reader = BufReader::new(stream);
+    let mut lines = reader.by_ref().lines().map_while(Result::ok);
     let first = lines.next()?;
     let target = decode(first.split(' ').nth(1)?);
     let headers = lines.take_while(|line| !line.is_empty()).map(|line| {
         let (name, value) = line.split_once(':').unwrap_or((&line, ""));
         format!("{}: {}", name.to_lowercase(), value.trim())
     });
-    let headers = headers.collect();
-    Some(Request { target, headers })
+    let headers: Vec<String> = headers.collect();
+    // Closing the connection with something unread would reset it.
+    let length = headers
+        .iter()
+        .find_map(|line| line.strip_prefix("content-length: "));
+    let mut body = vec![0; length.map_or(0, |length| length.parse().unwrap())];
+    reader.read_exact(&mut body).ok()?;
+    Some(Request {
+        target,
+        headers,
+        body: String::from_utf8(body).unwrap(),
+    })
 }
 
 fn decode(target: &str) -> String {

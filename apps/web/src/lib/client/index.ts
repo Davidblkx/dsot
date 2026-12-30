@@ -76,6 +76,9 @@ export interface DsotClient {
   /** Sync with one device, or with all of them. */
   syncNow(target?: string): Promise<T.SyncOutcome[]>
 
+  githubStatus(): Promise<T.GitHubStatus>
+  createGitHubIssue(request: T.CreateGitHubIssueRequest): Promise<T.CreatedGitHubIssue>
+
   getConfig(): Promise<T.ConfigView>
   patchConfig(patch: T.ConfigPatch): Promise<T.ConfigChange>
 

@@ -112,4 +112,17 @@ class DsotAppScaffoldTest {
         destination("Library").performClick()
         awaitText("Also known as Alias of Low")
     }
+
+    @Test
+    @Config(qualifiers = OPEN)
+    fun `a missing token leads to the settings`() {
+        backend.github = backend.github.copy(configured = false)
+        awaitText("Low")
+        compose.onNodeWithContentDescription("Report an issue").performClick()
+        awaitText("Open settings")
+        compose.onNode(hasText("Title")).assertDoesNotExist()
+        compose.onNodeWithText("Open settings").performClick()
+        awaitText("GitHub token")
+        destination("Settings").assertIsSelected()
+    }
 }

@@ -5,11 +5,18 @@
 #[allow(dead_code, reason = "shared with the tests of dsot-core")]
 #[path = "../../core/tests/common/audio.rs"]
 mod audio;
+#[allow(dead_code, reason = "shared with the tests of dsot-core")]
+#[path = "../../core/tests/common/http.rs"]
+mod mock_http;
 
 use std::path::Path;
 use std::sync::Arc;
 
-use dsot_ffi::{DsotApp, FfiError, ImportRequest, InboxStatus, init_logging};
+use dsot_ffi::{
+    DsotApp, FfiCreateGitHubIssue, FfiError, FfiGitHubIssueKind, FfiIssueContext, ImportRequest,
+    InboxStatus, init_logging,
+};
+use mock_http::{MockHttp, Response};
 use tempfile::TempDir;
 
 struct Phone {
@@ -210,4 +217,42 @@ fn logs_go_to_a_file() {
     init_logging("info".into(), Some(path.display().to_string())).unwrap();
     init_logging("info".into(), None).unwrap();
     assert!(path.exists());
+}
+
+#[test]
+fn issues_are_reported() {
+    let github = MockHttp::start(|_, count| match count {
+        0 => Response::json(&serde_json::json!({ "number": 7, "html_url": "https://x.org/7" })),
+        _ => Response::status(401, &serde_json::json!({ "message": "Bad credentials" })),
+    });
+    let Phone { app, dir: _dir } = phone();
+    let issue = FfiCreateGitHubIssue {
+        title: "It broke".into(),
+        description: String::new(),
+        kind: FfiGitHubIssueKind::Bug,
+        context: FfiIssueContext {
+            platform: "android".into(),
+            screen: "Inbox".into(),
+            viewport: None,
+            client_info: Some("Pixel".into()),
+        },
+        attach_logs: true,
+    };
+    assert!(!app.github_status().unwrap().configured);
+    let error = app.create_github_issue(issue.clone()).unwrap_err();
+    assert!(matches!(error, FfiError::InvalidInput { .. }), "{error}");
+
+    let patch = serde_json::json!({ "github": { "token": "t0ken", "base_url": github.url } });
+    app.patch_config_json(patch.to_string()).unwrap();
+    let status = app.github_status().unwrap();
+    assert!(status.configured && !status.log_file_available);
+    assert_eq!(status.repo, "Davidblkx/dsot");
+    let created = app.create_github_issue(issue.clone()).unwrap();
+    assert_eq!(
+        (created.number, created.html_url.as_str()),
+        (7, "https://x.org/7")
+    );
+    assert!(github.requests()[0].body.contains("| Client | Pixel |"));
+    let error = app.create_github_issue(issue).unwrap_err();
+    assert!(matches!(error, FfiError::Upstream { .. }), "{error}");
 }

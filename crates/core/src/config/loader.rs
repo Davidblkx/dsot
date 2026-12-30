@@ -7,9 +7,9 @@ use bakunin_config::config_layer::{ConfigLayerError, FileHandler, handlers::Toml
 use bakunin_config::{BakuninConfig, BakuninError, Value};
 
 use super::{
-    CatalogConfig, ConfigLoadResult, ConfigWarning, DeviceConfig, DsotConfig, HttpConfig,
-    LogConfig, MusicBrainzConfig, NetworkConfig, RawTree, StorageConfig, catalog, env, extract,
-    http, storage,
+    CatalogConfig, ConfigLoadResult, ConfigWarning, DeviceConfig, DsotConfig, GitHubConfig,
+    HttpConfig, LogConfig, MusicBrainzConfig, NetworkConfig, RawTree, StorageConfig, catalog, env,
+    extract, github, http, storage,
 };
 use crate::error::{DsotError, Result};
 
@@ -134,6 +134,7 @@ fn defaults(options: &ConfigLoadOptions) -> DsotConfig {
         catalog: CatalogConfig::default(),
         storage: StorageConfig::default(),
         http: HttpConfig::default(),
+        github: GitHubConfig::default(),
         raw: RawTree(Value::new_map()),
     }
 }
@@ -168,6 +169,7 @@ fn default_tree(config: &DsotConfig) -> Value {
         ("catalog", catalog::default_tree(&config.catalog)),
         ("storage", storage::default_tree(&config.storage)),
         ("http", http::default_tree(&config.http)),
+        ("github", github::default_tree(&config.github)),
     ])
 }
 

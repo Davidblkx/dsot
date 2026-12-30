@@ -17,6 +17,7 @@ val CONFIG: JsonObject = Json.parseToJsonElement(
         "network": {"enabled": true, "relay_urls": [], "peer_priority": 50},
         "musicbrainz": {"contact": "me@example.org"},
         "catalog": {"providers": ["deezer"], "discogs": {"enabled": true, "token": "***"}},
+        "github": {"token": "***", "repo": "a/b", "default_labels": [], "base_url": null},
         "storage": {
             "cache_max_bytes": 10,
             "local": {"default": {"path": "/music", "priority": 0}},
@@ -60,6 +61,7 @@ class ConfigPatchBuilderTest {
             val patch = patch(
                 "catalog.discogs.token" to hidden,
                 "catalog.discogs.enabled" to "x",
+                "github.token" to hidden,
                 "storage.s3.b2.secret_access_key" to hidden,
                 "storage.s3.b2.bucket" to "c",
             )
@@ -76,6 +78,13 @@ class ConfigPatchBuilderTest {
         val removed = json("""{"catalog":{"discogs":{"token":null}}}""")
         assertEquals(removed, patch("catalog.discogs.token" to ""))
         assertEquals(removed, patch("catalog.discogs.token" to JsonNull))
+    }
+
+    @Test
+    fun `the token of GitHub is kept, replaced and removed`() {
+        assertEquals(json("""{"github":{"repo":"c/d"}}"""), patch("github.repo" to "c/d"))
+        assertEquals(json("""{"github":{"token":"new"}}"""), patch("github.token" to "new"))
+        assertEquals(json("""{"github":{"token":null}}"""), patch("github.token" to ""))
     }
 
     @Test

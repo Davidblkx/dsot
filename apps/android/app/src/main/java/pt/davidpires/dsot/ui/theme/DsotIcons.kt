@@ -16,6 +16,7 @@ object DsotIcons {
     val Storage = icon("Storage", "M4 6h16v5H4zm0 7h16v5H4zM7.5 8.5h.01m-.01 7h.01")
     val Devices = icon("Devices", "M3 6h13v9H3zm6 9v3m-3 0h6m4-9h5v10h-5z")
     val Settings = icon("Settings", "M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5v5m-7 5v5")
+    val Report = icon("Report", "M5 21V4m0 0h14l-3 4.5 3 4.5H5")
     val Search =
         icon("Search", "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13m4.8 11.3L20 20")
     val Add = icon("Add", "M12 5v14M5 12h14")

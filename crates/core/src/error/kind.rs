@@ -62,6 +62,7 @@ impl DsotError {
                 ErrorKind::Unprocessable
             }
             Self::Catalog { .. }
+            | Self::GitHub(_)
             | Self::MusicBrainz(_)
             | Self::MusicBrainzIncomplete(_)
             | Self::Network(_)

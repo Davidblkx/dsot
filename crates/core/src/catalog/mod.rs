@@ -19,6 +19,7 @@ pub use chain::{ProviderChain, ProviderStatus, parse_release_ref};
 pub use deezer::DeezerCatalogProvider;
 pub use discogs::DiscogsCatalogProvider;
 pub use http::RequestPolicy;
+pub(crate) use http::describe;
 pub use import::{ImportedRelease, import_release};
 pub use musicbrainz::MusicBrainzCatalogProvider;
 pub use persist::{PersistedRelease, save_catalog_release};

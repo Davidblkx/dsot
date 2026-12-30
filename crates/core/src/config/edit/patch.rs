@@ -20,6 +20,7 @@ pub struct ConfigPatch {
     pub catalog: Option<CatalogPatch>,
     pub storage: Option<StoragePatch>,
     pub http: Option<HttpPatch>,
+    pub github: Option<GitHubPatch>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -136,6 +137,17 @@ pub struct HttpPatch {
     pub web_dir: Option<Option<PathBuf>>,
     #[serde(deserialize_with = "present")]
     pub web_release_url: Option<Option<String>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GitHubPatch {
+    #[serde(deserialize_with = "present")]
+    pub token: Option<Option<Secret>>,
+    pub repo: Option<String>,
+    pub default_labels: Option<Vec<String>>,
+    #[serde(deserialize_with = "present")]
+    pub base_url: Option<Option<String>>,
 }
 
 /// Tell `null` apart from a missing field.

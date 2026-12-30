@@ -103,5 +103,22 @@ secret_access_key = ""               # prefer DSOT_S3_<NAME>_SECRET_ACCESS_KEY
 | `http.web_dir` | Path? | `<data_dir>/web` | `DSOT_HTTP_WEB_DIR` | Directory served as the static Web UI |
 | `http.web_release_url` | URL? | GitHub Releases | `DSOT_HTTP_WEB_RELEASE_URL` | Override default URL used by `dsot web install` |
 
+---
+
+## Issue Reporting (`[github]`)
+
+"Report an issue" in the Web, Desktop, and Android apps creates an issue in this GitHub repository.
+
+| Key | Type | Default | Env Variable | Description |
+| --- | --- | --- | --- | --- |
+| `github.token` | Secret? | `None` | `DSOT_GITHUB_TOKEN` | Fine-grained personal access token for the repository with **Issues: Read and write** |
+| `github.repo` | String | `"Davidblkx/dsot"` | `DSOT_GITHUB_REPO` | `owner/repo` or `https://github.com/owner/repo` |
+| `github.default_labels` | List | `[]` | `DSOT_GITHUB_DEFAULT_LABELS` | Labels added to every issue, next to the one of its kind |
+| `github.base_url` | URL? | `None` | `DSOT_GITHUB_BASE_URL` | Custom API base URL (GitHub Enterprise/testing) |
+
+The token stays on this device: it is never synced, shown, or logged. Changes to this section are used without a restart.
+
+Reports include the DSOT version, platform, screen, window size, and browser or phone model. The last 200 lines (at most 32 KiB) of `log.file` are only attached if you ask for it. Tokens and passwords are removed from them, but names of files, folders, and devices are not, so read them first if the repository is public.
+
 Additional auth bootstrap variable (not stored in `config.toml`):
 - `DSOT_HTTP_PASSWORD` — Sets the initial Web UI password on startup if no password exists yet in `<data_dir>/http_auth.json`.

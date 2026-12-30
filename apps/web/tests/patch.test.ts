@@ -37,6 +37,7 @@ test('hidden secrets are never sent', () => {
   for (const placeholder of ['***', '[REDACTED]']) {
     const patch = patchAfter((c) => {
       c.catalog.discogs.token = placeholder
+      c.github.token = placeholder
       c.storage.s3['cloud']!.secret_access_key = placeholder
       c.storage.s3['cloud']!.region = 'us'
       c.storage.s3['copy'] = { ...c.storage.s3['cloud']!, access_key_id: placeholder }
@@ -67,6 +68,15 @@ test('emptied settings are removed, unless they are required', () => {
     storage: { s3: { cloud: { endpoint: null } } },
     device: { name: '' }, // the server explains what is wrong with that
   })
+})
+
+test('GitHub is configured', () => {
+  const patch = patchAfter((c) => {
+    c.github = { token: '***', repo: 'me/music', default_labels: ['app'], base_url: '' }
+  })
+  expect(patch).toEqual({ github: { repo: 'me/music', default_labels: ['app'] } })
+  expect(patchAfter((c) => (c.github.token = 'new'))).toEqual({ github: { token: 'new' } })
+  expect(patchAfter((c) => (c.github.token = null))).toEqual({ github: { token: null } })
 })
 
 test('storages are added and removed', () => {

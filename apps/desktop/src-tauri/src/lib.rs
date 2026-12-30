@@ -3,11 +3,12 @@
 
 mod commands;
 mod error;
+mod links;
 mod state;
 
 use dsot_core::config::ConfigLoadOptions;
 use tauri::ipc::Invoke;
-use tauri::{Manager, RunEvent, Runtime};
+use tauri::{App, Manager, RunEvent, Runtime, WebviewWindowBuilder};
 
 pub use state::DesktopState;
 
@@ -17,12 +18,23 @@ pub fn run() -> tauri::Result<()> {
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .invoke_handler(handler())
+        .setup(|app| Ok(open_windows(app)?))
         .build(tauri::generate_context!())?
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 tauri::async_runtime::block_on(app.state::<DesktopState>().close());
             }
         });
+    Ok(())
+}
+
+/// The windows of `tauri.conf.json`, whose links open in the browser.
+fn open_windows<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
+    for config in &app.config().app.windows {
+        WebviewWindowBuilder::from_config(app, config)?
+            .on_new_window(|url, _| links::open_in_browser(&url))
+            .build()?;
+    }
     Ok(())
 }
 
@@ -79,5 +91,7 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         commands::devices::pair_device,
         commands::devices::unpair_device,
         commands::devices::sync_now,
+        commands::github::github_status,
+        commands::github::create_github_issue,
     ]
 }

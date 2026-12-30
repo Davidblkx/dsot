@@ -109,6 +109,17 @@ relay_urls = []
 # web_dir = "/srv/dsot-web"
 # Download it from here instead of from the releases of DSOT.
 # web_release_url = "https://example.com/dsot-web.zip"
+
+[github]
+# "Report an issue" in the apps creates an issue in this repository. It needs a
+# fine-grained personal access token for it, with "Issues: Read and write".
+# Better set DSOT_GITHUB_TOKEN instead.
+# token = ""
+# repo = "Davidblkx/dsot"
+# Labels of every issue.
+# default_labels = ["from-app"]
+# Another server with the same API, such as GitHub Enterprise.
+# base_url = "https://api.github.com"
 "#;
 
 const NAME_PLACEHOLDER: &str = "# name = \"living-room\"";

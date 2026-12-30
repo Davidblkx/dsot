@@ -43,7 +43,8 @@ impl App {
         }
     }
 
-    /// Change `config.toml`. Storages and catalogs are changed right away.
+    /// Change `config.toml`. Storages, catalogs and GitHub are
+    /// changed right away.
     pub async fn patch_config(&self, patch: ConfigPatch) -> Result<ConfigChange> {
         let _editing = self.0.editing.lock().await;
         let sources = self.0.sources.clone();

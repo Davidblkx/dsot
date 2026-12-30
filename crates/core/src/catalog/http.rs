@@ -170,7 +170,7 @@ impl ApiClient {
 }
 
 /// The error with its cause, which alone says what went wrong.
-fn describe(error: &reqwest::Error) -> String {
+pub(crate) fn describe(error: &reqwest::Error) -> String {
     let mut text = error.to_string();
     let mut source = std::error::Error::source(error);
     while let Some(cause) = source {

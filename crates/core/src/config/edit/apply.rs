@@ -2,8 +2,8 @@
 
 use super::document::{Document, Section};
 use super::patch::{
-    CatalogPatch, ConfigPatch, HttpPatch, LocalVolumePatch, NetworkPatch, S3BackendPatch,
-    StoragePatch,
+    CatalogPatch, ConfigPatch, GitHubPatch, HttpPatch, LocalVolumePatch, NetworkPatch,
+    S3BackendPatch, StoragePatch,
 };
 use crate::error::{DsotError, Result};
 
@@ -37,6 +37,9 @@ pub(super) fn apply(document: &mut Document, patch: &ConfigPatch) -> Result<()> 
     if let Some(http) = &patch.http {
         apply_http(&mut document.section(&["http"])?, http)?;
     }
+    if let Some(github) = &patch.github {
+        apply_github(&mut document.section(&["github"])?, github)?;
+    }
     Ok(())
 }
 
@@ -56,6 +59,13 @@ fn apply_http(section: &mut Section<'_>, patch: &HttpPatch) -> Result<()> {
     section.set("secure_cookies", patch.secure_cookies.as_ref())?;
     section.set_or_clear("web_dir", patch.web_dir.as_ref())?;
     section.set_or_clear("web_release_url", patch.web_release_url.as_ref())
+}
+
+fn apply_github(section: &mut Section<'_>, patch: &GitHubPatch) -> Result<()> {
+    section.set_secret("token", patch.token.as_ref())?;
+    section.set("repo", patch.repo.as_ref())?;
+    section.set("default_labels", patch.default_labels.as_ref())?;
+    section.set_or_clear("base_url", patch.base_url.as_ref())
 }
 
 fn apply_catalog(document: &mut Document, patch: &CatalogPatch) -> Result<()> {

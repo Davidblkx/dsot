@@ -23,6 +23,8 @@ object ConfigPatchBuilder {
         "catalog.deezer.base_url",
         "catalog.discogs.base_url",
         "catalog.discogs.token",
+        "github.token",
+        "github.base_url",
     )
     private val OPTIONAL_S3 = setOf("endpoint", "prefix", "access_key_id", "secret_access_key")
 

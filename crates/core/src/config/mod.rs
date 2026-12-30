@@ -7,6 +7,7 @@ mod catalog;
 pub mod edit;
 mod env;
 mod extract;
+mod github;
 mod http;
 mod loader;
 mod storage;
@@ -21,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 pub use catalog::{CatalogConfig, DeezerConfig, DiscogsConfig};
 pub use edit::{ConfigEditor, ConfigPatch};
+pub use github::{DEFAULT_GITHUB_REPO, GitHubConfig, parse_github_repo};
 pub use http::HttpConfig;
 pub use loader::{ConfigLoadOptions, default_config_path, load};
 pub use storage::{
@@ -40,6 +42,7 @@ pub struct DsotConfig {
     pub catalog: CatalogConfig,
     pub storage: StorageConfig,
     pub http: HttpConfig,
+    pub github: GitHubConfig,
     #[serde(skip)]
     raw: RawTree,
 }

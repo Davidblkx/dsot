@@ -369,6 +369,28 @@ export interface S3BackendConfig {
   secret_access_key: string | null
 }
 
+export interface GitHubStatus {
+  /** There is a token. */
+  configured: boolean
+  repo: string
+  log_file_available: boolean
+}
+
+export type GitHubIssueKind = 'none' | 'bug' | 'enhancement'
+
+export interface CreateGitHubIssueRequest {
+  title: string
+  description: string
+  kind: GitHubIssueKind
+  context: { platform: string; screen: string; viewport?: string; client_info?: string }
+  attach_logs: boolean
+}
+
+export interface CreatedGitHubIssue {
+  number: number
+  html_url: string
+}
+
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error'
 
 /** Secrets are `***` if they are set. */
@@ -403,6 +425,12 @@ export interface Config {
     secure_cookies: boolean
     web_dir: string | null
     web_release_url: string | null
+  }
+  github: {
+    token: string | null
+    repo: string
+    default_labels: string[]
+    base_url: string | null
   }
 }
 

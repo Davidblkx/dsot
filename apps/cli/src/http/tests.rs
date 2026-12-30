@@ -4,6 +4,10 @@ mod api;
 #[allow(dead_code, reason = "shared with the tests of the core")]
 #[path = "../../../../crates/core/tests/common/catalog.rs"]
 mod catalog;
+mod github;
+#[allow(dead_code, reason = "shared with the tests of the core")]
+#[path = "../../../../crates/core/tests/common/http.rs"]
+mod mock_http;
 
 use axum::body::{Body, to_bytes};
 use axum::http::header::{CONTENT_TYPE, SET_COOKIE};
@@ -169,6 +173,7 @@ async fn every_route_but_the_login_is_private() {
         "/files/cache",
         "/devices",
         "/config",
+        "/github/status",
         "/auth/me",
         "/auth/tokens",
     ] {

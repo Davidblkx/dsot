@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod config;
 pub mod error;
 pub mod files;
+pub mod github;
 pub mod logging;
 pub mod model;
 pub mod musicbrainz;

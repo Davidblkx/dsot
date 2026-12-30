@@ -10,6 +10,7 @@ mod devices;
 mod error;
 mod extract;
 mod files;
+mod github;
 mod guard;
 mod inbox;
 mod library;
@@ -74,6 +75,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(files::routes())
         .merge(devices::routes())
         .merge(config::routes())
+        .merge(github::routes())
         .route_layer(from_fn_with_state(state.clone(), guard::require_login));
     let api = private.merge(auth_routes::public());
     Router::new()

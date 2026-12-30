@@ -71,6 +71,7 @@ private fun SettingsContent(
         DeviceSection(editor)
         NetworkSection(editor)
         CatalogSection(editor)
+        GitHubSection(editor)
         VolumesSection(editor, state.saved.config)
     }
 }

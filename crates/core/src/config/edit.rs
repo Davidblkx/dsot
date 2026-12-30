@@ -14,8 +14,8 @@ use super::{ConfigLoadOptions, ConfigLoadResult, ConfigWarning, DEFAULT_CONFIG_T
 use crate::error::{DsotError, Result};
 use document::Document;
 pub use patch::{
-    CatalogPatch, ConfigPatch, DeezerPatch, DevicePatch, DiscogsPatch, HttpPatch, LocalVolumePatch,
-    LogPatch, MusicBrainzPatch, NetworkPatch, S3BackendPatch, StoragePatch,
+    CatalogPatch, ConfigPatch, DeezerPatch, DevicePatch, DiscogsPatch, GitHubPatch, HttpPatch,
+    LocalVolumePatch, LogPatch, MusicBrainzPatch, NetworkPatch, S3BackendPatch, StoragePatch,
 };
 
 /// Edits the file with the highest priority: the one given explicitly, else

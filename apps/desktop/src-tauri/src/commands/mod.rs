@@ -3,6 +3,7 @@
 pub mod app;
 pub mod catalog;
 pub mod devices;
+pub mod github;
 pub mod inbox;
 pub mod library;
 pub mod storage;

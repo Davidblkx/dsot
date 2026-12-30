@@ -1,8 +1,8 @@
 use anyhow::{Result, bail};
 use clap::Subcommand;
 use dsot_core::config::{
-    CatalogConfig, DsotConfig, LocalVolumeConfig, S3BackendConfig, Secret, StorageConfig,
-    write_default_config,
+    CatalogConfig, DsotConfig, GitHubConfig, LocalVolumeConfig, S3BackendConfig, Secret,
+    StorageConfig, write_default_config,
 };
 
 use crate::context::{ConfigSources, Output};
@@ -98,6 +98,7 @@ fn describe(config: &DsotConfig) -> String {
     .into();
     lines.extend(describe_catalog(&config.catalog));
     lines.extend(describe_storage(&config.storage));
+    lines.extend(describe_github(&config.github));
     lines.join("\n")
 }
 
@@ -112,6 +113,20 @@ fn describe_catalog(catalog: &CatalogConfig) -> Vec<String> {
         ("discogs.base_url", optional(&discogs.base_url)),
     ]
     .map(|(key, value)| format!("catalog.{key} = {value}"))
+    .into()
+}
+
+fn describe_github(github: &GitHubConfig) -> Vec<String> {
+    [
+        ("token", secret(&github.token)),
+        ("repo", github.repo.clone()),
+        (
+            "default_labels",
+            format!("[{}]", github.default_labels.join(", ")),
+        ),
+        ("base_url", optional(&github.base_url)),
+    ]
+    .map(|(key, value)| format!("github.{key} = {value}"))
     .into()
 }
 

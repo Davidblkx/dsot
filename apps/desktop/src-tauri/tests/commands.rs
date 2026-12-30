@@ -163,6 +163,25 @@ fn storages_devices_and_configuration() {
 }
 
 #[test]
+fn issues_need_a_token() {
+    let desktop = Desktop::new();
+    let status = desktop.ok("github_status", json!({}));
+    assert_eq!(status["configured"], false);
+    assert_eq!(status["repo"], "Davidblkx/dsot");
+    let request = json!({
+        "title": "It broke",
+        "description": "",
+        "kind": "bug",
+        "context": { "platform": "desktop", "screen": "/", "viewport": "1x1", "client_info": "x" },
+        "attach_logs": false,
+    });
+    let error = desktop.call("create_github_issue", json!({ "request": request }));
+    let error = error.unwrap_err();
+    assert_eq!(error["status"], 400);
+    assert!(error["message"].as_str().unwrap().contains("github.token"));
+}
+
+#[test]
 fn a_library_in_use_can_be_opened_later() {
     let desktop = Desktop::new();
     let sources = ConfigLoadOptions {

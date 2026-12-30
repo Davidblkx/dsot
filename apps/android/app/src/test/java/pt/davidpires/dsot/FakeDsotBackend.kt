@@ -8,7 +8,10 @@ import pt.davidpires.dsot.ffi.CatalogHit
 import pt.davidpires.dsot.ffi.CatalogProvider
 import pt.davidpires.dsot.ffi.CatalogSearchReport
 import pt.davidpires.dsot.ffi.DeviceInfo
+import pt.davidpires.dsot.ffi.FfiCreateGitHubIssue
+import pt.davidpires.dsot.ffi.FfiCreatedGitHubIssue
 import pt.davidpires.dsot.ffi.FfiException
+import pt.davidpires.dsot.ffi.FfiGitHubStatus
 import pt.davidpires.dsot.ffi.FileSummary
 import pt.davidpires.dsot.ffi.ImportReport
 import pt.davidpires.dsot.ffi.ImportRequest
@@ -63,6 +66,8 @@ class FakeDsotBackend : DsotBackend {
     var paired = listOf(PairedDevice("abc", "Laptop", null))
     var config = """{"config":{},"warnings":[]}"""
     var importProblem: Problem? = null
+    var github = FfiGitHubStatus(configured = true, repo = "me/music", logFileAvailable = true)
+    val reports = mutableListOf<FfiCreateGitHubIssue>()
 
     private fun <T> call(name: String, answer: () -> T): T {
         failure?.let { throw it }
@@ -232,6 +237,13 @@ class FakeDsotBackend : DsotBackend {
 
     override fun syncNow(target: String?) = call("syncNow $target") {
         listOf(SyncOutcome(paired[0], null, "offline"))
+    }
+
+    override fun githubStatus() = call("githubStatus") { github }
+
+    override fun createGithubIssue(request: FfiCreateGitHubIssue) = call("createGithubIssue") {
+        reports += request
+        FfiCreatedGitHubIssue(42u, "https://github.com/me/music/issues/42")
     }
 
     override fun getConfigJson() = call("getConfigJson") { config }

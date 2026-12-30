@@ -9,6 +9,7 @@ use url::Url;
 
 use super::{CommandResult, Desktop};
 use crate::error::CommandError;
+use crate::links;
 
 #[derive(Serialize)]
 pub struct Health {
@@ -56,6 +57,7 @@ pub async fn open_remote_server<R: Runtime>(app: AppHandle<R>, url: String) -> C
     WebviewWindowBuilder::new(&app, label, WebviewUrl::External(url))
         .title(title)
         .inner_size(1180.0, 780.0)
+        .on_new_window(|url, _| links::open_in_browser(&url))
         .build()?;
     Ok(())
 }

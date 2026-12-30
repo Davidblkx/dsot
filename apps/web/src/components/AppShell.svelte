@@ -6,6 +6,7 @@
   import { inboxCount } from '../lib/stores/inbox.svelte'
   import { router } from '../lib/stores/router.svelte'
   import Icon, { type IconName } from './Icon.svelte'
+  import ReportIssueModal from './ReportIssueModal.svelte'
   import SearchBar from './SearchBar.svelte'
 
   let { auth, children }: { auth: AuthStore; children: Snippet } = $props()
@@ -20,6 +21,7 @@
     { path: '/settings', icon: 'settings', label: 'Settings' },
   ]
   const LIBRARY = ['artists', 'releases', 'recordings', undefined]
+  let reporting = $state(false)
   let collapsed = $state(localStorage.getItem('dsot.sidebar') === 'collapsed')
 
   function toggle() {
@@ -58,6 +60,9 @@
       {/each}
     </nav>
     <footer>
+      <button class="button plain small" onclick={() => (reporting = true)} title="Report an issue">
+        <Icon name="report" /><span class="label">Report</span>
+      </button>
       <span class="label muted small">{auth.health?.device_name}</span>
       {#if client.capabilities.supportsAuth && auth.health?.auth_required}
         <button class="button plain small" onclick={() => auth.logout()} title="Log out">
@@ -69,9 +74,17 @@
   <div class="page">
     <header>
       <SearchBar />
+      <button
+        class="button plain narrow"
+        onclick={() => (reporting = true)}
+        aria-label="Report an issue"
+        title="Report an issue"
+      >
+        <Icon name="report" />
+      </button>
       {#if client.capabilities.supportsAuth && auth.health?.auth_required}
         <button
-          class="button plain logout"
+          class="button plain narrow"
           onclick={() => auth.logout()}
           aria-label="Log out"
           title="Log out"
@@ -83,6 +96,7 @@
     <main id="content" tabindex="-1" class="stack">{@render children()}</main>
   </div>
 </div>
+{#if reporting}<ReportIssueModal onclose={() => (reporting = false)} />{/if}
 
 <style>
   .shell {
@@ -190,7 +204,7 @@
     border-bottom: 1px solid var(--color-border);
   }
 
-  .logout {
+  .narrow {
     display: none;
   }
 
@@ -269,7 +283,7 @@
       margin: 0;
     }
 
-    .logout {
+    .narrow {
       display: inline-flex;
       padding: var(--space-2);
     }

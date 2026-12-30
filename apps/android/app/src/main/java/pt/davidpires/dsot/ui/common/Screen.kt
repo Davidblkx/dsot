@@ -33,6 +33,9 @@ import pt.davidpires.dsot.ui.theme.DsotIcons
 /** Opens the settings if the navigation has no room for them. */
 val LocalOpenSettings = compositionLocalOf<(() -> Unit)?> { null }
 
+/** Opens the form to report an issue. */
+val LocalOpenReport = compositionLocalOf<(() -> Unit)?> { null }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Screen(
@@ -50,6 +53,9 @@ fun Screen(
                 title = { Text(title) },
                 actions = {
                     actions()
+                    LocalOpenReport.current?.let { open ->
+                        IconButton(open) { Icon(DsotIcons.Report, "Report an issue") }
+                    }
                     LocalOpenSettings.current?.let { open ->
                         IconButton(open) { Icon(DsotIcons.Settings, "Settings") }
                     }

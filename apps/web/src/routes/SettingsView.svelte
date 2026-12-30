@@ -4,6 +4,7 @@
   import Appearance from '../components/settings/Appearance.svelte'
   import Catalogs from '../components/settings/Catalogs.svelte'
   import General from '../components/settings/General.svelte'
+  import GitHub from '../components/settings/GitHub.svelte'
   import Network from '../components/settings/Network.svelte'
   import RemoteServer from '../components/settings/RemoteServer.svelte'
   import Server from '../components/settings/Server.svelte'
@@ -12,10 +13,21 @@
   import { configPatch, isEmpty } from '../lib/config/patch'
   import { useClient } from '../lib/context'
   import { Action, Loader } from '../lib/loader.svelte'
+  import { router } from '../lib/stores/router.svelte'
 
-  const TABS = ['General', 'Network', 'Catalogs', 'Storage', 'Server', 'Appearance'] as const
+  const TABS = [
+    'General',
+    'Network',
+    'Catalogs',
+    'Storage',
+    'Server',
+    'GitHub',
+    'Appearance',
+  ] as const
   const client = useClient()
-  let tab = $state<(typeof TABS)[number]>('General')
+  // Part of the address, so that links can open one.
+  const choose = (name: string) => router.go(`/settings?tab=${name}`, { replace: true })
+  let tab = $derived(TABS.find((name) => name === router.query('tab')) ?? 'General')
   let saved = $state.raw<ConfigView | null>(null)
   let form = $state<Config | null>(null)
   let message = $state<{ text: string; restart: boolean } | null>(null)
@@ -73,15 +85,15 @@
           {message.text}
           {#if message.restart}
             Restart DSOT to use everything: changes to the device name, logging, the network, the
-            server and the data folder only count from the next start. Catalogs and storages are
-            already in use.
+            server and the data folder only count from the next start. Catalogs, storages and GitHub
+            are already in use.
           {/if}
         </p>
       </div>
     {/if}
     <div class="tabs" role="tablist">
       {#each TABS as name (name)}
-        <button role="tab" type="button" aria-selected={tab === name} onclick={() => (tab = name)}>
+        <button role="tab" type="button" aria-selected={tab === name} onclick={() => choose(name)}>
           {name}
         </button>
       {/each}
@@ -98,6 +110,8 @@
           <Catalogs bind:config={form} />
         {:else if tab === 'Storage'}
           <Volumes bind:config={form} saved={saved.config} />
+        {:else if tab === 'GitHub'}
+          <GitHub bind:config={form} />
         {:else}
           <Server bind:config={form} />
         {/if}

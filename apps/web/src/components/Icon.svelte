@@ -8,6 +8,7 @@
     settings: 'M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5v5m-7 5v5',
     search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13m4.8 11.3L20 20',
     logout: 'M14 4h5v16h-5M4 12h10m0 0-4-4m4 4-4 4',
+    report: 'M5 21V4m0 0h14l-3 4.5 3 4.5H5',
     menu: 'M4 6h16M4 12h16M4 18h16',
   }
   export type IconName = keyof typeof PATHS

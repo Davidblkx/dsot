@@ -133,7 +133,7 @@ fn provider(value: &Value) -> Result<String, String> {
     ))
 }
 
-fn base_url(value: &Value) -> Result<Option<String>, String> {
+pub(super) fn base_url(value: &Value) -> Result<Option<String>, String> {
     let url = http_url(value)?;
     Ok(Some(url.trim_end_matches('/').to_string()))
 }

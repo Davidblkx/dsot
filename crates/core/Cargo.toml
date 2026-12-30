@@ -20,6 +20,7 @@ lofty = { workspace = true }
 log = { workspace = true }
 music_brainz = { workspace = true }
 n0-future = { workspace = true }
+regex = { workspace = true }
 reqwest = { workspace = true, features = ["stream"] }
 rusqlite = { workspace = true }
 serde = { workspace = true }

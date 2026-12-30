@@ -100,6 +100,10 @@ export class TauriDsotClient implements DsotClient {
   unpairDevice = (id: string) => call<void>('unpair_device', { id })
   syncNow = (target?: string) => call<T.SyncOutcome[]>('sync_now', { target })
 
+  githubStatus = () => call<T.GitHubStatus>('github_status')
+  createGitHubIssue = (request: T.CreateGitHubIssueRequest) =>
+    call<T.CreatedGitHubIssue>('create_github_issue', { request })
+
   getConfig = () => call<T.ConfigView>('get_config')
   patchConfig = (patch: T.ConfigPatch) => call<T.ConfigChange>('patch_config', { patch })
 

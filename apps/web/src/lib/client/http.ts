@@ -135,6 +135,10 @@ export class HttpDsotClient implements DsotClient {
   syncNow = (target?: string) =>
     this.post<T.SyncOutcome[]>('/sync', target === undefined ? {} : { target })
 
+  githubStatus = () => this.get<T.GitHubStatus>('/github/status')
+  createGitHubIssue = (request: T.CreateGitHubIssueRequest) =>
+    this.post<T.CreatedGitHubIssue>('/github/issues', request)
+
   getConfig = () => this.get<T.ConfigView>('/config')
   patchConfig = (patch: T.ConfigPatch) => this.request<T.ConfigChange>('PATCH', '/config', patch)
 }

@@ -87,3 +87,22 @@ Every error returns a consistent JSON envelope:
 | `POST /api/v1/sync` | Trigger on-demand sync (`{ "target": null \| "..." }`) |
 | `GET /api/v1/config` | Read redacted `DsotConfig` and active `ConfigWarning`s |
 | `PATCH /api/v1/config` | Apply a comment-preserving `ConfigPatch` to `config.toml` |
+
+### Issue Reporting
+
+| Method & Path | Description |
+| --- | --- |
+| `GET /api/v1/github/status` | `{ "configured": bool, "repo": "owner/repo", "log_file_available": bool }` |
+| `POST /api/v1/github/issues` | Create an issue in `github.repo`; returns `201` with `{ "number": 42, "html_url": "..." }` |
+
+```json
+{
+  "title": "It broke",
+  "description": "Optional Markdown",
+  "kind": "bug",
+  "context": { "platform": "web", "screen": "/inbox", "viewport": "1280x800", "client_info": "..." },
+  "attach_logs": false
+}
+```
+
+Only `title` (at most 256 characters), `context.platform`, and `context.screen` are required. `kind` is `none`, `bug`, or `enhancement`. Without a `github.token` the answer is `400`, and `502` if GitHub refuses the request, with its reason in the message.

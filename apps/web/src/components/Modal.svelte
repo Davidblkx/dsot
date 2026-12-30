@@ -18,6 +18,10 @@
     event.preventDefault()
     onclose()
   }}
+  onclose={({ currentTarget }) => {
+    // Browsers close it for a second Escape, even if it has to stay open.
+    if (currentTarget.isConnected) currentTarget.showModal()
+  }}
 >
   <div class="row between">
     <h2 {id}>{title}</h2>

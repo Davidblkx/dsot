@@ -49,7 +49,15 @@ fun NetworkSection(editor: Editor) {
             "relay_enabled",
             hint = "Without them, devices only find each other in the same network.",
         )
-        if (editor.config.flag("network", "relay_enabled")) Relays(editor)
+        if (editor.config.flag("network", "relay_enabled")) {
+            editor.ListSetting(
+                "Own relays, one URL per line",
+                '\n',
+                "network",
+                "relay_urls",
+                placeholder = "The public relays of Iroh",
+            )
+        }
         editor.Number(
             "Priority of paired devices as a source of files",
             "network",
@@ -59,25 +67,32 @@ fun NetworkSection(editor: Editor) {
     }
 }
 
+/** Texts with a [separator] between them. */
 @Composable
-private fun Relays(editor: Editor) {
-    // Kept as typed, as empty lines are not part of the setting.
-    val urls = editor.config.texts("network", "relay_urls")
-    var text by rememberSaveable { mutableStateOf(urls.joinToString("\n")) }
-    if (text.toLines() != urls) text = urls.joinToString("\n")
+private fun Editor.ListSetting(
+    label: String,
+    separator: Char,
+    vararg path: String,
+    hint: String? = null,
+    placeholder: String? = null,
+) {
+    val entries = { typed: String -> typed.split(separator).map(String::trim).filter(String::isNotEmpty) }
+    // Kept as typed, as empty entries are not part of the setting.
+    val saved = config.texts(*path)
+    var text by rememberSaveable { mutableStateOf(saved.joinToString("$separator")) }
+    if (entries(text) != saved) text = saved.joinToString("$separator")
     Field(
-        "Own relays, one URL per line",
+        label,
         text,
         {
             text = it
-            editor.model.set(it.toLines(), "network", "relay_urls")
+            model.set(entries(it), *path)
         },
-        placeholder = "The public relays of Iroh",
-        lines = 2,
+        hint = hint,
+        placeholder = placeholder,
+        lines = if (separator == '\n') 2 else 1,
     )
 }
-
-private fun String.toLines(): List<String> = lines().map(String::trim).filter(String::isNotEmpty)
 
 @Composable
 fun CatalogSection(editor: Editor) {
@@ -114,6 +129,30 @@ fun CatalogSection(editor: Editor) {
             "musicbrainz",
             "contact",
             hint = "An email address or URL that is sent to MusicBrainz with every request.",
+        )
+    }
+}
+
+@Composable
+fun GitHubSection(editor: Editor) {
+    Section("GitHub") {
+        Muted(
+            "“Report an issue” creates an issue in this repository. That needs a fine-grained " +
+                "personal access token for it, with the permission Issues: Read and write.",
+        )
+        editor.Secret(
+            "GitHub token",
+            "github",
+            "token",
+            hint = "Create one at github.com/settings/personal-access-tokens. It is never synced.",
+        )
+        editor.TextSetting("Repository", "github", "repo", placeholder = "owner/repo")
+        editor.ListSetting(
+            "Labels of every issue",
+            ',',
+            "github",
+            "default_labels",
+            hint = "Separated by commas.",
         )
     }
 }

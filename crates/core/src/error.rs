@@ -30,6 +30,9 @@ pub enum DsotError {
     #[error("{provider}: {message}")]
     Catalog { provider: String, message: String },
 
+    #[error("GitHub: {0}")]
+    GitHub(String),
+
     // --- Configuration -----------------------------------------------------
     #[error("invalid TOML syntax in {}: {message}", path.display())]
     ConfigSyntax { path: PathBuf, message: String },

@@ -161,4 +161,5 @@ export const config = (): Config => ({
     web_dir: null,
     web_release_url: null,
   },
+  github: { token: '***', repo: 'Davidblkx/dsot', default_labels: [], base_url: null },
 })

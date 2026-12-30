@@ -11,6 +11,8 @@ const OPTIONAL = new Set([
   'catalog.deezer.base_url',
   'catalog.discogs.base_url',
   'catalog.discogs.token',
+  'github.token',
+  'github.base_url',
   'http.web_dir',
   'http.web_release_url',
 ])
