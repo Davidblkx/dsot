@@ -3,9 +3,8 @@ use std::net::SocketAddr;
 use anyhow::{Result, bail};
 use clap::Args;
 use dsot_core::model::PairedDevice;
-use dsot_core::network::{DsotNode, EndpointAddr};
+use dsot_core::network::{DsotNode, EndpointAddr, NetworkSyncReport, SyncOutcome};
 use dsot_core::storage::SharedStore;
-use dsot_core::sync::SyncStats;
 use serde_json::json;
 
 use super::device::describe_stats;
@@ -13,7 +12,7 @@ use crate::context::Context;
 
 #[derive(Debug, Args)]
 pub struct SyncArgs {
-    /// Name, endpoint id or entry id of a device; all devices if omitted.
+    /// Name, endpoint id or entry id of a device; the whole network if omitted.
     target: Option<String>,
     /// Known address of the device, for networks without address lookup.
     #[arg(long, value_name = "IP:PORT", requires = "target")]
@@ -33,53 +32,48 @@ async fn sync_all(
     node: &DsotNode,
     store: &SharedStore,
 ) -> Result<()> {
-    let own = node.endpoint_id().to_string();
-    let targets = store.with(|store| {
-        let library = store.library();
-        match &args.target {
-            Some(target) => Ok(vec![library.find_peer(&own, target)?]),
-            None => library.peers(&own),
+    let report = match &args.target {
+        Some(target) => {
+            let own = node.endpoint_id().to_string();
+            let device = store.with(|store| store.library().find_peer(&own, target))?;
+            let addr = peer_addr(&device, &args.addr)?;
+            let mut report = NetworkSyncReport::default();
+            report.add(node.sync_device(device, Some(addr)).await?);
+            report
         }
-    })?;
-    if targets.is_empty() {
+        None => node.sync_network(None).await?,
+    };
+    if report.outcomes.is_empty() {
         bail!("no paired devices; run `dsot device invite` on one device to add another");
     }
-
-    let mut failures = 0;
-    for device in &targets {
-        match sync_one(node, store, device, &args.addr).await {
-            Ok(stats) => {
-                let report = json!({
-                    "device": device.name,
-                    "endpoint_id": device.endpoint_id,
-                    "converged": true,
-                    "stats": stats,
-                });
-                context.output.emit(&report, || {
-                    format!("{}: {}", device.name, describe_stats(&stats))
-                })?;
-            }
-            Err(error) => {
-                failures += 1;
-                eprintln!("error: {}: {error:#}", device.name);
-            }
+    for SyncOutcome {
+        device,
+        stats,
+        error,
+    } in &report.outcomes
+    {
+        if let Some(stats) = stats {
+            let line = json!({
+                "device": device.name,
+                "endpoint_id": device.endpoint_id,
+                "converged": true,
+                "stats": stats,
+            });
+            let describe = || format!("{}: {}", device.name, describe_stats(stats));
+            context.output.emit(&line, describe)?;
+        }
+        if let Some(error) = error {
+            eprintln!("error: {}: {error}", device.name);
         }
     }
-    if failures > 0 {
-        bail!("sync failed with {failures} of {} device(s)", targets.len());
+    if report.peers_unreachable > 0 {
+        bail!(
+            "sync failed with {} of {} device(s)",
+            report.peers_unreachable,
+            report.outcomes.len()
+        );
     }
     Ok(())
-}
-
-async fn sync_one(
-    node: &DsotNode,
-    store: &SharedStore,
-    device: &PairedDevice,
-    addrs: &[SocketAddr],
-) -> Result<SyncStats> {
-    let stats = node.sync_with(peer_addr(device, addrs)?).await?;
-    store.with(|store| store.library().touch_device(&device.endpoint_id))?;
-    Ok(stats)
 }
 
 /// How to reach a device, with any addresses known in advance.

@@ -18,9 +18,12 @@ import pt.davidpires.dsot.data.ConfigView
 import pt.davidpires.dsot.data.DsotRepository
 import pt.davidpires.dsot.data.text
 import pt.davidpires.dsot.data.with
+import pt.davidpires.dsot.ffi.DanglingFilesReport
 import pt.davidpires.dsot.ui.common.DsotViewModel
 import pt.davidpires.dsot.ui.common.Load
 import pt.davidpires.dsot.ui.common.attempt
+import pt.davidpires.dsot.ui.common.bytes
+import pt.davidpires.dsot.ui.common.plural
 
 const val LOG_LINES = 200
 
@@ -41,11 +44,18 @@ class SettingsViewModel(
 ) : DsotViewModel(repository) {
     private val _state = MutableStateFlow<Load<SettingsState>>(Load.Loading)
     private val _logLines = MutableStateFlow<List<String>?>(null)
+    private val _dangling = MutableStateFlow<DanglingFilesReport?>(null)
 
     val state: StateFlow<Load<SettingsState>> = _state.asStateFlow()
 
     /** The end of the log file while it is shown. */
     val logLines: StateFlow<List<String>?> = _logLines.asStateFlow()
+
+    /** Files that were found and may be deleted. */
+    val dangling: StateFlow<DanglingFilesReport?> = _dangling.asStateFlow()
+
+    /** Of the native library. */
+    val coreVersion: StateFlow<Load<String>> = loaded { repository.read { coreVersion() } }
 
     init {
         load()
@@ -91,6 +101,21 @@ class SettingsViewModel(
         val hasNewLog = listOf("level", "file")
             .any { before.saved.config.text("log", it) != after.config.text("log", it) }
         say(if (hasNewLog) "Saved. Close and open DSOT to change the log." else "Saved")
+    }
+
+    fun findDangling() = act {
+        _dangling.value = null
+        _dangling.value = repository.read { findDanglingFiles(null) }
+    }
+
+    /** Exactly the files that were shown. */
+    fun deleteDangling() = act {
+        val files = _dangling.value?.files ?: return@act
+        val report = repository.write { deleteDanglingFiles(files) }
+        _dangling.value = null
+        val kept = if (report.skipped.isEmpty()) "" else " Kept ${report.skipped.joinToString()}"
+        val deleted = plural(report.deletedCount, "file")
+        say("Deleted $deleted, ${bytes(report.freedBytes)} freed.$kept")
     }
 
     fun showLog() = act { _logLines.value = withContext(io) { tail(log, LOG_LINES) } }

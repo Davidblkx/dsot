@@ -1,4 +1,5 @@
 use super::DsotError;
+use crate::storage::LocalDataSummary;
 
 /// What a user interface needs to know about an error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +45,22 @@ impl ErrorKind {
 }
 
 impl DsotError {
+    /// Tells apart what interfaces have to react to, else that of the kind.
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::LibraryNotEmpty { .. } => "library_not_empty",
+            _ => self.kind().code(),
+        }
+    }
+
+    /// What there is to lose, if this asks for a confirmation.
+    pub const fn local_data(&self) -> Option<&LocalDataSummary> {
+        match self {
+            Self::LibraryNotEmpty { summary, .. } => Some(summary),
+            _ => None,
+        }
+    }
+
     pub const fn kind(&self) -> ErrorKind {
         match self {
             Self::InvalidInput(_)
@@ -55,7 +72,7 @@ impl DsotError {
             Self::StorageReadOnly(_)
             | Self::StorageNoMetadata(_)
             | Self::VolumeMarkerMismatch { .. }
-            | Self::LibraryAlreadyBound { .. }
+            | Self::LibraryNotEmpty { .. }
             | Self::PairingRejected(_)
             | Self::UnauthorizedPeer(_) => ErrorKind::Conflict,
             Self::Import(_) | Self::ValueTooLarge { .. } | Self::InvalidAudio(_) => {

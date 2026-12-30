@@ -37,6 +37,12 @@ relay_enabled = true
 relay_urls = []
 # Read priority of paired devices, see [storage].
 # peer_priority = 50
+# While DSOT keeps running, it syncs with your other devices after the start,
+# regularly (seconds, 0 for never), and once nothing changed on this device for
+# a moment (seconds, 0 to not sync after changes).
+# auto_sync_on_start = true
+# auto_sync_interval_secs = 900
+# auto_sync_debounce_secs = 10
 
 [musicbrainz]
 # E-mail or URL sent in the User-Agent, as required by MusicBrainz.

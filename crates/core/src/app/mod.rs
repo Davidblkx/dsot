@@ -4,6 +4,7 @@
 //! [`App`]. All methods can be called from any task, never block it, and take
 //! and return plain data.
 
+mod auto_sync;
 mod catalog;
 mod config;
 mod devices;
@@ -16,11 +17,12 @@ mod storage;
 
 use std::sync::{Arc, PoisonError, RwLock};
 
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, watch};
+use tokio::task::JoinHandle;
 
 pub use catalog::{CatalogHit, CatalogSearchReport, CatalogSearchRequest, ProviderProblem};
 pub use config::{ConfigChange, ConfigView};
-pub use devices::{DeviceInfo, DeviceList, PairReport, SyncOutcome};
+pub use devices::{DeviceInfo, DeviceList, PairReport};
 pub use files::{FileCopy, FileDetails, FileFilter, FileSummary};
 pub use inbox::InboxEntry;
 pub use library_types::{
@@ -28,6 +30,11 @@ pub use library_types::{
     ReleaseFilter, ReleaseGroupDetails, ReleaseGroupInput, ReleaseInput, TrackDetails, TrackInput,
 };
 pub use storage::{ImportRequest, OrganizeOutcome, OrganizeRequest, ScanRequest};
+
+pub use crate::network::{NetworkSyncReport, SyncOutcome};
+pub use crate::storage::LocalDataSummary;
+
+use auto_sync::AutoSyncSettings;
 
 use crate::catalog::ProviderChain;
 use crate::config::{ConfigLoadOptions, ConfigLoadResult, DsotConfig, load};
@@ -49,7 +56,15 @@ struct Inner {
     editing: Mutex<()>,
     /// Held by whatever goes through many files, so that only one does.
     working: Arc<Mutex<()>>,
-    node: tokio::sync::RwLock<Option<Arc<DsotNode>>>,
+    /// Held while this device syncs with others by its own initiative.
+    syncing: Mutex<()>,
+    auto_sync: watch::Sender<AutoSyncSettings>,
+    online: tokio::sync::RwLock<Option<Online>>,
+}
+
+struct Online {
+    node: Arc<DsotNode>,
+    auto_sync: JoinHandle<()>,
 }
 
 /// What follows from the configuration.
@@ -84,6 +99,7 @@ impl App {
     ) -> Result<Self> {
         let (identity, store) = open_device(&loaded.config.data_dir)?;
         let store = SharedStore::new(store);
+        let auto_sync = AutoSyncSettings::from(&loaded.config.network);
         let storage = LocalStorage::new(store.clone(), identity.endpoint_id(), &loaded.config);
         storage.prepare_default_volume()?;
         Ok(Self(Arc::new(Inner {
@@ -98,7 +114,9 @@ impl App {
             }),
             editing: Mutex::default(),
             working: Arc::default(),
-            node: tokio::sync::RwLock::default(),
+            syncing: Mutex::default(),
+            auto_sync: watch::Sender::new(auto_sync),
+            online: tokio::sync::RwLock::default(),
         })))
     }
 
@@ -152,11 +170,12 @@ impl App {
             .await
     }
 
-    /// Connect to the other devices, unless connected already.
+    /// Connect to the other devices, unless connected already, and keep in
+    /// sync with them.
     pub async fn start_network(&self) -> Result<Arc<DsotNode>> {
-        let mut node = self.0.node.write().await;
-        if let Some(node) = &*node {
-            return Ok(node.clone());
+        let mut online = self.0.online.write().await;
+        if let Some(online) = &*online {
+            return Ok(online.node.clone());
         }
         let mut config = self.config();
         if !config.network.enabled {
@@ -169,23 +188,30 @@ impl App {
             .data_dir
             .clone_from(&self.state().started_with.data_dir);
         let store = self.0.store.clone();
-        let started = Arc::new(DsotNode::start(&self.0.identity, store, &config).await?);
-        *node = Some(started.clone());
-        Ok(started)
+        let node = Arc::new(DsotNode::start(&self.0.identity, store, &config).await?);
+        let store = &self.0.store;
+        let changes = store.with_async(|store| Ok(store.local_changes()));
+        let auto_sync = self.auto_sync(&node, changes.await?);
+        let result = node.clone();
+        *online = Some(Online { node, auto_sync });
+        Ok(result)
     }
 
     pub async fn stop_network(&self) -> Result<()> {
         // Requests that are still running keep their node until they are done.
-        let node = self.0.node.write().await.take();
-        match node {
-            Some(node) => node.shutdown().await,
-            None => Ok(()),
-        }
+        let online = self.0.online.write().await.take();
+        let Some(Online { node, auto_sync }) = online else {
+            return Ok(());
+        };
+        auto_sync.abort();
+        let _ = auto_sync.await; // it was cancelled
+        node.shutdown().await
     }
 
     /// The node, if connected.
     async fn node(&self) -> Option<Arc<DsotNode>> {
-        self.0.node.read().await.clone()
+        let online = self.0.online.read().await;
+        online.as_ref().map(|online| online.node.clone())
     }
 }
 

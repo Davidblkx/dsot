@@ -186,6 +186,11 @@ impl ProjectorRegistry {
             .insert(projector.table_name().to_string(), projector);
     }
 
+    /// Names of all domain tables that are synced.
+    pub fn tables(&self) -> impl Iterator<Item = &str> {
+        self.projectors.keys().map(String::as_str)
+    }
+
     pub fn project_affected_rows(&self, tx: &Connection, affected: &[AffectedRow]) -> Result<()> {
         for row in affected {
             if let Some(projector) = self.projectors.get(&row.table_name) {

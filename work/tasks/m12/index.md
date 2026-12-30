@@ -45,12 +45,12 @@ Before writing code for any task in `work/tasks/m12/`:
 
 | Done | Task | Summary | Depends On |
 | :---: | --- | --- | --- |
-| [ ] | [001-replace-on-join-and-network-sync.md](./001-replace-on-join-and-network-sync.md) | `local_data_summary`, `replace_library`, safe ticket-preserving `App::pair(ticket, replace)`, host-side propagation on `Paired`, smart `App::sync_network`, 3-node integration tests | — |
-| [ ] | [002-auto-sync-engine-and-config.md](./002-auto-sync-engine-and-config.md) | `[network]` auto-sync settings (`auto_sync_on_start = true`, `auto_sync_interval_secs = 900`, `auto_sync_debounce_secs = 10`), `ConfigEditor` support, `AutoSyncTask`, unit tests | 001 |
-| [ ] | [003-dangling-physical-files-core-and-cli.md](./003-dangling-physical-files-core-and-cli.md) | `crates/core/src/files/dangling.rs`, `App::{find_dangling_files, delete_dangling_files}`, `dsot device pair --replace`, `dsot file dangling [--delete]`, offline tests | 001 |
-| [ ] | [004-http-desktop-and-ffi-sync-and-dangling.md](./004-http-desktop-and-ffi-sync-and-dangling.md) | HTTP `/api/v1/{devices/pair, storage/dangling*}`, Tauri Desktop commands, and UniFFI `crates/ffi` bindings + tests | 002, 003 |
-| [ ] | [005-web-and-desktop-network-sync-and-dangling-ui.md](./005-web-and-desktop-network-sync-and-dangling-ui.md) | Network-first Devices UI + replace-on-join confirmation modal, Settings → Network auto-sync controls, Settings → Storage dangling-files tool, app version in left sidebar, Vitest tests | 004 |
-| [ ] | [006-android-network-sync-dangling-ui-and-docs.md](./006-android-network-sync-dangling-ui-and-docs.md) | Android Devices replace-on-join dialog + foreground auto-sync lifecycle + Settings auto-sync, dangling-files & app version UI + unit tests, resolve `work/bugs/sync.md`, update docs | 004 |
+| [x] | [001-replace-on-join-and-network-sync.md](./001-replace-on-join-and-network-sync.md) | `local_data_summary`, `replace_library`, safe ticket-preserving `App::pair(ticket, replace)`, host-side propagation on `Paired`, smart `App::sync_network`, 3-node integration tests | — |
+| [x] | [002-auto-sync-engine-and-config.md](./002-auto-sync-engine-and-config.md) | `[network]` auto-sync settings (`auto_sync_on_start = true`, `auto_sync_interval_secs = 900`, `auto_sync_debounce_secs = 10`), `ConfigEditor` support, `AutoSyncTask`, unit tests | 001 |
+| [x] | [003-dangling-physical-files-core-and-cli.md](./003-dangling-physical-files-core-and-cli.md) | `crates/core/src/files/dangling.rs`, `App::{find_dangling_files, delete_dangling_files}`, `dsot device pair --replace`, `dsot file dangling [--delete]`, offline tests | 001 |
+| [x] | [004-http-desktop-and-ffi-sync-and-dangling.md](./004-http-desktop-and-ffi-sync-and-dangling.md) | HTTP `/api/v1/{devices/pair, storage/dangling*}`, Tauri Desktop commands, and UniFFI `crates/ffi` bindings + tests | 002, 003 |
+| [x] | [005-web-and-desktop-network-sync-and-dangling-ui.md](./005-web-and-desktop-network-sync-and-dangling-ui.md) | Network-first Devices UI + replace-on-join confirmation modal, Settings → Network auto-sync controls, Settings → Storage dangling-files tool, app version in left sidebar, Vitest tests | 004 |
+| [x] | [006-android-network-sync-dangling-ui-and-docs.md](./006-android-network-sync-dangling-ui-and-docs.md) | Android Devices replace-on-join dialog + foreground auto-sync lifecycle + Settings auto-sync, dangling-files & app version UI + unit tests, resolve `work/bugs/sync.md`, update docs | 004 |
 
 ---
 
@@ -67,3 +67,63 @@ Record every intentional deviation from the plan or task specification here so r
 - **Why:** <Concrete technical reason, crate constraint, or edge case discovered>
 - **Impact on downstream tasks:** <None, or list affected task numbers and what they should do>
 ```
+
+### Task 001 — A new error that carries what would be lost
+- **Spec said:** Return an error when the library is not empty; `LibraryAlreadyBound` exists.
+- **Implemented instead:** `LibraryNotEmpty { local, remote, summary }` replaces `LibraryAlreadyBound`. `DsotError::code()` is `library_not_empty`, and the summary also counts release groups and inbox items.
+- **Why:** All interfaces show the same counts, and data that only sits in the inbox would be lost as well.
+- **Impact on downstream tasks:** 004–006 use `code` and `details`.
+
+### Task 001 — Smart sync lives in `DsotNode`
+- **Spec said:** `App::sync_network` picks the devices.
+- **Implemented instead:** `DsotNode::sync_network` does, and `App` calls it. It starts with the device seen last, one by one until the first success, then four at a time. Hosts now record `last_seen_ms` too.
+- **Why:** The one-shot CLI has no `App` network, but should sync the same way.
+- **Impact on downstream tasks:** None.
+
+### Task 001 — Sync sessions are bound to a library
+- **Spec said:** Not mentioned.
+- **Implemented instead:** A session ends with an error if the library is replaced while it runs.
+- **Why:** Otherwise a session that is still open could mix the old and the new library.
+- **Impact on downstream tasks:** None.
+
+### Task 001 — `dsot device invite` does not tell the others
+- **Spec said:** The host propagates new devices.
+- **Implemented instead:** Only hosts that stay open do (`dsot serve`, Desktop, Android). `dsot device invite` ends after pairing; the others learn about the device with the next sync.
+- **Why:** Auto-sync must not run in one-shot commands.
+- **Impact on downstream tasks:** Documented in `work/bugs/sync.md`.
+
+### Task 001 — What replacing keeps
+- **Spec said:** Replace the catalog in SQLite.
+- **Implemented instead:** `local_files` and `local_volumes` stay, `file_pins` are cleared.
+- **Why:** Local files are facts about this disk. Pins point to assets of the old library.
+- **Impact on downstream tasks:** A scan links files again; UI and docs say so.
+
+### Task 002 — Local changes are signalled by the store
+- **Spec said:** `App` calls `notify_local_change()` after writes.
+- **Implemented instead:** `DsotStore::write_local` signals every local write.
+- **Why:** No write can be forgotten, and synced changes never trigger another sync.
+- **Impact on downstream tasks:** None.
+
+### Task 003 — What counts as referenced
+- **Spec said:** Compare files with `file_locations`.
+- **Implemented instead:** Compare with the device-local `local_files` that belong to an existing asset. Nested volumes, links and letter case are respected.
+- **Why:** `file_locations` are synced, hold only hashes, and do not exist for volumes with `advertise_to_peers = false`: files in use would have been deleted.
+- **Impact on downstream tasks:** Files that were never scanned count as dangling, so every interface advises to scan first.
+
+### Task 004 — Sync always returns a `NetworkSyncReport`
+- **Spec said:** Report for the network; single targets unclear.
+- **Implemented instead:** HTTP `/sync` and desktop `sync_now` return it for one device too. This replaces the plain list of `/api/v1/sync` in v0.3.x. UniFFI keeps the list of outcomes.
+- **Why:** One shape for all callers. Android only shows outcomes.
+- **Impact on downstream tasks:** Scripts that read the list of `/api/v1/sync` have to use `outcomes`.
+
+### Task 006 — No extra Android lifecycle code
+- **Spec said:** Foreground-only auto-sync lifecycle.
+- **Implemented instead:** Auto-sync belongs to the network node, which only exists while the app's process runs. There is no `WorkManager` or service.
+- **Why:** The node already starts and stops with the app. It may continue in the background until Android freezes or ends the process.
+- **Impact on downstream tasks:** None.
+
+### Task 001 — Without relays, not every device can reach every other
+- **Spec said:** Every device syncs with the whole network.
+- **Implemented instead:** With `relay_enabled = false`, a device that joined through Y is listed on X, but X and it only exchange changes through Y ("No address lookup configured"). Devices do not forward what they receive, so this can take until the next regular sync.
+- **Why:** Iroh needs an address lookup service, which is only used together with relays. Local discovery would be a new feature.
+- **Impact on downstream tasks:** Documented in `docs/guide/sync.md`.

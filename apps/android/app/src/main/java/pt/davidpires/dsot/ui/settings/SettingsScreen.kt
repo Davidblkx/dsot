@@ -73,6 +73,8 @@ private fun SettingsContent(
         CatalogSection(editor)
         GitHubSection(editor)
         VolumesSection(editor, state.saved.config)
+        DanglingFilesSection(model)
+        AboutSection(model)
     }
 }
 

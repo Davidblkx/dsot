@@ -1,6 +1,8 @@
 use dsot_core::{DsotError, ErrorKind};
 use thiserror::Error;
 
+use crate::devices::LocalDataSummary;
+
 pub type Result<T> = std::result::Result<T, FfiError>;
 
 /// `reason` is written for people.
@@ -13,6 +15,13 @@ pub enum FfiError {
     /// Not possible in the current state.
     #[error("{reason}")]
     Conflict { reason: String },
+    /// Pairing would replace the library of this device, which needs a
+    /// confirmation.
+    #[error("{reason}")]
+    LibraryNotEmpty {
+        reason: String,
+        summary: LocalDataSummary,
+    },
     /// Understood, but the content does not allow it.
     #[error("{reason}")]
     Unprocessable { reason: String },
@@ -41,6 +50,10 @@ impl FfiError {
 impl From<DsotError> for FfiError {
     fn from(error: DsotError) -> Self {
         let reason = error.to_string();
+        if let Some(summary) = error.local_data() {
+            let summary = (*summary).into();
+            return Self::LibraryNotEmpty { reason, summary };
+        }
         match error.kind() {
             ErrorKind::InvalidInput => Self::InvalidInput { reason },
             ErrorKind::NotFound => Self::NotFound { reason },

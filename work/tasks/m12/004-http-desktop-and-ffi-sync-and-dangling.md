@@ -36,10 +36,10 @@ Expose `pair(ticket, replace)`, `sync_network`, `find_dangling_files`, and `dele
 
 ## Acceptance Criteria
 
-- [ ] `POST /api/v1/devices/pair` returns `409` with `code: "library_not_empty"` and counts when `replace: false` on a non-empty store, and succeeds when `replace: true`.
-- [ ] `GET /api/v1/storage/dangling` and `POST /api/v1/storage/dangling/delete` require auth and pass offline HTTP router tests.
-- [ ] `apps/desktop/src-tauri` passes `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`.
-- [ ] `crates/ffi` passes `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`.
+- [x] `POST /api/v1/devices/pair` returns `409` with `code: "library_not_empty"` and counts when `replace: false` on a non-empty store, and succeeds when `replace: true`.
+- [x] `GET /api/v1/storage/dangling` and `POST /api/v1/storage/dangling/delete` require auth and pass offline HTTP router tests.
+- [x] `apps/desktop/src-tauri` passes `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`.
+- [x] `crates/ffi` passes `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`.
 
 ---
 

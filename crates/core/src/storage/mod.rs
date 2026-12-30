@@ -9,6 +9,7 @@ mod devices;
 mod entities;
 mod external_ids;
 mod files;
+mod join;
 mod library;
 mod local_files;
 mod lock;
@@ -22,6 +23,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use rusqlite::Connection;
+use tokio::sync::Notify;
 use uuid::Uuid;
 
 #[cfg(test)]
@@ -30,6 +32,7 @@ pub(crate) use cells::cursor_after;
 pub use cells::{AffectedRow, CellPage, apply_cells_in_tx};
 pub use entities::{LibraryEntity, MbidEntity, SearchableEntity};
 pub(crate) use files::Placement;
+pub use join::LocalDataSummary;
 pub use library::{LibraryService, SearchResults};
 pub use lock::DataDirLock;
 pub use merkle::{Hash, is_leaf};
@@ -37,7 +40,7 @@ pub(crate) use projector::is_blake3;
 pub use projector::{ColumnKind, ColumnProjector, ColumnSpec, ProjectorRegistry, TableProjector};
 pub use shared::SharedStore;
 
-use crate::error::{DsotError, Result};
+use crate::error::Result;
 use crate::model::EntityId;
 use crate::sync::{
     CellValue, Hlc, HlcClock, NodeId, SCHEMA_EPOCH, SyncCell, SystemTimeSource, TimeSource,
@@ -51,9 +54,11 @@ const LAST_HLC_KEY: &str = "last_hlc";
 pub struct DsotStore {
     conn: Connection,
     clock: HlcClock<Arc<dyn TimeSource>>,
+    time: Arc<dyn TimeSource>,
     library_id: Uuid,
     schema_epoch: u16,
     projectors: ProjectorRegistry,
+    local_changes: Arc<Notify>,
     // Declared last: released only after the connection is closed.
     _lock: Option<DataDirLock>,
 }
@@ -68,8 +73,8 @@ impl DsotStore {
     pub fn open_locked(lock: DataDirLock, node_id: NodeId) -> Result<Self> {
         let conn = Connection::open(lock.data_dir().join("dsot.db"))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
-        let clock = HlcClock::new(node_id, Arc::new(SystemTimeSource) as Arc<dyn TimeSource>);
-        Self::initialize(conn, clock, Uuid::new_v4(), Some(lock))
+        let time = Arc::new(SystemTimeSource);
+        Self::initialize(conn, (node_id, time), Uuid::new_v4(), Some(lock))
     }
 
     /// Temporary database for tests.
@@ -83,16 +88,17 @@ impl DsotStore {
         node_id: NodeId,
         time: Arc<dyn TimeSource>,
     ) -> Result<Self> {
-        let clock = HlcClock::new(node_id, time);
-        Self::initialize(Connection::open_in_memory()?, clock, library_id, None)
+        let conn = Connection::open_in_memory()?;
+        Self::initialize(conn, (node_id, time), library_id, None)
     }
 
     fn initialize(
         mut conn: Connection,
-        mut clock: HlcClock<Arc<dyn TimeSource>>,
+        (node_id, time): (NodeId, Arc<dyn TimeSource>),
         new_library_id: Uuid,
         lock: Option<DataDirLock>,
     ) -> Result<Self> {
+        let mut clock = HlcClock::new(node_id, time.clone());
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "temp_store", "MEMORY")?;
         conn.busy_timeout(std::time::Duration::from_millis(5000))?;
@@ -125,9 +131,11 @@ impl DsotStore {
         Ok(Self {
             conn,
             clock,
+            time,
             library_id,
             schema_epoch,
             projectors,
+            local_changes: Arc::default(),
             _lock: lock,
         })
     }
@@ -155,31 +163,6 @@ impl DsotStore {
         migrations::set_meta(&self.conn, SCHEMA_EPOCH_KEY, &epoch.to_string())?;
         self.schema_epoch = epoch;
         Ok(())
-    }
-
-    /// Fail unless this device could switch to `library_id`: either it already
-    /// uses it, or it holds no data yet.
-    pub fn check_can_join(&self, library_id: Uuid) -> Result<()> {
-        if library_id == self.library_id || self.is_empty()? {
-            return Ok(());
-        }
-        Err(DsotError::LibraryAlreadyBound {
-            local: self.library_id,
-            remote: library_id,
-        })
-    }
-
-    /// Switch to another library, see [`Self::check_can_join`].
-    pub fn join_library(&mut self, library_id: Uuid) -> Result<()> {
-        self.check_can_join(library_id)?;
-        migrations::set_meta(&self.conn, LIBRARY_ID_KEY, &library_id.to_string())?;
-        self.library_id = library_id;
-        Ok(())
-    }
-
-    fn is_empty(&self) -> Result<bool> {
-        let sql = "SELECT NOT EXISTS (SELECT 1 FROM sync_cells)";
-        Ok(self.conn.query_row(sql, [], |row| row.get(0))?)
     }
 
     pub fn library(&mut self) -> LibraryService<'_> {
@@ -255,7 +238,15 @@ impl DsotStore {
                 hlc,
             })
             .collect();
-        self.commit_with_clock(&cells, next_clock)
+        self.commit_with_clock(&cells, next_clock)?;
+        self.local_changes.notify_one();
+        Ok(())
+    }
+
+    /// Notified after every change made on this device, but not after those
+    /// received from others.
+    pub fn local_changes(&self) -> Arc<Notify> {
+        self.local_changes.clone()
     }
 
     fn commit_with_clock(

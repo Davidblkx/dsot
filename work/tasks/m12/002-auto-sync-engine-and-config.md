@@ -44,10 +44,10 @@ Add `[network]` auto-sync settings (`auto_sync_on_start = true`, `auto_sync_inte
 
 ## Acceptance Criteria
 
-- [ ] `NetworkConfig` defaults, TOML parsing, `DSOT_NETWORK_AUTO_SYNC_*` env overrides, `DEFAULT_CONFIG_TEMPLATE`, and `ConfigEditor` (`NetworkPatch`) all pass unit tests.
-- [ ] `App::patch_config` updates auto-sync settings live (`restart_required = false` when only auto-sync settings change).
-- [ ] Unit/integration tests verify: startup sync fires when enabled, burst local edits coalesce into a single debounced sync, `0` disables periodic/debounced sync, and cancellation stops the background task cleanly.
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly.
+- [x] `NetworkConfig` defaults, TOML parsing, `DSOT_NETWORK_AUTO_SYNC_*` env overrides, `DEFAULT_CONFIG_TEMPLATE`, and `ConfigEditor` (`NetworkPatch`) all pass unit tests.
+- [x] `App::patch_config` updates auto-sync settings live (`restart_required = false` when only auto-sync settings change).
+- [x] Unit/integration tests verify: startup sync fires when enabled, burst local edits coalesce into a single debounced sync, `0` disables periodic/debounced sync, and cancellation stops the background task cleanly.
+- [x] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly.
 
 ---
 

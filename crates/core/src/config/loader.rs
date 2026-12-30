@@ -164,6 +164,18 @@ fn default_tree(config: &DsotConfig) -> Value {
                     "peer_priority",
                     Value::Integer(i64::from(network.peer_priority)),
                 ),
+                (
+                    "auto_sync_on_start",
+                    Value::from(network.auto_sync_on_start),
+                ),
+                (
+                    "auto_sync_interval_secs",
+                    Value::from(network.auto_sync_interval_secs),
+                ),
+                (
+                    "auto_sync_debounce_secs",
+                    Value::from(network.auto_sync_debounce_secs),
+                ),
             ]),
         ),
         ("catalog", catalog::default_tree(&config.catalog)),

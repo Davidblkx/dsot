@@ -3,7 +3,10 @@ use dsot_core::app::{
     ScanRequest,
 };
 use dsot_core::files::importer::ImportReport;
-use dsot_core::files::{CacheStatus, PruneReport, ScanReport, StorageStatus};
+use dsot_core::files::{
+    CacheStatus, DanglingFileRef, DanglingFilesReport, DeleteDanglingReport, PruneReport,
+    ScanReport, StorageStatus,
+};
 use dsot_core::model::EntityId;
 
 use super::{CommandResult, Desktop};
@@ -24,6 +27,22 @@ pub async fn storage_organize(
     request: OrganizeRequest,
 ) -> CommandResult<OrganizeOutcome> {
     Ok(state.app().await?.organize(request).await?)
+}
+
+#[tauri::command]
+pub async fn find_dangling_files(
+    state: Desktop<'_>,
+    volume: Option<String>,
+) -> CommandResult<DanglingFilesReport> {
+    Ok(state.app().await?.find_dangling_files(volume).await?)
+}
+
+#[tauri::command]
+pub async fn delete_dangling_files(
+    state: Desktop<'_>,
+    files: Vec<DanglingFileRef>,
+) -> CommandResult<DeleteDanglingReport> {
+    Ok(state.app().await?.delete_dangling_files(files).await?)
 }
 
 #[tauri::command]

@@ -6,11 +6,13 @@
 
 mod initiator;
 
+use uuid::Uuid;
+
 use super::{
     Hello, PROTOCOL_VERSION, SyncChannel, SyncError, SyncMessage, SyncProtocolError, SyncStats,
 };
 use crate::error::Result;
-use crate::storage::SharedStore;
+use crate::storage::{DsotStore, SharedStore};
 
 const DEFAULT_BATCH_SIZE: u32 = 500;
 const MAX_BATCH_SIZE: u32 = 5_000;
@@ -20,6 +22,8 @@ const MAX_BATCH_SIZE: u32 = 5_000;
 pub struct SyncSession {
     store: SharedStore,
     batch_size: u32,
+    /// The library that both devices agreed on.
+    library_id: Option<Uuid>,
 }
 
 impl SyncSession {
@@ -27,6 +31,7 @@ impl SyncSession {
         Self {
             store,
             batch_size: DEFAULT_BATCH_SIZE,
+            library_id: None,
         }
     }
 
@@ -49,31 +54,58 @@ impl SyncSession {
         report_failure(channel, result).await
     }
 
-    async fn hello(&self) -> Result<Hello> {
+    /// Fail from now on if this device moves to another library, whose content
+    /// must not get mixed with that of the peer.
+    fn bound_to(&self, library_id: Uuid) -> Self {
+        Self {
+            library_id: Some(library_id),
+            ..self.clone()
+        }
+    }
+
+    async fn with_store<R: Send + 'static>(
+        &self,
+        action: impl FnOnce(&mut DsotStore) -> Result<R> + Send + 'static,
+    ) -> Result<R> {
+        let expected = self.library_id;
         self.store
-            .with_async(|store| {
-                Ok(Hello {
-                    library_id: store.library_id(),
-                    protocol_version: PROTOCOL_VERSION,
-                    schema_epoch: store.schema_epoch(),
-                    device_id: store.node_id(),
-                    root_hash: store.root_hash()?,
-                })
+            .with_async(move |store| {
+                let local = store.library_id();
+                match expected.filter(|expected| *expected != local) {
+                    Some(remote) => {
+                        Err(SyncProtocolError::LibraryMismatch { local, remote }.into())
+                    }
+                    None => action(store),
+                }
             })
             .await
+    }
+
+    async fn hello(&self) -> Result<Hello> {
+        self.with_store(|store| {
+            Ok(Hello {
+                library_id: store.library_id(),
+                protocol_version: PROTOCOL_VERSION,
+                schema_epoch: store.schema_epoch(),
+                device_id: store.node_id(),
+                root_hash: store.root_hash()?,
+            })
+        })
+        .await
     }
 
     async fn serve<C: SyncChannel>(&self, channel: &mut C) -> Result<SyncStats> {
         let remote = receive_hello(channel).await?;
         let local = self.hello().await?;
         check_compatible(&local, &remote)?;
+        let session = self.bound_to(local.library_id);
         channel.send(SyncMessage::Hello(local)).await?;
 
         let mut stats = SyncStats::default();
         loop {
             let reply = match receive(channel).await? {
                 SyncMessage::Done => return Ok(stats),
-                request => self.answer(request, &mut stats).await?,
+                request => session.answer(request, &mut stats).await?,
             };
             channel.send(reply).await?;
         }
@@ -81,8 +113,7 @@ impl SyncSession {
 
     async fn answer(&self, request: SyncMessage, stats: &mut SyncStats) -> Result<SyncMessage> {
         let (reply, delta) = self
-            .store
-            .with_async(move |store| {
+            .with_store(move |store| {
                 let mut delta = SyncStats::default();
                 let reply = match request {
                     SyncMessage::MerkleReq { prefixes } => {

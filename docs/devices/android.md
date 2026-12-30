@@ -27,11 +27,11 @@ Because Android restricts direct filesystem access to shared folders:
 
 ## Pairing with Your Other Devices
 
-> **Important:** A device can only join an existing library while its own local library is empty. Pair your phone *before* adding artists or importing files on it.
+> **Important:** Your phone gets the library of the device that made the ticket. If there is a library on the phone already, DSOT shows what would be lost and asks before replacing it. Audio files are kept.
 
-1. On your Desktop or Server, generate a one-time pairing ticket (**Devices → Generate Pairing Ticket**, or `dsot device invite` / `dsot serve --invite`).
-2. On Android, open **Devices → Pair Device**, paste the `dsot1...` ticket, and tap **Pair**.
-3. Tap **Sync Now** whenever you want to pull/push updates.
+1. On your Desktop or Server, generate a one-time pairing ticket (**Devices → Create pairing ticket**, or `dsot device invite` / `dsot serve --invite`).
+2. On Android, open **Devices → Join a network**, paste the `dsot1...` ticket, and tap **Join network**.
+3. The phone now syncs by itself while the app is open. Tap **Sync network** to sync at once. See [Pairing & Syncing Devices](../guide/sync.md).
 
 ## Logs & Troubleshooting on Android
 

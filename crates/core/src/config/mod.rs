@@ -80,6 +80,26 @@ pub struct NetworkConfig {
     pub relay_urls: Vec<String>,
     /// Read priority of paired devices; lower is tried first.
     pub peer_priority: u16,
+    /// Sync with the other devices after the start.
+    pub auto_sync_on_start: bool,
+    /// Seconds between regular syncs; 0 for none.
+    pub auto_sync_interval_secs: u64,
+    /// Sync once nothing changed on this device for so many seconds; 0 to not
+    /// sync after changes.
+    pub auto_sync_debounce_secs: u64,
+}
+
+impl NetworkConfig {
+    /// Whether only settings differ that do not need a new connection.
+    pub(crate) fn is_same_node(&self, other: &Self) -> bool {
+        let other = Self {
+            auto_sync_on_start: self.auto_sync_on_start,
+            auto_sync_interval_secs: self.auto_sync_interval_secs,
+            auto_sync_debounce_secs: self.auto_sync_debounce_secs,
+            ..other.clone()
+        };
+        *self == other
+    }
 }
 
 impl Default for NetworkConfig {
@@ -91,6 +111,9 @@ impl Default for NetworkConfig {
             relay_enabled: true,
             relay_urls: Vec::new(),
             peer_priority: 50,
+            auto_sync_on_start: true,
+            auto_sync_interval_secs: 900,
+            auto_sync_debounce_secs: 10,
         }
     }
 }

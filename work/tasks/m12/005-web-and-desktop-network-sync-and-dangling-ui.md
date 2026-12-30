@@ -34,11 +34,11 @@ Update `apps/web` (powering both Web and Tauri Desktop) with:
 
 ## Acceptance Criteria
 
-- [ ] `DevicesView` prompts with counts and retries with `replace: true` on `library_not_empty` without losing the entered ticket.
-- [ ] `Settings → Network` edits all three auto-sync fields cleanly via `ConfigPatch`.
-- [ ] `Settings → Storage` checks for dangling files, displays paths & total size (or "No dangling files found"), and deletes only after explicit confirmation.
-- [ ] Left sidebar footer displays the app version (`vX.Y.Z`) cleanly in both Web and Desktop modes.
-- [ ] `npm --prefix apps/web run check`, `npm --prefix apps/web run test`, `npm --prefix apps/web run build`, and `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml` all pass cleanly.
+- [x] `DevicesView` prompts with counts and retries with `replace: true` on `library_not_empty` without losing the entered ticket.
+- [x] `Settings → Network` edits all three auto-sync fields cleanly via `ConfigPatch`.
+- [x] `Settings → Storage` checks for dangling files, displays paths & total size (or "No dangling files found"), and deletes only after explicit confirmation.
+- [x] Left sidebar footer displays the app version (`vX.Y.Z`) cleanly in both Web and Desktop modes.
+- [x] `npm --prefix apps/web run check`, `npm --prefix apps/web run test`, `npm --prefix apps/web run build`, and `cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml` all pass cleanly.
 
 ---
 

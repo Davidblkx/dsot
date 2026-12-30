@@ -49,7 +49,12 @@ fn apply_network(section: &mut Section<'_>, patch: &NetworkPatch) -> Result<()> 
     section.set("headless", patch.headless.as_ref())?;
     section.set("relay_enabled", patch.relay_enabled.as_ref())?;
     section.set("relay_urls", patch.relay_urls.as_ref())?;
-    section.set("peer_priority", patch.peer_priority.as_ref())
+    section.set("peer_priority", patch.peer_priority.as_ref())?;
+    section.set("auto_sync_on_start", patch.auto_sync_on_start.as_ref())?;
+    let interval = patch.auto_sync_interval_secs.as_ref();
+    section.set("auto_sync_interval_secs", interval)?;
+    let debounce = patch.auto_sync_debounce_secs.as_ref();
+    section.set("auto_sync_debounce_secs", debounce)
 }
 
 fn apply_http(section: &mut Section<'_>, patch: &HttpPatch) -> Result<()> {

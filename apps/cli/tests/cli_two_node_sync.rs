@@ -8,7 +8,7 @@
 mod common;
 
 use common::Device;
-use common::background::{pair, serve};
+use common::background::{Background, pair, serve};
 
 fn assert_same_library(a: &Device, b: &Device) {
     for args in [
@@ -69,6 +69,22 @@ fn two_devices_pair_sync_and_part_ways() {
     let rejected = laptop.error(&["sync", "desktop", "--addr", &address]);
     assert!(rejected.contains("not paired"), "{rejected}");
     server.terminate();
+}
+
+#[test]
+fn a_library_is_replaced_with_the_same_ticket() {
+    let (desktop, laptop) = (Device::new(), Device::new());
+    desktop.text(&["artist", "add", "Kraftwerk"]);
+    laptop.text(&["artist", "add", "Can"]);
+    let mut invite = Background::spawn(&desktop, &["device", "invite", "--timeout-secs", "60"]);
+    let ticket = invite.next()["ticket"].as_str().unwrap().to_string();
+    let refused = laptop.error(&["device", "pair", &ticket]);
+    assert!(refused.contains("1 artists") && refused.contains("--replace"));
+    assert_eq!(laptop.json(&["artist", "list"])[0]["name"], "Can");
+    laptop.json(&["device", "pair", &ticket, "--replace"]);
+    invite.next();
+    invite.wait();
+    assert_same_library(&desktop, &laptop);
 }
 
 #[test]

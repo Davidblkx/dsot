@@ -91,6 +91,23 @@ fn values_change_and_everything_else_stays() {
 }
 
 #[test]
+fn automatic_syncs_are_edited() {
+    let setup = Setup::new("[network]\nauto_sync_interval_secs = 60 # often\n");
+    let patch = json!({ "network": {
+        "auto_sync_on_start": false, "auto_sync_interval_secs": 0, "auto_sync_debounce_secs": 5,
+    } });
+    let network = setup.apply(patch).unwrap().config.network;
+    assert!(!network.auto_sync_on_start);
+    assert_eq!(network.auto_sync_interval_secs, 0);
+    assert_eq!(network.auto_sync_debounce_secs, 5);
+    let text = setup.text();
+    assert!(
+        text.contains("auto_sync_interval_secs = 0 # often"),
+        "{text}"
+    );
+}
+
+#[test]
 fn an_empty_patch_changes_nothing() {
     let setup = Setup::new(TEXT);
     let patch = json!({ "log": {}, "http": {}, "network": {}, "storage": {}, "catalog": {} });

@@ -7,10 +7,15 @@ import android.content.Context
 import android.content.Intent
 import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -18,19 +23,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.davidpires.dsot.Services
 import pt.davidpires.dsot.ffi.DeviceInfo
+import pt.davidpires.dsot.ffi.LocalDataSummary
 import pt.davidpires.dsot.ffi.PairedDevice
 import pt.davidpires.dsot.ui.common.Badge
 import pt.davidpires.dsot.ui.common.ConfirmButton
@@ -51,13 +55,15 @@ fun DevicesScreen(services: Services) {
     val model = viewModel { DevicesViewModel(services.repository) }
     val devices by model.devices.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
+    val losing by model.losing.collectAsStateWithLifecycle()
+    losing?.let { ReplaceDialog(it, { model.pair(replace = true) }, model::keepLibrary) }
     Screen("Devices", model.messages) {
         Loaded(devices, model::retry) { (own, paired) ->
             Page {
                 OwnDevice(own, busy) { model.setOnline(it) }
                 if (own.online) {
                     Invite(model, busy)
-                    Pair(busy) { ticket, onPaired -> model.pair(ticket, onPaired) }
+                    Join(model, busy)
                 }
                 PairedDevices(model, paired, own.online, busy)
             }
@@ -124,14 +130,45 @@ private fun Context.shareTicket(ticket: String) {
 }
 
 @Composable
-private fun Pair(busy: Boolean, onPair: (ticket: String, onPaired: () -> Unit) -> Unit) {
-    var ticket by rememberSaveable { mutableStateOf("") }
-    Section("Pair with a ticket") {
-        Field("Ticket of the other device", ticket, { ticket = it }, lines = 3)
-        Button({ onPair(ticket) { ticket = "" } }, enabled = !busy && ticket.isNotBlank()) {
-            Text("Pair")
-        }
+private fun Join(model: DevicesViewModel, busy: Boolean) {
+    val ticket by model.entered.collectAsStateWithLifecycle()
+    Section("Join a network") {
+        Muted("This device gets the library of the one that made the ticket.")
+        Field("Ticket of the other device", ticket, model::enter, lines = 3)
+        Button({ model.pair() }, enabled = !busy && ticket.isNotBlank()) { Text("Join network") }
     }
+}
+
+/** Asks before the library of this device is replaced. */
+@Composable
+internal fun ReplaceDialog(losing: LocalDataSummary, onReplace: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text("Replace the library on this device?") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "To join the network, this device replaces its own library with that of the " +
+                        "other device. This cannot be undone. It would lose:",
+                )
+                val lost = describe(losing).ifEmpty { listOf("only traces of deleted entries") }
+                for (what in lost) Text("• $what")
+                Text("Your audio files on disk will not be deleted.", fontWeight = FontWeight.Bold)
+                Muted(
+                    "To keep this library instead, make the ticket here and enter it on the " +
+                        "other device.",
+                )
+            }
+        },
+        confirmButton = {
+            val red = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            TextButton(onReplace, colors = red) { Text("Replace and join") }
+        },
+        dismissButton = { TextButton(onKeep) { Text("Cancel") } },
+    )
 }
 
 @Composable
@@ -143,10 +180,11 @@ private fun PairedDevices(
 ) {
     val outcomes by model.outcomes.collectAsStateWithLifecycle()
     val palette = LocalPalette.current
-    Heading("Paired devices")
+    Heading("Your DSOT network")
     if (paired.isEmpty()) return Muted("No other devices yet.")
     if (isOnline) {
-        Button({ model.sync() }, enabled = !busy) { Text(if (busy) "Working…" else "Sync now") }
+        Muted("Changes spread by themselves while DSOT is open.")
+        Button({ model.sync() }, enabled = !busy) { Text(if (busy) "Working…" else "Sync network") }
     }
     for (outcome in outcomes) {
         val color = if (outcome.error == null) palette.success else MaterialTheme.colorScheme.error

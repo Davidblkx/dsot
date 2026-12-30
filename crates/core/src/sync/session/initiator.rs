@@ -21,7 +21,7 @@ struct Diff {
 
 impl SyncSession {
     async fn root_hash(&self) -> Result<Hash> {
-        self.store.with_async(|store| store.root_hash()).await
+        self.with_store(|store| store.root_hash()).await
     }
 
     pub(super) async fn drive<C: SyncChannel>(&self, channel: &mut C) -> Result<SyncStats> {
@@ -29,6 +29,7 @@ impl SyncSession {
         channel.send(SyncMessage::Hello(local.clone())).await?;
         let remote = receive_hello(channel).await?;
         check_compatible(&local, &remote)?;
+        let session = self.bound_to(local.library_id);
 
         let mut stats = SyncStats::default();
         let mut converged = local.root_hash == remote.root_hash;
@@ -37,11 +38,12 @@ impl SyncSession {
                 return Err(SyncError::NotConverged { rounds: MAX_ROUNDS }.into());
             }
             stats.rounds += 1;
-            let diff = self.find_differences(channel).await?;
-            let received = self.pull(channel, &diff.pull, &mut stats).await?;
-            self.push(channel, &diff.push, &received, &mut stats)
+            let diff = session.find_differences(channel).await?;
+            let received = session.pull(channel, &diff.pull, &mut stats).await?;
+            session
+                .push(channel, &diff.push, &received, &mut stats)
                 .await?;
-            converged = self.verify(channel).await?;
+            converged = session.verify(channel).await?;
         }
         channel.send(SyncMessage::Done).await?;
         Ok(stats)
@@ -64,8 +66,7 @@ impl SyncSession {
                 let mut remote: BTreeMap<_, _> = nodes.into_iter().collect();
                 let owned_chunk = chunk.to_vec();
                 let local_nodes = self
-                    .store
-                    .with_async(move |store| {
+                    .with_store(move |store| {
                         owned_chunk
                             .into_iter()
                             .map(|prefix| {
@@ -114,8 +115,7 @@ impl SyncSession {
                     Some(last) if has_more => Some(cursor_after(last)?),
                     _ => None,
                 };
-                self.store
-                    .with_async(move |store| store.apply_remote(&cells))
+                self.with_store(move |store| store.apply_remote(&cells))
                     .await?;
                 match next_cursor {
                     Some(next) => cursor = Some(next),
@@ -141,8 +141,7 @@ impl SyncSession {
                 let owned_cursor = cursor.clone();
                 let limit = self.batch_size as usize;
                 let page = self
-                    .store
-                    .with_async(move |store| {
+                    .with_store(move |store| {
                         store.cells_page(&owned_chunk, owned_cursor.as_deref(), limit)
                     })
                     .await?;

@@ -102,6 +102,13 @@ impl ProtocolHandler for SyncProtocolHandler {
             return Ok(());
         }
         let result = self.serve(&connection).await;
+        if result.is_ok() {
+            let seen = self.guard.store.with_async({
+                let peer = peer.clone();
+                move |store| store.library().touch_device(&peer)
+            });
+            seen.await.map_err(AcceptError::from_err)?;
+        }
         connection.close(CLOSE_OK, b"done");
         let event = match result {
             Ok(stats) => {

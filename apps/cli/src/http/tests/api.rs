@@ -62,6 +62,8 @@ async fn problems_are_reported_as_json() {
         ("GET", "/inbox?status=lost", Value::Null, 400),
         ("POST", "/devices/invite", Value::Null, 503),
         ("POST", "/devices/pair", json!({ "ticket": "x" }), 400),
+        ("GET", "/storage/dangling?volume=usb", Value::Null, 404),
+        ("POST", "/storage/dangling/delete", json!({}), 422),
         ("POST", "/storage/organize", json!({ "volume": "usb" }), 404),
         ("POST", "/files/import", json!({ "path": "x" }), 400),
         ("PATCH", "/config", json!({ "http": { "bind": "x" } }), 400),
@@ -133,6 +135,15 @@ async fn storages_devices_and_configuration() {
     assert_eq!(status, 200);
     assert_eq!(server.get("/devices").await["this"]["online"], false);
 
+    let file = server.dir.path().join("music/old.mp3");
+    std::fs::write(&file, "audio").unwrap();
+    let found = server.get("/storage/dangling?volume=default").await;
+    assert_eq!(found["files"][0]["relative_path"], "old.mp3");
+    let body = json!({ "files": [{ "volume": "default", "relative_path": "old.mp3" }] });
+    let deleted = server.call("POST", "/storage/dangling/delete", body).await;
+    assert_eq!((deleted.0, &deleted.1["freed_bytes"]), (200, &json!(5)));
+    assert!(!file.exists());
+
     let shown = server.get("/config").await;
     assert_eq!(shown["config"]["catalog"]["discogs"]["token"], "***");
     let patch = json!({ "device": { "name": "nas" }, "http": { "web_dir": null } });
@@ -141,4 +152,34 @@ async fn storages_devices_and_configuration() {
     assert_eq!(server.get("/health").await["device_name"], "nas");
     let text = std::fs::read_to_string(server.dir.path().join("config.toml")).unwrap();
     assert!(text.starts_with("# mine\n") && text.contains("t0ken"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_library_is_only_replaced_if_asked_to() {
+    let online = "[network]\nrelay_enabled = false";
+    let (host, host_app) = Server::with("auth_required = false", online);
+    let (joiner, joiner_app) = Server::with("auth_required = false", online);
+    host_app.start_network().await.unwrap();
+    joiner_app.start_network().await.unwrap();
+    joiner.create("/artists", json!({ "name": "Low" })).await;
+    let (_, invite) = host.call("POST", "/devices/invite", Value::Null).await;
+
+    let body = json!({ "ticket": invite["ticket"] });
+    let (status, error) = joiner.call("POST", "/devices/pair", body).await;
+    assert_eq!(
+        (status, &error["error"]["code"]),
+        (409, &json!("library_not_empty"))
+    );
+    assert_eq!(error["error"]["details"]["artists"], 1);
+    assert_eq!(error["error"]["details"]["paired_devices"], 0);
+
+    let body = json!({ "ticket": invite["ticket"], "replace": true });
+    let (status, report) = joiner.call("POST", "/devices/pair", body).await;
+    assert_eq!((status, &report["sync"]["error"]), (200, &Value::Null));
+    assert_eq!(joiner.get("/artists").await, json!([]));
+    let (status, report) = joiner.call("POST", "/sync", Value::Null).await;
+    assert_eq!((status, &report["peers_synced"]), (200, &json!(1)));
+    assert_eq!(report["outcomes"].as_array().unwrap().len(), 1);
+    joiner_app.stop_network().await.unwrap();
+    host_app.stop_network().await.unwrap();
 }

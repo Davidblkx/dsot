@@ -3,6 +3,7 @@
   import ApiTokens from '../components/settings/ApiTokens.svelte'
   import Appearance from '../components/settings/Appearance.svelte'
   import Catalogs from '../components/settings/Catalogs.svelte'
+  import DanglingFiles from '../components/settings/DanglingFiles.svelte'
   import General from '../components/settings/General.svelte'
   import GitHub from '../components/settings/GitHub.svelte'
   import Network from '../components/settings/Network.svelte'
@@ -88,8 +89,8 @@
           {message.text}
           {#if message.restart}
             Restart DSOT to use everything: changes to the device name, logging, the network, the
-            server and the data folder only count from the next start. Catalogs, storages and GitHub
-            are already in use.
+            server and the data folder only count from the next start. Catalogs, storages, GitHub
+            and automatic syncs are already in use.
           {/if}
         </p>
       </div>
@@ -129,6 +130,7 @@
           {#if saved.config_path}<span class="mono muted">{saved.config_path}</span>{/if}
         </div>
       </form>
+      {#if tab === 'Storage'}<DanglingFiles />{/if}
       {#if tab === 'Server'}
         {#if client.capabilities.supportsAuth}<ApiTokens />{/if}
         {#if client.capabilities.canOpenRemoteServer}<RemoteServer />{/if}

@@ -69,7 +69,7 @@ async fn paired_devices_converge() {
 
     let mut events = a.node.subscribe();
     let ticket = a.node.invite().await.unwrap().encode().unwrap();
-    let host = b.node.pair(&ticket.parse().unwrap()).await.unwrap();
+    let host = b.node.pair(&ticket.parse().unwrap(), false).await.unwrap();
     assert_eq!(host.name, "desktop");
     assert_eq!(host.endpoint_id, a.node.endpoint_id().to_string());
 
@@ -99,7 +99,15 @@ async fn paired_devices_converge() {
     assert_eq!(a.list::<Artist>(), [artist]);
     assert_eq!(a.list::<Release>(), b.list::<Release>());
     assert_eq!(a.list::<InboxItem>(), b.list::<InboxItem>());
-    assert_eq!(a.list::<PairedDevice>(), b.list::<PairedDevice>());
+    let (on_a, on_b) = (a.list::<PairedDevice>(), b.list::<PairedDevice>());
+    let ids = |devices: &[PairedDevice]| devices.iter().map(|d| d.id).collect::<Vec<_>>();
+    assert_eq!((on_a.len(), ids(&on_a)), (2, ids(&on_b)));
+    // Each device remembers when it was in contact with the other one.
+    let other = |devices: Vec<PairedDevice>, name: &str| {
+        let device = devices.into_iter().find(|device| device.name == name);
+        device.unwrap().last_seen_ms
+    };
+    assert!(other(on_a, "laptop").is_some() && other(on_b, "desktop").is_some());
     a.node.shutdown().await.unwrap();
     b.node.shutdown().await.unwrap();
 }
@@ -114,7 +122,7 @@ async fn unpaired_and_removed_devices_are_rejected() {
     );
 
     let ticket = a.node.invite().await.unwrap();
-    b.node.pair(&ticket).await.unwrap();
+    b.node.pair(&ticket, false).await.unwrap();
     b.node.sync_with(a.node.addr()).await.unwrap();
 
     let removed = b.node.endpoint_id().to_string();
@@ -134,7 +142,7 @@ async fn tickets_work_once_and_only_with_the_right_secret() {
     let stale = a.node.invite().await.unwrap();
     let ticket = a.node.invite().await.unwrap(); // replaces the first one
 
-    let attempt = b.node.pair(&stale).await;
+    let attempt = b.node.pair(&stale, false).await;
     assert!(
         matches!(attempt, Err(DsotError::PairingRejected(_))),
         "{attempt:?}"
@@ -142,8 +150,8 @@ async fn tickets_work_once_and_only_with_the_right_secret() {
     assert!(a.list::<PairedDevice>().is_empty());
     assert!(b.list::<PairedDevice>().is_empty());
 
-    b.node.pair(&ticket).await.unwrap();
-    let attempt = b.node.pair(&ticket).await;
+    b.node.pair(&ticket, false).await.unwrap();
+    let attempt = b.node.pair(&ticket, false).await;
     assert!(
         matches!(attempt, Err(DsotError::PairingRejected(_))),
         "{attempt:?}"
@@ -151,14 +159,38 @@ async fn tickets_work_once_and_only_with_the_right_secret() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn devices_with_their_own_library_cannot_join_another() {
+async fn a_library_is_only_replaced_when_allowed() {
     let Pair { a, b, _dirs } = two_devices().await;
+    a.put(&Artist::new("Theirs"));
     b.put(&Artist::new("Mine"));
     let ticket = a.node.invite().await.unwrap();
-    let attempt = b.node.pair(&ticket).await;
+    let attempt = b.node.pair(&ticket, false).await;
+    let Err(DsotError::LibraryNotEmpty { summary, .. }) = attempt else {
+        panic!("{attempt:?}");
+    };
+    assert_eq!((summary.artists, summary.paired_devices), (1, 0));
+    assert!(a.list::<PairedDevice>().is_empty());
+    assert_eq!(b.list::<Artist>()[0].name, "Mine");
+
+    // The same ticket is still good.
+    b.node.pair(&ticket, true).await.unwrap();
+    b.node.sync_with(a.node.addr()).await.unwrap();
+    assert_eq!(a.root(), b.root());
+    let artists = b.list::<Artist>();
+    assert_eq!((artists.len(), artists[0].name.as_str()), (1, "Theirs"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_ticket_never_replaces_the_library() {
+    let Pair { a, b, _dirs } = two_devices().await;
+    b.put(&Artist::new("Mine"));
+    let root = b.root();
+    let stale = a.node.invite().await.unwrap();
+    a.node.invite().await.unwrap();
+    let attempt = b.node.pair(&stale, true).await;
     assert!(
-        matches!(attempt, Err(DsotError::LibraryAlreadyBound { .. })),
+        matches!(attempt, Err(DsotError::PairingRejected(_))),
         "{attempt:?}"
     );
-    assert!(a.list::<PairedDevice>().is_empty());
+    assert_eq!(b.root(), root);
 }

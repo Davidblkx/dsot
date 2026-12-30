@@ -1,4 +1,5 @@
 use super::*;
+use crate::error::DsotError;
 use crate::model::Artist;
 
 fn store() -> DsotStore {
@@ -226,18 +227,4 @@ fn reproject_materializes_cells_stored_earlier() {
         1
     );
     assert_eq!(store.library().search("can").unwrap().artists.len(), 1);
-}
-
-#[test]
-fn only_empty_stores_can_join_another_library() {
-    let mut store = store();
-    let other = Uuid::new_v4();
-    store.join_library(other).unwrap();
-    assert_eq!(store.library_id(), other);
-    store.library().put(&Artist::new("A")).unwrap();
-    store.join_library(other).unwrap();
-    assert!(matches!(
-        store.join_library(Uuid::new_v4()),
-        Err(DsotError::LibraryAlreadyBound { .. })
-    ));
 }

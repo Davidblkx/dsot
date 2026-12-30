@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -89,6 +90,41 @@ class SettingsViewModelTest : ViewModelTest() {
         assertEquals(listOf("Saved. Close and open DSOT to change the log."), messages)
         model.setLogFile(false)
         assertEquals("""{"log":{"file":null}}""", model.now.patch.toString())
+    }
+
+    @Test
+    fun `automatic syncs are changed without a restart`() = test { model ->
+        model.set(false, "network", "auto_sync_on_start")
+        model.save()
+        advanceUntilIdle()
+        assertTrue(called("""patchConfigJson {"network":{"auto_sync_on_start":false}}"""))
+        assertFalse(backend.isClosed)
+    }
+
+    @Test
+    fun `dangling files are found and deleted`() = test { model ->
+        model.deleteDangling()
+        advanceUntilIdle()
+        assertFalse("nothing was shown yet", called("deleteDanglingFiles"))
+        model.findDangling()
+        advanceUntilIdle()
+        assertEquals("old/a.mp3", model.dangling.value?.files?.single()?.relativePath)
+        assertFalse("only shown", called("deleteDanglingFiles"))
+        model.deleteDangling()
+        advanceUntilIdle()
+        assertTrue(called("deleteDanglingFiles [old/a.mp3]"))
+        assertEquals(listOf("Deleted 1 file, 2.0 KiB freed."), messages)
+        assertNull(model.dangling.value)
+        model.findDangling()
+        advanceUntilIdle()
+        assertEquals(0, model.dangling.value?.files?.size)
+    }
+
+    @Test
+    fun `the versions are shown`() = test { model ->
+        watch(model.coreVersion)
+        assertEquals("1.2.3", model.coreVersion.value.valueOrNull)
+        assertEquals("DSOT v0.3.1 (build 4)", appVersion("0.3.1", 4))
     }
 
     @Test

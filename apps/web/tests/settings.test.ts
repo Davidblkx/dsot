@@ -118,6 +118,67 @@ test('storages are added, changed and removed', async () => {
   })
 })
 
+test('automatic syncs are set in minutes and seconds', async () => {
+  const client = fakeClient({
+    getConfig: view(),
+    patchConfig: { ...view(), restart_required: false },
+  })
+  show(client, SettingsView)
+  const user = userEvent.setup()
+  await open('Network')
+  const interval = await screen.findByLabelText(/^Sync every so many minutes/)
+  expect(interval).toHaveValue(15)
+  await user.click(screen.getByLabelText('Sync when DSOT starts'))
+  await user.clear(interval)
+  await user.type(interval, '30')
+  const debounce = screen.getByLabelText(/^Sync after changes/)
+  await user.clear(debounce)
+  await user.type(debounce, '0')
+  await user.click(await button('Save'))
+  await waitFor(() =>
+    expect(client.patchConfig).toHaveBeenCalledWith({
+      network: {
+        auto_sync_on_start: false,
+        auto_sync_interval_secs: 1800,
+        auto_sync_debounce_secs: 0,
+      },
+    }),
+  )
+})
+
+test('dangling files are deleted after a look and a confirmation', async () => {
+  const file = { volume: 'default', relative_path: 'old/a.mp3' }
+  const reports = [
+    { files: [{ ...file, size_bytes: 2048 }], total_bytes: 2048, volumes_skipped: [] },
+    {
+      files: [],
+      total_bytes: 0,
+      volumes_skipped: [{ volume: 'usb', reason: 'not mounted' }],
+    },
+  ]
+  const client = fakeClient({
+    getConfig: view(),
+    findDanglingFiles: () => reports.shift(),
+    deleteDanglingFiles: { deleted_count: 1, freed_bytes: 2048, skipped: [] },
+  })
+  show(client, SettingsView)
+  const user = userEvent.setup()
+  await open('Storage')
+  await user.click(await button('Check for dangling files'))
+  expect(await screen.findByText('default/old/a.mp3')).toBeVisible()
+  expect(screen.getByText('1 file, 2.0 KiB in total')).toBeVisible()
+  await user.click(await button('Delete dangling files'))
+  expect(client.deleteDanglingFiles).not.toHaveBeenCalled()
+  const dialog = await screen.findByRole('dialog', { name: 'Delete 1 file?' })
+  await user.click(within(dialog).getByRole('button', { name: 'Delete for good' }))
+  expect(await screen.findByText('Deleted 1 file, 2.0 KiB freed.')).toBeVisible()
+  expect(client.deleteDanglingFiles).toHaveBeenCalledWith([file])
+
+  await user.click(await button('Check for dangling files'))
+  expect(await screen.findByText('No dangling files found.')).toBeVisible()
+  expect(screen.getByText('usb was skipped: not mounted')).toBeVisible()
+})
+
 test('a new token is shown once', async () => {
   const token = { id: 't', name: 'backup', created_at_ms: 0, last_used_ms: null }
   const client = fakeClient({

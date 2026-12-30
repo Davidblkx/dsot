@@ -84,7 +84,7 @@ music.example.com {
 
 ## Pairing Devices with Your Docker Server
 
-Generate a one-time pairing ticket from the Web UI under **Devices → Generate Pairing Ticket**, or via CLI:
+Generate a one-time pairing ticket from the Web UI under **Devices → Create pairing ticket**, or via CLI:
 
 ```bash
 docker compose exec dsot dsot device invite

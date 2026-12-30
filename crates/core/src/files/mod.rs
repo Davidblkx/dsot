@@ -7,6 +7,7 @@
 
 mod backend;
 mod cache;
+mod dangling;
 mod fetcher;
 mod hash;
 mod health;
@@ -29,6 +30,10 @@ mod volume;
 
 pub use backend::{BoxFuture, FileBackend, LOCAL_KIND};
 pub use cache::{BlobCache, BlobWriter, CacheStatus, PruneReport};
+pub use dangling::{
+    DanglingFile, DanglingFileRef, DanglingFilesReport, DeleteDanglingReport,
+    delete_dangling_files, find_dangling_files,
+};
 pub use fetcher::{Fetched, FileFetcher};
 pub use health::StorageHealth;
 pub use local::{LocalCopy, LocalStorage};

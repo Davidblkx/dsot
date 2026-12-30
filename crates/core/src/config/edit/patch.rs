@@ -46,6 +46,9 @@ pub struct NetworkPatch {
     pub relay_enabled: Option<bool>,
     pub relay_urls: Option<Vec<String>>,
     pub peer_priority: Option<u16>,
+    pub auto_sync_on_start: Option<bool>,
+    pub auto_sync_interval_secs: Option<u64>,
+    pub auto_sync_debounce_secs: Option<u64>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]

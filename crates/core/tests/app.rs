@@ -278,7 +278,7 @@ async fn devices_pair_and_sync() {
     let info = a.device_info().await.unwrap();
     assert!(info.online && !info.addresses.is_empty());
 
-    let report = b.pair(&a.invite().await.unwrap()).await.unwrap();
+    let report = b.pair(&a.invite().await.unwrap(), false).await.unwrap();
     assert_eq!(report.device.endpoint_id, info.endpoint_id);
     assert!(report.sync.stats.unwrap().cells_received > 0);
     assert_eq!(b.list::<Artist>().await.unwrap().len(), 1);

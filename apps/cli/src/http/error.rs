@@ -1,10 +1,10 @@
-//! Errors as `{ "error": { "code": …, "message": … } }`.
+//! Errors as `{ "error": { "code": …, "message": …, "details": … } }`.
 
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use dsot_core::DsotError;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::auth::AuthError;
 
@@ -15,6 +15,8 @@ pub struct ApiError {
     pub status: StatusCode,
     code: &'static str,
     message: String,
+    /// What an interface needs to ask for a confirmation.
+    details: Option<Value>,
 }
 
 impl ApiError {
@@ -23,6 +25,7 @@ impl ApiError {
             status,
             code,
             message: message.into(),
+            details: None,
         }
     }
 
@@ -48,17 +51,22 @@ impl IntoResponse for ApiError {
         if self.status.is_server_error() {
             log::warn!("{}", self.message);
         }
-        let body = json!({ "error": { "code": self.code, "message": self.message } });
-        (self.status, Json(body)).into_response()
+        let mut error = json!({ "code": self.code, "message": self.message });
+        if let Some(details) = self.details {
+            error["details"] = details;
+        }
+        (self.status, Json(json!({ "error": error }))).into_response()
     }
 }
 
 impl From<DsotError> for ApiError {
     fn from(error: DsotError) -> Self {
-        let kind = error.kind();
-        let status = StatusCode::from_u16(kind.status());
+        let status = StatusCode::from_u16(error.kind().status());
         let status = status.unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-        Self::new(status, kind.code(), error.to_string())
+        Self {
+            details: error.local_data().map(|data| json!(data)),
+            ..Self::new(status, error.code(), error.to_string())
+        }
     }
 }
 

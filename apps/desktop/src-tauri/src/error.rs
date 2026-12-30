@@ -1,3 +1,4 @@
+use dsot_core::app::LocalDataSummary;
 use dsot_core::{DsotError, ErrorKind};
 use serde::Serialize;
 
@@ -9,6 +10,8 @@ pub struct CommandError {
     status: u16,
     code: &'static str,
     message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    details: Option<LocalDataSummary>,
 }
 
 impl CommandError {
@@ -17,6 +20,7 @@ impl CommandError {
             status: kind.status(),
             code: kind.code(),
             message: message.into(),
+            details: None,
         }
     }
 }
@@ -30,7 +34,11 @@ impl From<DsotError> for CommandError {
             ),
             other => other.to_string(),
         };
-        Self::new(error.kind(), message)
+        Self {
+            code: error.code(),
+            details: error.local_data().copied(),
+            ..Self::new(error.kind(), message)
+        }
     }
 }
 

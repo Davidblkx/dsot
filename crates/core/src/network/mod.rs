@@ -9,6 +9,7 @@ mod blobs;
 mod framing;
 mod identity;
 mod lazy;
+mod mesh;
 mod pairing;
 mod sync_transport;
 mod ticket;
@@ -28,6 +29,7 @@ pub use framing::MAX_FRAME_BYTES;
 pub use identity::{DeviceIdentity, open_device};
 pub use iroh::{EndpointAddr, EndpointId};
 pub use lazy::LazyNode;
+pub use mesh::{NetworkSyncReport, SyncOutcome};
 pub use pairing::PAIR_ALPN;
 pub use sync_transport::{IrohSyncChannel, SYNC_ALPN};
 pub use ticket::PairingTicket;
@@ -195,14 +197,23 @@ impl DsotNode {
     }
 
     /// Join the library of the device that issued `ticket`.
-    pub async fn pair(&self, ticket: &PairingTicket) -> Result<PairedDevice> {
-        // Check first: a doomed attempt must not use up the invitation.
+    ///
+    /// If this device already has another library, `replace` allows to drop it,
+    /// which happens once the other device accepted the ticket.
+    pub async fn pair(&self, ticket: &PairingTicket, replace: bool) -> Result<PairedDevice> {
         let library_id = ticket.library_id;
-        self.store
-            .with_async(move |store| store.check_can_join(library_id))
-            .await?;
+        if !replace {
+            // Checked first: a doomed attempt must not use up the invitation.
+            self.store
+                .with_async(move |store| store.check_can_join(library_id))
+                .await?;
+        }
         let connection = self.connect(ticket.endpoint_addr(), PAIR_ALPN).await?;
-        pairing::join(&self.store, &connection, ticket, &self.device_name).await
+        let device =
+            pairing::join(&self.store, &connection, ticket, &self.device_name, replace).await?;
+        // An open invitation may be for the library that was left.
+        self.cancel_invitation();
+        Ok(device)
     }
 
     /// Sync with a paired device. An `EndpointId` alone relies on address

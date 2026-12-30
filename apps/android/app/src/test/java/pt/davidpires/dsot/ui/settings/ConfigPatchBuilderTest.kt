@@ -14,7 +14,8 @@ val CONFIG: JsonObject = Json.parseToJsonElement(
         "data_dir": "/data",
         "device": {"name": "Fold"},
         "log": {"level": "info", "file": null},
-        "network": {"enabled": true, "relay_urls": [], "peer_priority": 50},
+        "network": {"enabled": true, "relay_urls": [], "peer_priority": 50,
+            "auto_sync_on_start": true, "auto_sync_interval_secs": 900, "auto_sync_debounce_secs": 10},
         "musicbrainz": {"contact": "me@example.org"},
         "catalog": {"providers": ["deezer"], "discogs": {"enabled": true, "token": "***"}},
         "github": {"token": "***", "repo": "a/b", "default_labels": [], "base_url": null},
@@ -32,7 +33,7 @@ class ConfigPatchBuilderTest {
             val json = when (value) {
                 null -> null
                 is JsonObject -> value
-                is JsonNull -> value
+                is JsonPrimitive -> value
                 is Number -> JsonPrimitive(value)
                 else -> JsonPrimitive(value.toString())
             }
@@ -53,6 +54,18 @@ class ConfigPatchBuilderTest {
         val patch = patch("device.name" to "Tab", "network.peer_priority" to 5)
         assertEquals(json("""{"device":{"name":"Tab"},"network":{"peer_priority":5}}"""), patch)
         assertEquals("changed back", JsonObject(emptyMap()), patch("device.name" to "Fold"))
+    }
+
+    @Test
+    fun `automatic syncs are configured`() {
+        val patch = patch(
+            "network.auto_sync_interval_secs" to 0,
+            "network.auto_sync_debounce_secs" to 5,
+            "network.auto_sync_on_start" to JsonPrimitive(false),
+        )
+        val expected = """{"network":{"auto_sync_on_start":false,"auto_sync_interval_secs":0,
+            "auto_sync_debounce_secs":5}}"""
+        assertEquals(json(expected), patch)
     }
 
     @Test

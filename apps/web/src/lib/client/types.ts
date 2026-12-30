@@ -224,6 +224,28 @@ export interface ScanReport {
   errors: PathProblem[]
 }
 
+export interface DanglingFileRef {
+  volume: string
+  relative_path: string
+}
+
+export interface DanglingFile extends DanglingFileRef {
+  size_bytes: number
+}
+
+export interface DanglingFilesReport {
+  files: DanglingFile[]
+  total_bytes: number
+  volumes_skipped: { volume: string; reason: string }[]
+}
+
+export interface DeleteDanglingReport {
+  deleted_count: number
+  freed_bytes: number
+  /** Files that were left alone, with the reason. */
+  skipped: string[]
+}
+
 export interface OrganizeRequest {
   volume: string
   dry_run: boolean
@@ -342,6 +364,25 @@ export interface SyncOutcome {
   error: string | null
 }
 
+export interface NetworkSyncReport {
+  peers_synced: number
+  /** Offline, or failed for another reason. */
+  peers_unreachable: number
+  cells_sent: number
+  cells_received: number
+  outcomes: SyncOutcome[]
+}
+
+/** What is lost if the library on this device is replaced. */
+export interface LocalDataSummary {
+  artists: number
+  release_groups: number
+  releases: number
+  recordings: number
+  inbox_items: number
+  paired_devices: number
+}
+
 export interface PairReport {
   device: PairedDevice
   sync: SyncOutcome
@@ -416,6 +457,11 @@ export interface Config {
     relay_enabled: boolean
     relay_urls: string[]
     peer_priority: number
+    auto_sync_on_start: boolean
+    /** 0 to never sync regularly. */
+    auto_sync_interval_secs: number
+    /** 0 to not sync after changes. */
+    auto_sync_debounce_secs: number
   }
   musicbrainz: { contact: string | null; base_url: string | null }
   catalog: {

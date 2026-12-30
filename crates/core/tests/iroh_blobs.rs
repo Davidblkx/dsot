@@ -24,7 +24,7 @@ async fn start(device: &Device) -> DsotNode {
 
 async fn pair(host: &DsotNode, joiner: &DsotNode) {
     let ticket = host.invite().await.unwrap();
-    joiner.pair(&ticket).await.unwrap();
+    joiner.pair(&ticket, false).await.unwrap();
     joiner.sync_with(host.addr()).await.unwrap();
 }
 

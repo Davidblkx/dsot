@@ -13,12 +13,14 @@ async function call<R>(command: string, args: Record<string, unknown> = {}): Pro
       status = 500,
       code = 'internal',
       message = String(error),
+      details,
     } = (typeof error === 'object' && error !== null ? error : {}) as {
       status?: number
       code?: string
       message?: string
+      details?: unknown
     }
-    throw new ApiClientError(status, code, message)
+    throw new ApiClientError(status, code, message, details)
   }
 }
 
@@ -86,6 +88,10 @@ export class TauriDsotClient implements DsotClient {
   storageScan = (request: T.ScanRequest = {}) => call<T.ScanReport>('storage_scan', { request })
   storageOrganize = (request: T.OrganizeRequest) =>
     call<T.OrganizeReport>('storage_organize', { request })
+  findDanglingFiles = (volume?: string) =>
+    call<T.DanglingFilesReport>('find_dangling_files', { volume })
+  deleteDanglingFiles = (files: T.DanglingFileRef[]) =>
+    call<T.DeleteDanglingReport>('delete_dangling_files', { files })
   importDirectory = (request: T.ImportRequest) =>
     call<T.ImportReport>('import_directory', { request })
   listFiles = (filter: T.FileFilter = {}) => call<T.FileSummary[]>('list_files', { filter })
@@ -97,9 +103,10 @@ export class TauriDsotClient implements DsotClient {
 
   listDevices = () => call<T.DeviceList>('list_devices')
   createInvite = () => call<string>('create_invite')
-  pairDevice = (ticket: string) => call<T.PairReport>('pair_device', { ticket })
+  pairDevice = (ticket: string, replace = false) =>
+    call<T.PairReport>('pair_device', { ticket, replace })
   unpairDevice = (id: string) => call<void>('unpair_device', { id })
-  syncNow = (target?: string) => call<T.SyncOutcome[]>('sync_now', { target })
+  syncNow = (target?: string) => call<T.NetworkSyncReport>('sync_now', { target })
 
   githubStatus = () => call<T.GitHubStatus>('github_status')
   createGitHubIssue = (request: T.CreateGitHubIssueRequest) =>

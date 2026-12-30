@@ -1,4 +1,4 @@
-use dsot_core::app::{DeviceList, PairReport, SyncOutcome};
+use dsot_core::app::{DeviceList, NetworkSyncReport, PairReport};
 
 use super::{CommandResult, Desktop};
 
@@ -13,8 +13,12 @@ pub async fn create_invite(state: Desktop<'_>) -> CommandResult<String> {
 }
 
 #[tauri::command]
-pub async fn pair_device(state: Desktop<'_>, ticket: String) -> CommandResult<PairReport> {
-    Ok(state.app().await?.pair(&ticket).await?)
+pub async fn pair_device(
+    state: Desktop<'_>,
+    ticket: String,
+    replace: bool,
+) -> CommandResult<PairReport> {
+    Ok(state.app().await?.pair(&ticket, replace).await?)
 }
 
 #[tauri::command]
@@ -27,6 +31,6 @@ pub async fn unpair_device(state: Desktop<'_>, id: String) -> CommandResult<()> 
 pub async fn sync_now(
     state: Desktop<'_>,
     target: Option<String>,
-) -> CommandResult<Vec<SyncOutcome>> {
+) -> CommandResult<NetworkSyncReport> {
     Ok(state.app().await?.sync(target).await?)
 }

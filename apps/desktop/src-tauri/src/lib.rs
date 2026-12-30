@@ -81,6 +81,8 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         commands::storage::storage_status,
         commands::storage::storage_scan,
         commands::storage::storage_organize,
+        commands::storage::find_dangling_files,
+        commands::storage::delete_dangling_files,
         commands::storage::import_directory,
         commands::storage::list_files,
         commands::storage::get_file,

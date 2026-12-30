@@ -5,6 +5,7 @@ use std::sync::{Arc, PoisonError};
 
 use serde::Serialize;
 
+use super::auto_sync::AutoSyncSettings;
 use super::{App, State, aborted};
 use crate::catalog::ProviderChain;
 use crate::config::{ConfigEditor, ConfigLoadResult, ConfigPatch, ConfigWarning, DsotConfig};
@@ -43,8 +44,8 @@ impl App {
         }
     }
 
-    /// Change `config.toml`. Storages, catalogs and GitHub are
-    /// changed right away.
+    /// Change `config.toml`. Storages, catalogs, GitHub and automatic syncs
+    /// are changed right away.
     pub async fn patch_config(&self, patch: ConfigPatch) -> Result<ConfigChange> {
         let _editing = self.0.editing.lock().await;
         let sources = self.0.sources.clone();
@@ -57,6 +58,7 @@ impl App {
         if (&old.catalog, &old.musicbrainz) != (&new.catalog, &new.musicbrainz) {
             state.catalogs = ProviderChain::from_config(new);
         }
+        let auto_sync = AutoSyncSettings::from(&new.network);
         let mut in_use = new.clone();
         in_use.data_dir.clone_from(&state.started_with.data_dir);
         let endpoint_id = self.0.identity.endpoint_id();
@@ -68,6 +70,11 @@ impl App {
             restart_required: needs_restart(&state.started_with, new, is_online),
         };
         *self.0.state.write().unwrap_or_else(PoisonError::into_inner) = state;
+        self.0.auto_sync.send_if_modified(|current| {
+            let is_new = *current != auto_sync;
+            *current = auto_sync;
+            is_new
+        });
         Ok(change)
     }
 }
@@ -76,7 +83,7 @@ fn needs_restart(old: &DsotConfig, new: &DsotConfig, is_online: bool) -> bool {
     old.data_dir != new.data_dir
         || old.device != new.device
         || old.log != new.log
-        || old.network != new.network
+        || !old.network.is_same_node(&new.network)
         || old.http != new.http
         // The network offers the files of the volumes it was started with.
         || (is_online && old.storage != new.storage)

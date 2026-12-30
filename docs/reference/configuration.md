@@ -37,6 +37,11 @@ When edited through the Web, Desktop, or Android Settings UI, DSOT uses a commen
 | `network.relay_enabled` | Bool | `true` | `DSOT_NETWORK_RELAY_ENABLED` | Set `false` for strict LAN-only operation (no relays) |
 | `network.relay_urls` | List\<URL\> | `[]` | `DSOT_NETWORK_RELAY_URLS` | Comma-separated self-hosted Iroh relay URLs (empty = public Iroh relays) |
 | `network.peer_priority` | u16 | `50` | `DSOT_NETWORK_PEER_PRIORITY` | Read priority for paired devices (lower = tried first) |
+| `network.auto_sync_on_start` | Bool | `true` | `DSOT_NETWORK_AUTO_SYNC_ON_START` | Sync when networking starts |
+| `network.auto_sync_interval_secs` | u64 | `900` | `DSOT_NETWORK_AUTO_SYNC_INTERVAL_SECS` | Sync every so many seconds (`0` = never) |
+| `network.auto_sync_debounce_secs` | u64 | `10` | `DSOT_NETWORK_AUTO_SYNC_DEBOUNCE_SECS` | Sync once nothing changed on this device for so many seconds (`0` = not after changes) |
+
+Automatic syncs only happen while DSOT stays open (Desktop, Android, `dsot serve`), not in other CLI commands. These three settings are used without a restart.
 
 ---
 

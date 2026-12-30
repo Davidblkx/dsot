@@ -42,13 +42,16 @@ export class HttpDsotClient implements DsotClient {
     const text = await response.text()
     if (response.ok) return parse(text) as R
 
-    const { error } = (parse(text) ?? {}) as { error?: { code?: string; message?: string } }
+    const { error } = (parse(text) ?? {}) as {
+      error?: { code?: string; message?: string; details?: unknown }
+    }
     // A wrong password is no reason to leave the login.
     if (response.status === 401 && path !== '/auth/login') this.options.onUnauthorized?.()
     throw new ApiClientError(
       response.status,
       error?.code ?? 'unknown',
       error?.message ?? `The server answered with status ${response.status}.`,
+      error?.details,
     )
   }
 
@@ -121,6 +124,10 @@ export class HttpDsotClient implements DsotClient {
   storageScan = (request: T.ScanRequest = {}) => this.post<T.ScanReport>('/storage/scan', request)
   storageOrganize = (request: T.OrganizeRequest) =>
     this.post<T.OrganizeReport>('/storage/organize', request)
+  findDanglingFiles = (volume?: string) =>
+    this.get<T.DanglingFilesReport>('/storage/dangling', { volume })
+  deleteDanglingFiles = (files: T.DanglingFileRef[]) =>
+    this.post<T.DeleteDanglingReport>('/storage/dangling/delete', { files })
   importDirectory = (request: T.ImportRequest) =>
     this.post<T.ImportReport>('/files/import', request)
   listFiles = (filter: T.FileFilter = {}) => this.get<T.FileSummary[]>('/files', { ...filter })
@@ -134,10 +141,11 @@ export class HttpDsotClient implements DsotClient {
 
   listDevices = () => this.get<T.DeviceList>('/devices')
   createInvite = async () => (await this.post<{ ticket: string }>('/devices/invite')).ticket
-  pairDevice = (ticket: string) => this.post<T.PairReport>('/devices/pair', { ticket })
+  pairDevice = (ticket: string, replace = false) =>
+    this.post<T.PairReport>('/devices/pair', { ticket, replace })
   unpairDevice = (id: string) => this.delete('/devices', id)
   syncNow = (target?: string) =>
-    this.post<T.SyncOutcome[]>('/sync', target === undefined ? {} : { target })
+    this.post<T.NetworkSyncReport>('/sync', target === undefined ? {} : { target })
 
   githubStatus = () => this.get<T.GitHubStatus>('/github/status')
   createGitHubIssue = (request: T.CreateGitHubIssueRequest) =>

@@ -11,8 +11,9 @@ use crate::files::importer::{
     DEFAULT_MIN_CONFIDENCE, ImportMode, ImportOptions, ImportReport, import_directory,
 };
 use crate::files::{
-    CacheStatus, OrganizeOptions, OrganizeReport, PruneReport, ScanOptions, ScanReport,
-    StorageStatus, TagWriteSummary, organize_volume, scan_volumes, storage_status,
+    CacheStatus, DanglingFileRef, DanglingFilesReport, DeleteDanglingReport, OrganizeOptions,
+    OrganizeReport, PruneReport, ScanOptions, ScanReport, StorageStatus, TagWriteSummary,
+    delete_dangling_files, find_dangling_files, organize_volume, scan_volumes, storage_status,
     write_volume_tags,
 };
 
@@ -125,6 +126,25 @@ impl App {
             import_directory(&state.storage, &request.path, catalogs, &options).await
         })
         .await
+    }
+
+    /// Audio files in managed volumes that the library does not know, because
+    /// they were not scanned yet or because it does not contain them any more.
+    pub async fn find_dangling_files(&self, volume: Option<String>) -> Result<DanglingFilesReport> {
+        let storage = self.state().storage;
+        let volume = optional(volume);
+        self.blocking_job(move || find_dangling_files(&storage, volume.as_deref()))
+            .await
+    }
+
+    /// Delete files found before, unless the library uses them by now.
+    pub async fn delete_dangling_files(
+        &self,
+        targets: Vec<DanglingFileRef>,
+    ) -> Result<DeleteDanglingReport> {
+        let storage = self.state().storage;
+        self.blocking_job(move || delete_dangling_files(&storage, &targets))
+            .await
     }
 
     pub async fn cache_status(&self) -> Result<CacheStatus> {

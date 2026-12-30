@@ -116,3 +116,20 @@ test('the desktop app has no login, and an unreachable server can be tried again
   await screen.findByRole('heading', { name: 'Library' })
   expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull()
 })
+
+test('the version is in the sidebar', async () => {
+  const answers = (cli_version?: string) => ({
+    health: health({ core_version: '1.2.2', ...(cli_version && { cli_version }) }),
+    listArtists: [],
+  })
+  const { unmount } = render(App, startProps(answers('1.2.3')))
+  expect(await screen.findByText('v1.2.3')).toBeVisible()
+  unmount()
+  render(App, startProps(answers()))
+  expect(await screen.findByText('v1.2.2')).toBeVisible()
+})
+
+function startProps(answers: Record<string, unknown>) {
+  const client = fakeClient(answers)
+  return { client, auth: new AuthStore(client) }
+}

@@ -48,10 +48,10 @@ Implement the safe **dangling physical files** scanner & deleter in `crates/core
 
 ## Acceptance Criteria
 
-- [ ] `find_dangling_files` finds unreferenced audio files in `managed` local volumes, ignores referenced files, ignores `.dsot-volume`, and never touches `read_only` volumes.
-- [ ] `delete_dangling_files` deletes confirmed dangling files, prunes empty parent directories without removing the volume root, refuses `..` traversal, and refuses to delete a file that is referenced in SQLite.
-- [ ] `dsot device pair <TICKET> --replace` and `dsot file dangling [--delete]` work cleanly in CLI tests (including `--json`).
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly.
+- [x] `find_dangling_files` finds unreferenced audio files in `managed` local volumes, ignores referenced files, ignores `.dsot-volume`, and never touches `read_only` volumes.
+- [x] `delete_dangling_files` deletes confirmed dangling files, prunes empty parent directories without removing the volume root, refuses `..` traversal, and refuses to delete a file that is referenced in SQLite.
+- [x] `dsot device pair <TICKET> --replace` and `dsot file dangling [--delete]` work cleanly in CLI tests (including `--json`).
+- [x] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly.
 
 ---
 

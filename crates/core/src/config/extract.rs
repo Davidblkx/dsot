@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use bakunin_config::Value;
 
-use super::{ConfigWarning, DsotConfig, LogLevel, catalog, github, http, storage};
+use super::{ConfigWarning, DsotConfig, LogLevel, NetworkConfig, catalog, github, http, storage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum FieldKind {
@@ -26,6 +26,9 @@ pub(super) const FIELDS: &[(&str, FieldKind)] = &[
     ("network.relay_enabled", FieldKind::Bool),
     ("network.relay_urls", FieldKind::List),
     ("network.peer_priority", FieldKind::Integer),
+    ("network.auto_sync_on_start", FieldKind::Bool),
+    ("network.auto_sync_interval_secs", FieldKind::Integer),
+    ("network.auto_sync_debounce_secs", FieldKind::Integer),
     ("musicbrainz.contact", FieldKind::Text),
     ("musicbrainz.base_url", FieldKind::Text),
     ("catalog.providers", FieldKind::List),
@@ -64,13 +67,7 @@ pub(super) fn apply(
     fields.set("device.name", &mut config.device.name, non_empty_text);
     fields.set("log.level", &mut config.log.level, log_level);
     fields.set("log.file", &mut config.log.file, |v| path(v).map(Some));
-    let network = &mut config.network;
-    fields.set("network.enabled", &mut network.enabled, boolean);
-    fields.set("network.lazy", &mut network.lazy, boolean);
-    fields.set("network.headless", &mut network.headless, boolean);
-    fields.set("network.relay_enabled", &mut network.relay_enabled, boolean);
-    fields.relay_urls(&mut network.relay_urls);
-    fields.set("network.peer_priority", &mut network.peer_priority, integer);
+    apply_network(&mut fields, &mut config.network);
     fields.set(
         "musicbrainz.contact",
         &mut config.musicbrainz.contact,
@@ -87,6 +84,21 @@ pub(super) fn apply(
     http::apply(&mut config.http, &raw, warnings);
     github::apply(&mut config.github, &raw, warnings);
     find_unknown_keys(&raw, "", warnings);
+}
+
+fn apply_network(fields: &mut Extractor<'_>, network: &mut NetworkConfig) {
+    fields.set("network.enabled", &mut network.enabled, boolean);
+    fields.set("network.lazy", &mut network.lazy, boolean);
+    fields.set("network.headless", &mut network.headless, boolean);
+    fields.set("network.relay_enabled", &mut network.relay_enabled, boolean);
+    fields.relay_urls(&mut network.relay_urls);
+    fields.set("network.peer_priority", &mut network.peer_priority, integer);
+    let on_start = &mut network.auto_sync_on_start;
+    fields.set("network.auto_sync_on_start", on_start, boolean);
+    let interval = &mut network.auto_sync_interval_secs;
+    fields.set("network.auto_sync_interval_secs", interval, integer);
+    let debounce = &mut network.auto_sync_debounce_secs;
+    fields.set("network.auto_sync_debounce_secs", debounce, integer);
 }
 
 pub(super) struct Extractor<'a> {

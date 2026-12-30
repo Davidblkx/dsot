@@ -152,3 +152,30 @@ fn copies_go_to_managed_storages_only() {
         2
     );
 }
+
+#[test]
+fn dangling_files_are_listed_and_deleted() {
+    let device = Device::new();
+    let music = device.add_volume("music", "managed");
+    device.add_volume("archive", "read_only");
+    audio::write_track(&music.join("known.wav"), 1, "1", "Known");
+    device.text(&["file", "scan"]);
+    assert!(
+        device
+            .text(&["file", "dangling"])
+            .contains("no dangling files")
+    );
+    let file = music.join("old/a.mp3");
+    std::fs::create_dir(music.join("old")).unwrap();
+    std::fs::write(&file, "audio").unwrap();
+
+    let found = device.json(&["file", "dangling", "--volume", "music"]);
+    assert_eq!(found["files"][0]["relative_path"], "old/a.mp3");
+    assert!(file.exists(), "only listed");
+    let refused = device.error(&["file", "dangling", "--volume", "archive", "--delete"]);
+    assert!(refused.contains("read-only"), "{refused}");
+    let report = device.json(&["file", "dangling", "--delete"]);
+    assert_eq!(report["deleted"]["deleted_count"], 1);
+    assert_eq!(report["deleted"]["freed_bytes"], 5);
+    assert!(!music.join("old").exists() && music.join("known.wav").exists());
+}

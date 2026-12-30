@@ -997,7 +997,7 @@ dependencies = [
 
 [[package]]
 name = "dsot-cli"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "dsot-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bakunin_config",
  "bao-tree",
@@ -1061,7 +1061,7 @@ dependencies = [
 
 [[package]]
 name = "dsot-ffi"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "android_logger",
  "dsot-core",

@@ -7,6 +7,9 @@ import pt.davidpires.dsot.ffi.CacheStats
 import pt.davidpires.dsot.ffi.CatalogHit
 import pt.davidpires.dsot.ffi.CatalogProvider
 import pt.davidpires.dsot.ffi.CatalogSearchReport
+import pt.davidpires.dsot.ffi.DanglingFile
+import pt.davidpires.dsot.ffi.DanglingFilesReport
+import pt.davidpires.dsot.ffi.DeleteDanglingReport
 import pt.davidpires.dsot.ffi.DeviceInfo
 import pt.davidpires.dsot.ffi.FfiCreateGitHubIssue
 import pt.davidpires.dsot.ffi.FfiCreatedGitHubIssue
@@ -19,6 +22,7 @@ import pt.davidpires.dsot.ffi.ImportedAlbum
 import pt.davidpires.dsot.ffi.ImportedRelease
 import pt.davidpires.dsot.ffi.InboxItem
 import pt.davidpires.dsot.ffi.InboxStatus
+import pt.davidpires.dsot.ffi.LocalDataSummary
 import pt.davidpires.dsot.ffi.OrganizeReport
 import pt.davidpires.dsot.ffi.PairedDevice
 import pt.davidpires.dsot.ffi.PlannedMove
@@ -65,6 +69,9 @@ class FakeDsotBackend : DsotBackend {
     var online = false
     var paired = listOf(PairedDevice("abc", "Laptop", null))
     var config = """{"config":{},"warnings":[]}"""
+    /** Of a library that pairing would replace. */
+    var losing: LocalDataSummary? = null
+    var dangling = listOf(DanglingFile("default", "old/a.mp3", 2048u))
     var importProblem: Problem? = null
     var github = FfiGitHubStatus(configured = true, repo = "me/music", logFileAvailable = true)
     val reports = mutableListOf<FfiCreateGitHubIssue>()
@@ -76,6 +83,8 @@ class FakeDsotBackend : DsotBackend {
     }
 
     private fun <T> T?.found(): T = this ?: throw FfiException.NotFound("not found")
+
+    override fun coreVersion() = call("coreVersion") { "1.2.3" }
 
     override fun close() {
         isClosed = true
@@ -210,6 +219,16 @@ class FakeDsotBackend : DsotBackend {
         ImportReport(request.dryRun, listOf(album), emptyList(), listOfNotNull(importProblem))
     }
 
+    override fun findDanglingFiles(volume: String?) = call("findDanglingFiles $volume") {
+        DanglingFilesReport(dangling, dangling.sumOf { it.sizeBytes }, emptyList())
+    }
+
+    override fun deleteDanglingFiles(files: List<DanglingFile>) =
+        call("deleteDanglingFiles ${files.map { it.relativePath }}") {
+            dangling = dangling - files.toSet()
+            DeleteDanglingReport(files.size.toUInt(), files.sumOf { it.sizeBytes }, emptyList())
+        }
+
     override fun listFiles(volume: String?, recordingId: String?): List<FileSummary> =
         call("listFiles") { emptyList() }
 
@@ -228,7 +247,9 @@ class FakeDsotBackend : DsotBackend {
 
     override fun createPairingTicket() = call("createPairingTicket") { "ticket" }
 
-    override fun pairDevice(ticket: String) = call("pairDevice $ticket") {
+    override fun pairDevice(ticket: String, replace: Boolean) = call("pairDevice $ticket $replace") {
+        if (!replace) losing?.let { throw FfiException.LibraryNotEmpty("has a library", it) }
+        losing = null
         SyncOutcome(paired[0], SyncStats(1u, 2u), null)
     }
 

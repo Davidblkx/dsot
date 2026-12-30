@@ -1,7 +1,8 @@
 use std::time::Duration;
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result, anyhow, bail};
 use clap::Subcommand;
+use dsot_core::DsotError;
 use dsot_core::model::PairedDevice;
 use dsot_core::network::{DsotNode, NodeEvent, PairingTicket};
 use dsot_core::sync::SyncStats;
@@ -28,7 +29,13 @@ pub enum DeviceCommand {
         timeout_secs: u64,
     },
     /// Join the library of the device that printed the ticket.
-    Pair { ticket: PairingTicket },
+    Pair {
+        ticket: PairingTicket,
+        /// Replace the library on this device, if it has one. Audio files are
+        /// never deleted.
+        #[arg(long)]
+        replace: bool,
+    },
     /// Revoke the access of a paired device.
     Remove {
         /// Name, endpoint id or entry id.
@@ -43,7 +50,7 @@ pub async fn run(command: DeviceCommand, context: &Context) -> Result<()> {
         DeviceCommand::Invite { timeout_secs } => {
             invite(context, Duration::from_secs(timeout_secs)).await
         }
-        DeviceCommand::Pair { ticket } => pair(context, &ticket).await,
+        DeviceCommand::Pair { ticket, replace } => pair(context, &ticket, replace).await,
         DeviceCommand::Remove { target } => remove(context, &target),
     }
 }
@@ -174,10 +181,29 @@ pub async fn next_event(events: &mut Receiver<NodeEvent>) -> Result<NodeEvent> {
     }
 }
 
-async fn pair(context: &Context, ticket: &PairingTicket) -> Result<()> {
+/// Say what would be lost, and how to go on.
+fn explain_conflict(error: DsotError) -> anyhow::Error {
+    let Some(data) = error.local_data() else {
+        return error.into();
+    };
+    anyhow!(
+        "this device already has a library: {} artists, {} release groups, {} releases, \
+         {} recordings, {} inbox items and {} paired devices\n\
+         Joining replaces it with the library of the other device. To do so, repeat the command \
+         with --replace; the ticket is still valid. Audio files on disk will not be deleted.",
+        data.artists,
+        data.release_groups,
+        data.releases,
+        data.recordings,
+        data.inbox_items,
+        data.paired_devices
+    )
+}
+
+async fn pair(context: &Context, ticket: &PairingTicket, replace: bool) -> Result<()> {
     let (node, store) = context.start_node().await?;
     let result = async {
-        let host = node.pair(ticket).await?;
+        let host = node.pair(ticket, replace).await.map_err(explain_conflict)?;
         let stats = node
             .sync_with(ticket.endpoint_addr())
             .await

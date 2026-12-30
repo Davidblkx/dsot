@@ -70,6 +70,17 @@ test('emptied settings are removed, unless they are required', () => {
   })
 })
 
+test('automatic syncs are configured', () => {
+  const patch = patchAfter((c) => {
+    c.network.auto_sync_on_start = false
+    c.network.auto_sync_interval_secs = 0
+    c.network.auto_sync_debounce_secs = 5
+  })
+  expect(patch).toEqual({
+    network: { auto_sync_on_start: false, auto_sync_interval_secs: 0, auto_sync_debounce_secs: 5 },
+  })
+})
+
 test('GitHub is configured', () => {
   const patch = patchAfter((c) => {
     c.github = { token: '***', repo: 'me/music', default_labels: ['app'], base_url: '' }

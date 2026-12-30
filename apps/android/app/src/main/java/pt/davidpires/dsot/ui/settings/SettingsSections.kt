@@ -32,6 +32,7 @@ private val CATALOGS = listOf("deezer", "musicbrainz", "discogs")
 private val MODES = mapOf("read_only" to "read-only", "managed" to "managed")
 private val VOLUME_NAME = Regex("[a-zA-Z0-9][a-zA-Z0-9_-]*")
 private const val LAYOUT = "{artist}/{album}/{disc}-{track:02} - {title}.{ext}"
+private const val MAX_SECONDS = 604_800L
 private const val PRIORITY_HINT = "Lower is tried first."
 
 @Composable
@@ -43,6 +44,7 @@ fun NetworkSection(editor: Editor) {
             "enabled",
             hint = "Needed to pair, sync, and get files of other devices.",
         )
+        if (editor.config.flag("network", "enabled")) AutoSync(editor)
         editor.Toggle(
             "Use relays",
             "network",
@@ -65,6 +67,26 @@ fun NetworkSection(editor: Editor) {
             hint = PRIORITY_HINT,
         )
     }
+}
+
+@Composable
+private fun AutoSync(editor: Editor) {
+    Muted("DSOT syncs by itself only while the app is open.")
+    editor.Toggle("Sync when DSOT starts", "network", "auto_sync_on_start")
+    editor.Number(
+        "Sync regularly, in seconds",
+        "network",
+        "auto_sync_interval_secs",
+        max = MAX_SECONDS,
+        hint = "900 is every 15 minutes, 0 is never.",
+    )
+    editor.Number(
+        "Sync after changes, in seconds",
+        "network",
+        "auto_sync_debounce_secs",
+        max = MAX_SECONDS,
+        hint = "Waits until nothing changed for so long. 0 to not sync after changes.",
+    )
 }
 
 /** Texts with a [separator] between them. */

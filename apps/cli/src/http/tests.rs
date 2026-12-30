@@ -30,12 +30,17 @@ struct Server {
 
 impl Server {
     fn new(http: &str) -> Self {
+        Self::with(http, "").0
+    }
+
+    /// Also return the application, to let it go online.
+    fn with(http: &str, more: &str) -> (Self, App) {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("music")).unwrap();
         let path = |name: &str| dir.path().join(name).display().to_string();
         let text = format!(
             "# mine\ndata_dir = '{}'\n[catalog.discogs]\ntoken = \"t0ken\"\n\
-             [storage.local.default]\npath = '{}'\n[http]\n{http}\n",
+             [storage.local.default]\npath = '{}'\n[http]\n{http}\n{more}\n",
             path("data"),
             path("music")
         );
@@ -48,8 +53,8 @@ impl Server {
         let catalogs = chain(&[&FakeCatalog::with([trust])]);
         let app = App::open_with_catalogs(sources, catalogs).unwrap();
         let auth = AuthState::new(&dir.path().join("data"));
-        let router = build_router(AppState::new(app, auth));
-        Self { dir, router }
+        let router = build_router(AppState::new(app.clone(), auth));
+        (Self { dir, router }, app)
     }
 
     /// Without a login.
@@ -169,6 +174,7 @@ async fn every_route_but_the_login_is_private() {
         "/catalog/providers",
         "/inbox",
         "/storage/status",
+        "/storage/dangling",
         "/files",
         "/files/cache",
         "/devices",

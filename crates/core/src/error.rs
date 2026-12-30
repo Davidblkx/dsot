@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
+use crate::storage::LocalDataSummary;
 use crate::sync::{SyncError, SyncProtocolError};
 
 /// Top-level error type for `dsot-core`.
@@ -82,10 +83,15 @@ pub enum DsotError {
         limit: usize,
     },
 
-    #[error("this device already belongs to library {local}, cannot join library {remote}")]
-    LibraryAlreadyBound {
+    /// Joining needs a confirmation, as it replaces the library on this device.
+    #[error(
+        "this device already has a library of its own; joining another one replaces it, \
+         but never deletes audio files"
+    )]
+    LibraryNotEmpty {
         local: uuid::Uuid,
         remote: uuid::Uuid,
+        summary: LocalDataSummary,
     },
 
     // --- Files -------------------------------------------------------------

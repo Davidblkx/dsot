@@ -50,6 +50,13 @@ describe('HTTP', () => {
     await expect(server(502, '<html>').client.listArtists()).rejects.toMatchObject({ status: 502 })
   })
 
+  test('errors keep what a confirmation needs', async () => {
+    const error = { code: 'library_not_empty', message: 'x', details: { artists: 2 } }
+    const { client, fetch } = server(409, { error })
+    await expect(client.pairDevice('t')).rejects.toMatchObject(error)
+    expect(fetch.mock.calls[0]?.[1].body).toBe('{"ticket":"t","replace":false}')
+  })
+
   test('a lost session is reported, a wrong password is not', async () => {
     const { client, onUnauthorized } = server(401, { error: { code: 'x', message: 'y' } })
     await expect(client.login('wrong')).rejects.toMatchObject({ status: 401 })

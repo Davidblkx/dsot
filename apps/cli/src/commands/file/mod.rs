@@ -1,6 +1,7 @@
 //! `dsot file`: index, fetch and copy audio files.
 
 mod cache;
+mod dangling;
 mod import;
 mod organize;
 mod query;
@@ -27,6 +28,9 @@ pub enum FileCommand {
     Import(import::ImportArgs),
     /// Rename the files of a managed volume after the library and its layout.
     Organize(organize::OrganizeArgs),
+    /// List audio files in managed volumes that are not in the library, and
+    /// delete them if asked to.
+    Dangling(dangling::DanglingArgs),
     /// Write what the library knows into the tags of local files.
     WriteTags(tags::WriteTagsArgs),
     /// List known audio files, wherever they are.
@@ -83,6 +87,7 @@ async fn dispatch(command: FileCommand, context: &Context, session: &FileSession
         FileCommand::Scan(args) => scan::run(&args, context, session),
         FileCommand::Import(args) => import::run(&args, context, session).await,
         FileCommand::Organize(args) => organize::run(&args, context, session),
+        FileCommand::Dangling(args) => dangling::run(&args, context, session),
         FileCommand::WriteTags(args) => tags::run(&args, context, session),
         FileCommand::List(args) => query::list(&args, context, session).await,
         FileCommand::Show { asset } => query::show(asset, context, session).await,

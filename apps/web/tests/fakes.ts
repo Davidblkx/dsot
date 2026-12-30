@@ -119,6 +119,9 @@ export const config = (): Config => ({
     relay_enabled: true,
     relay_urls: [],
     peer_priority: 50,
+    auto_sync_on_start: true,
+    auto_sync_interval_secs: 900,
+    auto_sync_debounce_secs: 10,
   },
   musicbrainz: { contact: null, base_url: null },
   catalog: {

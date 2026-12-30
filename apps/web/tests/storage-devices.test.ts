@@ -2,7 +2,12 @@ import { screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 
-import type { DeviceList, SyncOutcome } from '../src/lib/client'
+import {
+  ApiClientError,
+  type DeviceList,
+  type NetworkSyncReport,
+  type SyncOutcome,
+} from '../src/lib/client'
 import DevicesView from '../src/routes/DevicesView.svelte'
 import StorageView from '../src/routes/StorageView.svelte'
 import { fakeClient, show, storage } from './fakes'
@@ -153,13 +158,66 @@ const outcome = (changes: Partial<SyncOutcome> = {}): SyncOutcome => ({
   ...changes,
 })
 
+const network = (outcomes: SyncOutcome[]): NetworkSyncReport => ({
+  peers_synced: outcomes.filter(({ stats }) => stats).length,
+  peers_unreachable: outcomes.filter(({ error }) => error).length,
+  cells_sent: 0,
+  cells_received: 0,
+  outcomes,
+})
+
+test('a library is only replaced after a confirmation', async () => {
+  const details = {
+    artists: 2,
+    release_groups: 0,
+    releases: 0,
+    recordings: 1,
+    inbox_items: 0,
+    paired_devices: 1,
+  }
+  const client = fakeClient({
+    listDevices: devices(true),
+    pairDevice: (_: string, replace: boolean) => {
+      if (!replace) throw new ApiClientError(409, 'library_not_empty', 'has a library', details)
+      return { device: phone, sync: outcome() }
+    },
+  })
+  show(client, DevicesView)
+  const user = userEvent.setup()
+  const ticket = await screen.findByLabelText('Ticket of the other device')
+  await user.type(ticket, 'dsot1xyz')
+  await user.click(await button('Join network'))
+  const title = 'Replace the library on this device?'
+  let dialog = within(await screen.findByRole('dialog', { name: title }))
+  for (const text of ['2 artists', '1 recording', '1 paired device']) {
+    expect(dialog.getByText(text)).toBeVisible()
+  }
+  expect(dialog.queryByText('0 releases')).toBeNull()
+  expect(dialog.getByText('Your audio files on disk will not be deleted.')).toBeVisible()
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(ticket).toHaveValue('dsot1xyz')
+
+  await user.click(await button('Join network'))
+  dialog = within(await screen.findByRole('dialog', { name: title }))
+  await user.click(dialog.getByRole('button', { name: 'Replace and join' }))
+  expect(await screen.findByText(/7 changes received, 4 sent/)).toBeVisible()
+  expect(client.pairDevice.mock.calls).toEqual([
+    ['dsot1xyz', false],
+    ['dsot1xyz', false],
+    ['dsot1xyz', true],
+  ])
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(ticket).toHaveValue('')
+})
+
 test('devices are invited, paired, synced and removed', async () => {
   const failed = outcome({ stats: null, error: 'not reachable' })
   const client = fakeClient({
     listDevices: devices(true),
     createInvite: 'dsot1abc',
     pairDevice: { device: phone, sync: outcome() },
-    syncNow: [failed],
+    syncNow: network([failed]),
     unpairDevice: undefined,
   })
   show(client, DevicesView)
@@ -171,10 +229,11 @@ test('devices are invited, paired, synced and removed', async () => {
   expect(await navigator.clipboard.readText()).toBe('dsot1abc')
 
   await user.type(screen.getByLabelText('Ticket of the other device'), ' dsot1xyz ')
-  await user.click(await button('Pair'))
+  await user.click(await button('Join network'))
   expect(await screen.findByText(/7 changes received, 4 sent/)).toBeVisible()
-  expect(client.pairDevice).toHaveBeenCalledWith('dsot1xyz')
-  await user.click(await button('Sync all'))
+  expect(client.pairDevice).toHaveBeenCalledWith('dsot1xyz', false)
+  await user.click(await button('Sync network'))
+  expect(await screen.findByText(/Synced with 0 devices, 1 not reachable/)).toBeVisible()
   expect(await screen.findByText('phone: not reachable')).toBeVisible()
   await user.click(await button('Sync with phone'))
   expect(client.syncNow.mock.calls).toEqual([[undefined], ['abc']])
@@ -188,7 +247,7 @@ test('without networking, nothing is offered that cannot work', async () => {
   show(fakeClient({ listDevices: devices(false) }), DevicesView)
   expect(await screen.findByText('offline')).toBeVisible()
   expect(screen.getByText('phone')).toBeVisible()
-  for (const name of ['Create pairing ticket', 'Pair', 'Sync all']) {
+  for (const name of ['Create pairing ticket', 'Join network', 'Sync network']) {
     expect(screen.queryByRole('button', { name })).toBeNull()
   }
 })

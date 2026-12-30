@@ -51,10 +51,10 @@ Implement safe **replace-on-join** (`local_data_summary`, `replace_library`, tic
 
 ## Acceptance Criteria
 
-- [ ] 3-node test (`X`, `Y`, `Z`): pair `X`–`Y`, then pair `Z`–`Y`; `X` automatically lists `Z` in `paired_devices` without any manual sync on `X`.
-- [ ] Replace-on-join test: `Z` has local artists + an audio file on disk; `pair(ticket, false)` fails with `LibraryNotEmpty` (with accurate counts) and leaves `Z`'s data intact AND the ticket still valid; `pair(ticket, true)` with the **same** ticket succeeds, syncs `Y`'s catalog, and leaves `Z`'s audio file untouched on disk!
-- [ ] `pair(bad_ticket, true)` fails cleanly WITHOUT wiping `Z`'s local catalog!
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly.
+- [x] 3-node test (`X`, `Y`, `Z`): pair `X`–`Y`, then pair `Z`–`Y`; `X` automatically lists `Z` in `paired_devices` without any manual sync on `X`.
+- [x] Replace-on-join test: `Z` has local artists + an audio file on disk; `pair(ticket, false)` fails with `LibraryNotEmpty` (with accurate counts) and leaves `Z`'s data intact AND the ticket still valid; `pair(ticket, true)` with the **same** ticket succeeds, syncs `Y`'s catalog, and leaves `Z`'s audio file untouched on disk!
+- [x] `pair(bad_ticket, true)` fails cleanly WITHOUT wiping `Z`'s local catalog!
+- [x] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` pass cleanly.
 
 ---
 

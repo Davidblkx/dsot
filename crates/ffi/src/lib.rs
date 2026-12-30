@@ -10,6 +10,7 @@ mod android;
 mod app;
 mod catalog;
 mod config;
+mod dangling;
 mod devices;
 mod error;
 mod github;
@@ -20,8 +21,9 @@ mod logging;
 mod records;
 mod storage;
 
-pub use app::DsotApp;
+pub use app::{DsotApp, core_version};
 pub use catalog::*;
+pub use dangling::*;
 pub use devices::*;
 pub use error::FfiError;
 pub use github::*;

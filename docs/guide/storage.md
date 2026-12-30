@@ -89,3 +89,22 @@ dsot file upload <ASSET_ID> cloud        # copy a single asset to a managed volu
 dsot file sync-to dap --pinned           # bulk-copy pinned (or --artist / --release) assets
 dsot file remove-copy <ASSET_ID> dap     # remove a copy from a managed volume/bucket
 ```
+
+## Cleaning Up Dangling Files
+
+A *dangling* file is an audio file in a `managed` local volume that is not in your library, such as one left behind when the device [joined another network](./sync.md#replacing-an-existing-library).
+
+1. **Scan first** (`dsot file scan`, or **Storage → Scan**). Files that were never scanned are not in the library yet, so they count as dangling too.
+2. **Look at the list:**
+   ```bash
+   dsot file dangling                 # all managed local volumes
+   dsot file dangling --volume dap    # only one of them
+   ```
+   Or use **Settings → Storage → Check for dangling files** (on Android, **Settings → Dangling files**).
+3. **Delete them**, which cannot be undone:
+   ```bash
+   dsot file dangling --delete
+   ```
+   The apps ask for a confirmation first.
+
+`read_only` volumes and S3 buckets are never checked, and a file that the library knows by the time you confirm is kept.

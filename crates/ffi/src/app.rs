@@ -11,6 +11,12 @@ use crate::error::{FfiError, Result};
 /// Enough for a phone; long work runs on threads of its own.
 const WORKER_THREADS: usize = 2;
 
+/// Version of DSOT inside the app.
+#[uniffi::export]
+pub fn core_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
 /// The library of this device. Only one can be open per data folder.
 #[derive(uniffi::Object)]
 pub struct DsotApp {

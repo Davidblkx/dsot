@@ -60,3 +60,8 @@ pub(super) fn set_meta(conn: &Connection, key: &str, value: &str) -> Result<()> 
     .execute([key, value])?;
     Ok(())
 }
+
+pub(super) fn remove_meta(conn: &Connection, key: &str) -> Result<()> {
+    conn.execute("DELETE FROM meta WHERE key = ?1", [key])?;
+    Ok(())
+}

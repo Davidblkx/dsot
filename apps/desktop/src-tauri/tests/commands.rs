@@ -28,11 +28,20 @@ impl Desktop {
         Self::with_updates_from("http://127.0.0.1:9/latest.json")
     }
 
+    /// Can reach others on this machine.
+    fn online() -> Self {
+        Self::configured("http://127.0.0.1:9/latest.json", "relay_enabled = false")
+    }
+
     fn with_updates_from(endpoint: &str) -> Self {
+        Self::configured(endpoint, "enabled = false")
+    }
+
+    fn configured(endpoint: &str, network: &str) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let path = |name: &str| dir.path().join(name).display().to_string();
         let text = format!(
-            "# mine\ndata_dir = '{}'\n[device]\nname = \"laptop\"\n[network]\nenabled = false\n\
+            "# mine\ndata_dir = '{}'\n[device]\nname = \"laptop\"\n[network]\n{network}\n\
              [storage.local.default]\npath = '{}'\n",
             path("data"),
             path("music")
@@ -171,6 +180,40 @@ fn storages_devices_and_configuration() {
     assert_eq!(config["config"]["device"]["name"], "attic");
     let text = std::fs::read_to_string(desktop.dir.path().join("config.toml")).unwrap();
     assert!(text.starts_with("# mine\n"));
+}
+
+#[test]
+fn dangling_files_are_deleted_on_request() {
+    let desktop = Desktop::new();
+    let file = desktop.dir.path().join("music/a.mp3");
+    std::fs::write(&file, "audio").unwrap();
+    let found = desktop.ok("find_dangling_files", json!({}));
+    assert_eq!(found["total_bytes"], 5);
+    let files = json!([{ "volume": "default", "relative_path": "a.mp3" }]);
+    let deleted = desktop.ok("delete_dangling_files", json!({ "files": files }));
+    assert_eq!(deleted["deleted_count"], 1);
+    assert!(!file.exists());
+}
+
+#[test]
+fn a_library_is_not_replaced_without_asking() {
+    let host = Desktop::online();
+    let joiner = Desktop::online();
+    joiner.ok("create_artist", json!({ "input": { "name": "Low" } }));
+    let ticket = host.ok("create_invite", json!({}));
+    let pair = |replace: bool| {
+        joiner.call(
+            "pair_device",
+            json!({ "ticket": ticket, "replace": replace }),
+        )
+    };
+    let error = pair(false).unwrap_err();
+    assert_eq!(error["status"], 409);
+    assert_eq!(error["code"], "library_not_empty");
+    assert_eq!(error["details"]["artists"], 1);
+    assert_eq!(pair(true).unwrap()["sync"]["error"], Value::Null);
+    assert_eq!(joiner.ok("list_artists", json!({})), json!([]));
+    assert_eq!(joiner.ok("sync_now", json!({}))["peers_synced"], 1);
 }
 
 #[test]

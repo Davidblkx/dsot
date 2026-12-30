@@ -69,6 +69,30 @@ impl From<app::SyncOutcome> for SyncOutcome {
     }
 }
 
+/// What is lost if the library on this device is replaced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct LocalDataSummary {
+    pub artists: u64,
+    pub release_groups: u64,
+    pub releases: u64,
+    pub recordings: u64,
+    pub inbox_items: u64,
+    pub paired_devices: u64,
+}
+
+impl From<app::LocalDataSummary> for LocalDataSummary {
+    fn from(summary: app::LocalDataSummary) -> Self {
+        Self {
+            artists: summary.artists,
+            release_groups: summary.release_groups,
+            releases: summary.releases,
+            recordings: summary.recordings,
+            inbox_items: summary.inbox_items,
+            paired_devices: summary.paired_devices,
+        }
+    }
+}
+
 #[uniffi::export]
 impl DsotApp {
     pub fn device_info(&self) -> Result<DeviceInfo> {
@@ -85,8 +109,12 @@ impl DsotApp {
     }
 
     /// Pair with the device that made the ticket and sync for the first time.
-    pub fn pair_device(&self, ticket: String) -> Result<SyncOutcome> {
-        let report = self.run(self.app.pair(ticket.trim()))?;
+    ///
+    /// Fails with `LibraryNotEmpty` if this device has a library that may not
+    /// be replaced. The ticket can then be used again. Files are never deleted.
+    #[uniffi::method(default(replace = false))]
+    pub fn pair_device(&self, ticket: String, replace: bool) -> Result<SyncOutcome> {
+        let report = self.run(self.app.pair(&ticket, replace))?;
         Ok(report.sync.into())
     }
 
@@ -94,9 +122,10 @@ impl DsotApp {
         self.run(self.app.unpair(endpoint_id)).map(drop)
     }
 
-    /// Sync with a device by its name or id, or with all of them.
+    /// Sync with a device by its name or id, or with the whole network.
     #[uniffi::method(default(target = None))]
     pub fn sync_now(&self, target: Option<String>) -> Result<Vec<SyncOutcome>> {
-        self.run(self.app.sync(target)).map(convert)
+        let report = self.run(self.app.sync(target))?;
+        Ok(convert(report.outcomes))
     }
 }

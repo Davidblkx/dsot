@@ -32,10 +32,10 @@ Complete Milestone 12 on **Android (`apps/android`)** (replace-on-join confirmat
 
 ## Acceptance Criteria
 
-- [ ] Android `DevicesViewModelTest`, `SettingsViewModelTest`, and `ConfigPatchBuilderTest` cover replace-on-join confirmation, auto-sync settings, dangling-files check & delete, and app version display.
-- [ ] `cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug` passes cleanly.
-- [ ] `work/bugs/sync.md` is marked `Resolved` and `docs/` pages have zero broken Markdown links.
-- [ ] Full workspace checks (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`) pass cleanly.
+- [x] Android `DevicesViewModelTest`, `SettingsViewModelTest`, and `ConfigPatchBuilderTest` cover replace-on-join confirmation, auto-sync settings, dangling-files check & delete, and app version display.
+- [x] `cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug` passes cleanly.
+- [x] `work/bugs/sync.md` is marked `Resolved` and `docs/` pages have zero broken Markdown links.
+- [x] Full workspace checks (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`) pass cleanly.
 
 ---
 

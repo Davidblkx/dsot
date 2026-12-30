@@ -25,6 +25,41 @@
   hint="Needed to pair, sync, and get files of other devices."
 />
 <Check
+  label="Sync when DSOT starts"
+  bind:checked={config.network.auto_sync_on_start}
+  disabled={!config.network.enabled}
+/>
+<div class="fields">
+  <label class="field">
+    <span>Sync every so many minutes</span>
+    <input
+      type="number"
+      min="0"
+      step="any"
+      required
+      disabled={!config.network.enabled}
+      bind:value={
+        () => Math.round((config.network.auto_sync_interval_secs / 60) * 100) / 100,
+        (minutes) => (config.network.auto_sync_interval_secs = Math.round((minutes ?? 0) * 60))
+      }
+    />
+    <span class="muted small">0 to never sync regularly.</span>
+  </label>
+  <label class="field">
+    <span>Sync after changes, in seconds</span>
+    <input
+      type="number"
+      min="0"
+      required
+      disabled={!config.network.enabled}
+      bind:value={config.network.auto_sync_debounce_secs}
+    />
+    <span class="muted small">
+      Waits until nothing changed for so long. 0 to not sync after changes.
+    </span>
+  </label>
+</div>
+<Check
   label="Use relays"
   bind:checked={config.network.relay_enabled}
   hint="Without them, devices only find each other in the same network."

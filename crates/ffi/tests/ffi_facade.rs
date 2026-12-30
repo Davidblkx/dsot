@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use dsot_ffi::{
     DsotApp, FfiCreateGitHubIssue, FfiError, FfiGitHubIssueKind, FfiIssueContext, ImportRequest,
-    InboxStatus, init_logging,
+    InboxStatus, core_version, init_logging,
 };
 use mock_http::{MockHttp, Response};
 use tempfile::TempDir;
@@ -152,6 +152,23 @@ fn files_are_imported_scanned_and_organized() {
 }
 
 #[test]
+fn dangling_files_are_found_and_deleted() {
+    let phone = phone();
+    let file = phone.dir.path().join("music/old/a.mp3");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, "audio").unwrap();
+    let found = phone.app.find_dangling_files(None).unwrap();
+    assert_eq!((found.files.len(), found.total_bytes), (1, 5));
+    assert_eq!(found.files[0].relative_path, "old/a.mp3");
+    let deleted = phone.app.delete_dangling_files(found.files).unwrap();
+    assert_eq!((deleted.deleted_count, deleted.freed_bytes), (1, 5));
+    assert!(!file.exists() && phone.dir.path().join("music").exists());
+    let error = phone.app.find_dangling_files(Some("usb".into()));
+    assert!(matches!(error, Err(FfiError::NotFound { .. })));
+    assert_eq!(core_version(), env!("CARGO_PKG_VERSION"));
+}
+
+#[test]
 fn settings_are_changed_as_json() {
     let phone = phone();
     let patch = r#"{"device":{"name":"Fold"},"catalog":{"discogs":{"token":"s3cret"}}}"#;
@@ -197,8 +214,15 @@ fn two_devices_pair_and_sync() {
     assert!(one.app.device_info().unwrap().online);
 
     let ticket = one.app.create_pairing_ticket().unwrap();
-    let outcome = two.app.pair_device(format!(" {ticket}\n")).unwrap();
+    two.app.create_artist("Mine".into(), None, None).unwrap();
+    let refused = two.app.pair_device(ticket.clone(), false).unwrap_err();
+    let FfiError::LibraryNotEmpty { summary, .. } = refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!((summary.artists, summary.paired_devices), (1, 0));
+    let outcome = two.app.pair_device(format!(" {ticket}\n"), true).unwrap();
     assert_eq!(outcome.error, None);
+    assert_eq!(two.app.list_artists().unwrap().len(), 1);
     assert_eq!(two.app.list_artists().unwrap()[0].name, "Low");
     let device = two.app.list_devices().unwrap().remove(0);
     let synced = two.app.sync_now(Some(device.endpoint_id.clone())).unwrap();

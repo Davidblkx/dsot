@@ -76,17 +76,34 @@ Every error returns a consistent JSON envelope:
 | `GET /api/v1/storage/status` | Storage volumes, health, priorities, and file counts |
 | `POST /api/v1/storage/scan` | Scan local volumes |
 | `POST /api/v1/storage/organize` | Organize a managed volume (`dry_run` supported) |
+| `GET /api/v1/storage/dangling?volume=` | Audio files in managed local volumes that are not in the library (`volume` is optional) |
+| `POST /api/v1/storage/dangling/delete` | Delete such files (`{ "files": [{ "volume": "...", "relative_path": "..." }] }`) |
 | `GET /api/v1/files`, `GET /api/v1/files/{id}` | List / inspect indexed audio files |
 | `POST /api/v1/files/import` | Import an album folder |
 | `POST`, `DELETE /api/v1/files/{id}/pin` | Pin / unpin an asset in local cache |
 | `GET /api/v1/files/cache`, `POST /api/v1/files/cache/prune` | Cache stats and pruning |
 | `GET /api/v1/devices` | Local device info and paired devices |
 | `POST /api/v1/devices/invite` | Generate a one-time pairing ticket |
-| `POST /api/v1/devices/pair` | Pair with a remote device using a ticket |
+| `POST /api/v1/devices/pair` | Join the library of another device (`{ "ticket": "dsot1...", "replace": false }`), see below |
 | `DELETE /api/v1/devices/{id}` | Unpair a device |
-| `POST /api/v1/sync` | Trigger on-demand sync (`{ "target": null \| "..." }`) |
+| `POST /api/v1/sync` | Sync with one device or the whole network (`{ "target": null \| "..." }`); returns `peers_synced`, `peers_unreachable`, `cells_sent`, `cells_received`, and the `outcomes` per device |
 | `GET /api/v1/config` | Read redacted `DsotConfig` and active `ConfigWarning`s |
 | `PATCH /api/v1/config` | Apply a comment-preserving `ConfigPatch` to `config.toml` |
+
+If this device already has a library, pairing without `"replace": true` changes nothing and answers `409`. The ticket stays valid:
+
+```json
+{
+  "error": {
+    "code": "library_not_empty",
+    "message": "...",
+    "details": {
+      "artists": 2, "release_groups": 3, "releases": 3, "recordings": 31,
+      "inbox_items": 1, "paired_devices": 0
+    }
+  }
+}
+```
 
 ### Issue Reporting
 

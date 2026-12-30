@@ -63,6 +63,9 @@ export interface DsotClient {
   storageStatus(): Promise<T.StorageStatus[]>
   storageScan(request?: T.ScanRequest): Promise<T.ScanReport>
   storageOrganize(request: T.OrganizeRequest): Promise<T.OrganizeReport>
+  /** Audio files that are not in the library, in one managed volume or in all. */
+  findDanglingFiles(volume?: string): Promise<T.DanglingFilesReport>
+  deleteDanglingFiles(files: T.DanglingFileRef[]): Promise<T.DeleteDanglingReport>
   importDirectory(request: T.ImportRequest): Promise<T.ImportReport>
   listFiles(filter?: T.FileFilter): Promise<T.FileSummary[]>
   getFile(id: T.Id): Promise<T.FileDetails>
@@ -73,10 +76,15 @@ export interface DsotClient {
 
   listDevices(): Promise<T.DeviceList>
   createInvite(): Promise<string>
-  pairDevice(ticket: string): Promise<T.PairReport>
+  /**
+   * Join the library of another device. If there is one on this device, it has
+   * to be replaced: without `replace` this fails with `library_not_empty` and a
+   * `LocalDataSummary`, and the ticket can be used again.
+   */
+  pairDevice(ticket: string, replace?: boolean): Promise<T.PairReport>
   unpairDevice(id: string): Promise<void>
-  /** Sync with one device, or with all of them. */
-  syncNow(target?: string): Promise<T.SyncOutcome[]>
+  /** Sync with one device, or with the whole network. */
+  syncNow(target?: string): Promise<T.NetworkSyncReport>
 
   githubStatus(): Promise<T.GitHubStatus>
   createGitHubIssue(request: T.CreateGitHubIssueRequest): Promise<T.CreatedGitHubIssue>
@@ -101,6 +109,7 @@ export class ApiClientError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message)
     this.name = 'ApiClientError'

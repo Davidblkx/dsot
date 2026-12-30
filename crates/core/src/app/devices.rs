@@ -6,8 +6,7 @@ use uuid::Uuid;
 use super::{App, optional};
 use crate::error::{DsotError, Result};
 use crate::model::PairedDevice;
-use crate::network::{DsotNode, PairingTicket};
-use crate::sync::SyncStats;
+use crate::network::{DsotNode, NetworkSyncReport, PairingTicket, SyncOutcome};
 
 /// This device.
 #[derive(Debug, Clone, Serialize)]
@@ -20,18 +19,10 @@ pub struct DeviceInfo {
     pub addresses: Vec<String>,
 }
 
-/// Result of syncing with one device: either `stats` or `error` is set.
 #[derive(Debug, Clone, Serialize)]
 pub struct DeviceList {
     pub this: DeviceInfo,
     pub paired: Vec<PairedDevice>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct SyncOutcome {
-    pub device: PairedDevice,
-    pub stats: Option<SyncStats>,
-    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -88,12 +79,22 @@ impl App {
     }
 
     /// Join the library of the device that made the ticket, and sync.
-    pub async fn pair(&self, ticket: &str) -> Result<PairReport> {
+    ///
+    /// Fails with [`DsotError::LibraryNotEmpty`] if this device already has a
+    /// library, unless it may be replaced. The ticket can then be used again.
+    pub async fn pair(&self, ticket: &str, replace: bool) -> Result<PairReport> {
         let ticket: PairingTicket = ticket.trim().parse()?;
         let node = self.online_node().await?;
-        let device = node.pair(&ticket).await?;
-        let sync = node.sync_with(ticket.endpoint_addr()).await;
-        let sync = self.outcome(device.clone(), sync).await?;
+        // An import would continue to fill the library that gets replaced.
+        let _working = match replace {
+            true => Some(self.0.working.lock().await),
+            false => None,
+        };
+        let _syncing = self.0.syncing.lock().await;
+        let device = node.pair(&ticket, replace).await?;
+        let sync = node
+            .sync_device(device.clone(), Some(ticket.endpoint_addr()))
+            .await?;
         Ok(PairReport { device, sync })
     }
 
@@ -108,38 +109,25 @@ impl App {
         .await
     }
 
-    /// Sync with one device, or with all of them.
-    pub async fn sync(&self, target: Option<String>) -> Result<Vec<SyncOutcome>> {
+    /// Sync with one device, or with the whole network.
+    pub async fn sync(&self, target: Option<String>) -> Result<NetworkSyncReport> {
+        let Some(target) = optional(target) else {
+            return self.sync_network().await;
+        };
         let node = self.online_node().await?;
         let own = self.own_endpoint();
-        let targets = self
-            .library(move |library| match optional(target) {
-                Some(target) => Ok(vec![library.find_peer(&own, &target)?]),
-                None => library.peers(&own),
-            })
-            .await?;
-        let mut outcomes = Vec::new();
-        for device in targets {
-            let sync = node.sync_with(device.endpoint_addr()?).await;
-            outcomes.push(self.outcome(device, sync).await?);
-        }
-        Ok(outcomes)
+        let find = self.library(move |library| library.find_peer(&own, &target));
+        let device = find.await?;
+        let _syncing = self.0.syncing.lock().await;
+        let mut report = NetworkSyncReport::default();
+        report.add(node.sync_device(device, None).await?);
+        Ok(report)
     }
 
-    async fn outcome(&self, device: PairedDevice, sync: Result<SyncStats>) -> Result<SyncOutcome> {
-        let (stats, error) = match sync {
-            Ok(stats) => {
-                let endpoint = device.endpoint_id.clone();
-                self.library(move |library| library.touch_device(&endpoint))
-                    .await?;
-                (Some(stats), None)
-            }
-            Err(error) => (None, Some(error.to_string())),
-        };
-        Ok(SyncOutcome {
-            device,
-            stats,
-            error,
-        })
+    /// Catch up with the device seen last, then exchange news with the others.
+    pub async fn sync_network(&self) -> Result<NetworkSyncReport> {
+        let node = self.online_node().await?;
+        let _syncing = self.0.syncing.lock().await;
+        node.sync_network(None).await
     }
 }

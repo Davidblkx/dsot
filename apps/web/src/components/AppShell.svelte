@@ -22,6 +22,7 @@
     { path: '/devices', icon: 'devices', label: 'Devices' },
     { path: '/settings', icon: 'settings', label: 'Settings' },
   ]
+  let version = $derived(auth.health?.cli_version ?? auth.health?.core_version)
   const LIBRARY = ['artists', 'releases', 'recordings', undefined]
   let reporting = $state(false)
   let collapsed = $state(localStorage.getItem('dsot.sidebar') === 'collapsed')
@@ -67,6 +68,7 @@
         <Icon name="report" /><span class="label">Report</span>
       </button>
       <span class="label muted small">{auth.health?.device_name}</span>
+      {#if version}<span class="label muted small" title="Version of DSOT">v{version}</span>{/if}
       {#if client.capabilities.supportsAuth && auth.health?.auth_required}
         <button class="button plain small" onclick={() => auth.logout()} title="Log out">
           <Icon name="logout" /><span class="label">Log out</span>

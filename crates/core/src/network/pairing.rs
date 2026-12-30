@@ -3,7 +3,6 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use iroh::EndpointId;
 use iroh::endpoint::Connection;
 use iroh::protocol::{AcceptError, ProtocolHandler};
 use serde::{Deserialize, Serialize};
@@ -147,12 +146,13 @@ impl ProtocolHandler for PairProtocolHandler {
 }
 
 /// Run the joining side: prove knowledge of the secret, then bind the local
-/// store to the library and register the host.
+/// store to the library, replacing its own if allowed, and register the host.
 pub(super) async fn join(
     store: &SharedStore,
     connection: &Connection,
     ticket: &PairingTicket,
     device_name: &str,
+    replace: bool,
 ) -> Result<PairedDevice> {
     let exchange = async {
         let (mut send, mut recv) = connection.open_bi().await.map_err(network_error)?;
@@ -179,21 +179,26 @@ pub(super) async fn join(
             "the inviting device now uses a different library".to_string(),
         ));
     }
-    register_host(store, ticket, connection.remote_id(), &response).await
+    // Nothing on this device was changed until here.
+    let name = clean_name(response.host_name.as_deref().unwrap_or_default());
+    register_host(store, ticket, name, replace).await
 }
 
 async fn register_host(
     store: &SharedStore,
     ticket: &PairingTicket,
-    host: EndpointId,
-    response: &PairResponse,
+    name: String,
+    replace: bool,
 ) -> Result<PairedDevice> {
-    let name = clean_name(response.host_name.as_deref().unwrap_or_default());
     let library_id = ticket.library_id;
-    let endpoint_id = host.to_string();
+    let endpoint_id = ticket.endpoint_id.to_string();
     store
         .with_async(move |store| {
-            store.join_library(library_id)?;
+            if replace {
+                store.replace_library(library_id)?;
+            } else {
+                store.join_library(library_id)?;
+            }
             store.library().register_device(&endpoint_id, &name)
         })
         .await

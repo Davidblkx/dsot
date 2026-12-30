@@ -65,6 +65,7 @@ These flags work with every command:
 | `dsot file show <ASSET_ID>` | Show an asset's metadata and all known copies/locations |
 | `dsot file fetch <ASSET_ID>` | Download an asset from the highest-priority available peer or S3 bucket |
 | `dsot file pin <ASSET_ID>` / `unpin <ASSET_ID>` | Keep an asset in local cache across prunes / allow eviction again |
+| `dsot file dangling [--volume <NAME>] [--delete]` | List audio files in `managed` local volumes that are not in the library, or delete them |
 | `dsot file cache status` / `prune` | Inspect or shrink the local download cache to `storage.cache_max_bytes` |
 | `dsot file upload <ASSET_ID> <STORAGE>` | Copy a single asset to a managed local volume or S3 bucket |
 | `dsot file sync-to <STORAGE> [--pinned \| --artist <ID> \| --release <ID>]` | Bulk-copy matching assets to a managed volume or S3 bucket |
@@ -79,9 +80,9 @@ These flags work with every command:
 | `dsot device info` | Show this device's name and Iroh `EndpointId` |
 | `dsot device list` | List paired devices |
 | `dsot device invite` | Print a one-time `dsot1...` pairing ticket and wait for the peer |
-| `dsot device pair <TICKET>` | Join an existing library using a pairing ticket |
+| `dsot device pair <TICKET> [--replace]` | Join the library of another device using a pairing ticket; `--replace` allows replacing a library on this device (audio files are kept) |
 | `dsot device remove <TARGET>` | Revoke a paired device's access |
-| `dsot sync [TARGET] [--addr <IP:PORT>]` | Sync with one paired device or all online paired devices |
+| `dsot sync [TARGET] [--addr <IP:PORT>]` | Sync with one paired device or the whole network |
 | `dsot serve [--invite] [--http] [--bind <ADDR>] [--allow-insecure-no-auth]` | Stay online for P2P sync and optionally serve the HTTP API + Web UI (`--bind` implies `--http`) |
 | `dsot http set-password` | Set or replace the Web UI password (invalidates existing sessions) |
 | `dsot http token create <NAME>` / `list` / `revoke <ID_OR_NAME>` | Manage Bearer API tokens (`dsot_tok_...`) |
