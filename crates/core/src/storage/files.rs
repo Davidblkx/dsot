@@ -29,6 +29,15 @@ impl LibraryService<'_> {
         self.select("blake3 = ?1 AND deleted = 0", &[&blake3])
     }
 
+    /// Title of the recording of an asset, if it is known.
+    pub fn title_of(&self, asset: &AudioAsset) -> Result<Option<String>> {
+        let Some(id) = asset.recording_id else {
+            return Ok(None);
+        };
+        let recording = self.get::<Recording>(id)?;
+        Ok(recording.map(|recording| recording.title))
+    }
+
     pub fn assets_of(&self, recording_id: EntityId) -> Result<Vec<AudioAsset>> {
         self.select("recording_id = ?1 AND deleted = 0", &[&recording_id])
     }

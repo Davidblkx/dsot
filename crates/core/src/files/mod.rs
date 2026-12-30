@@ -22,6 +22,7 @@ mod probe;
 mod remap;
 mod s3;
 mod scanner;
+mod status;
 mod sync_to;
 mod tags;
 mod volume;
@@ -37,6 +38,7 @@ pub use probe::{AudioProbe, AudioTags};
 pub use remap::remap_local_volume;
 pub use s3::{S3Backend, build_s3_backends};
 pub use scanner::{ScanError, ScanOptions, ScanReport, SkippedVolume, scan_volumes};
+pub use status::{StorageStatus, storage_status};
 pub use sync_to::{
     AssetProblem, AssetSelector, SyncToOptions, SyncToReport, remove_copy, sync_to_storage,
     upload_asset,

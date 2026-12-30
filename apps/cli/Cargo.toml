@@ -12,13 +12,27 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = { workspace = true }
+argon2 = { workspace = true }
+axum = { workspace = true }
+blake3 = { workspace = true }
 clap = { workspace = true }
+data-encoding = { workspace = true }
 dsot-core = { workspace = true }
-env_logger = { workspace = true }
+getrandom = { workspace = true }
 log = { workspace = true }
+reqwest = { workspace = true, features = ["stream"] }
+rpassword = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-tokio = { workspace = true }
+sha2 = { workspace = true }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["net"] }
+tower = { workspace = true }
+tower-http = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+zip = { workspace = true }
 
 [dev-dependencies]
 lofty = { workspace = true }

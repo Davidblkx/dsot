@@ -1,7 +1,6 @@
 //! Changes the path of a volume in `config.toml`.
 
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 
 use toml_edit::{DocumentMut, Item, Table, value};
@@ -9,6 +8,7 @@ use uuid::Uuid;
 
 use super::marker::read_marker;
 use crate::config::DEFAULT_VOLUME;
+use crate::config::edit::replace_file;
 use crate::error::{DsotError, Result};
 
 /// Point a volume to `new_path`, keeping comments and formatting of the file.
@@ -72,7 +72,7 @@ pub fn remap_local_volume(
             table.insert("path", value(new_path));
         }
     }
-    replace_file(&config_path, &document.to_string()).map_err(config_io)
+    replace_file(&config_path, &document.to_string(), |_| Ok(()))
 }
 
 /// The table of a volume. Only the built-in volume may lack one.
@@ -110,25 +110,4 @@ fn volume_table<'a>(
                 .as_table_like_mut()
         })
         .ok_or_else(not_configured)
-}
-
-/// Replace atomically, keeping the permissions: the file may hold credentials.
-fn replace_file(path: &Path, content: &str) -> std::io::Result<()> {
-    let temp = path.with_extension(format!("{}.tmp", Uuid::new_v4()));
-    let write = || {
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut file = options.open(&temp)?;
-        file.set_permissions(fs::metadata(path)?.permissions())?;
-        file.write_all(content.as_bytes())?;
-        file.sync_all()?;
-        fs::rename(&temp, path)
-    };
-    let result = write();
-    if result.is_err() {
-        let _ = fs::remove_file(&temp); // may not exist
-    }
-    result
 }

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 
 use super::DsotConfig;
 pub(super) use parse::{apply, default_tree, is_credential_variable, secret};
@@ -20,7 +20,7 @@ pub const PEERS_NAME: &str = "peers";
 pub const DEFAULT_LAYOUT: &str = "{artist}/{album}/{disc}-{track:02} - {title}.{ext}";
 
 /// Whether DSOT may add and remove files in a storage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StorageMode {
     ReadOnly,
@@ -42,8 +42,12 @@ impl fmt::Display for StorageMode {
     }
 }
 
+/// What is shown instead of a credential.
+const HIDDEN: &str = "***";
+
 /// A credential. Hidden by `Debug` and when serialized.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
+#[serde(transparent)]
 pub struct Secret(String);
 
 impl Secret {
@@ -54,17 +58,22 @@ impl Secret {
     pub fn expose(&self) -> &str {
         &self.0
     }
+
+    /// Whether this is only what a user interface got to see of a credential.
+    pub(super) fn is_placeholder(&self) -> bool {
+        matches!(self.0.as_str(), HIDDEN | "[REDACTED]")
+    }
 }
 
 impl fmt::Debug for Secret {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("***")
+        f.write_str(HIDDEN)
     }
 }
 
 impl Serialize for Secret {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str("***")
+        serializer.serialize_str(HIDDEN)
     }
 }
 

@@ -1,0 +1,144 @@
+//! Everything that needs a login, tried without one.
+
+use super::catalog::id;
+use super::*;
+
+#[tokio::test]
+async fn library_entries_are_managed() {
+    let server = Server::open();
+    let artist = server.create("/artists", json!({ "name": "Low" })).await;
+    let group = json!({ "artist_id": artist, "title": "Trust", "primary_type": "album" });
+    let group = server.create("/release-groups", group).await;
+    let release = json!({ "release_group_id": group, "title": "Trust" });
+    let release = server.create("/releases", release).await;
+    let recording = json!({ "title": "Canada", "duration_ms": 1000 });
+    let recording = server.create("/recordings", recording).await;
+    let track = json!({ "release_id": release, "recording_id": recording, "position": 1 });
+    let track = server.create("/tracks", track).await;
+
+    let shown = server.get(&format!("/releases/{release}")).await;
+    assert_eq!(shown["artist"]["name"], "Low");
+    assert_eq!(shown["tracks"][0]["duration_ms"], 1000);
+    for (path, count) in [
+        (format!("/release-groups?artist={artist}"), 1),
+        (format!("/releases?artist={artist}"), 1),
+        (format!("/tracks?release={release}"), 1),
+        ("/recordings".to_string(), 1),
+    ] {
+        assert_eq!(server.get(&path).await.as_array().unwrap().len(), count);
+    }
+    let found = server.get("/search?q=can").await;
+    assert_eq!(found["recordings"][0]["id"], recording.as_str());
+
+    let path = format!("/artists/{artist}");
+    let change = json!({ "disambiguation": "Duluth" });
+    assert_eq!(server.call("PATCH", &path, change).await.0, 200);
+    server
+        .create(&format!("{path}/aliases"), json!({ "name": "LOW" }))
+        .await;
+    let shown = server.get(&path).await;
+    assert_eq!(shown["disambiguation"], "Duluth");
+    assert_eq!(shown["aliases"][0]["name"], "LOW");
+    let delete = format!("/tracks/{track}");
+    let deleted = server.call("DELETE", &delete, Value::Null).await;
+    assert_eq!(deleted, (200, json!({ "deleted": track })));
+    assert_eq!(server.call("DELETE", &path, Value::Null).await.0, 200);
+    assert_eq!(server.call("GET", &path, Value::Null).await.0, 404);
+}
+
+#[tokio::test]
+async fn problems_are_reported_as_json() {
+    let server = Server::open();
+    let missing = "/artists/0193c8a0-0000-7000-8000-000000000000";
+    for (method, path, body, status) in [
+        ("GET", missing, Value::Null, 404),
+        ("GET", "/artists/bogus", Value::Null, 400),
+        ("GET", "/releases?artist=bogus", Value::Null, 400),
+        ("GET", "/nothing", Value::Null, 404),
+        ("PUT", "/artists", Value::Null, 405),
+        ("POST", "/artists", json!({ "name": "" }), 400),
+        ("POST", "/artists", json!({ "nom": "x" }), 422),
+        ("POST", "/inbox", Value::Null, 422),
+        ("GET", "/inbox?status=lost", Value::Null, 400),
+        ("POST", "/devices/invite", Value::Null, 503),
+        ("POST", "/devices/pair", json!({ "ticket": "x" }), 400),
+        ("POST", "/storage/organize", json!({ "volume": "usb" }), 404),
+        ("POST", "/files/import", json!({ "path": "x" }), 400),
+        ("PATCH", "/config", json!({ "http": { "bind": "x" } }), 400),
+        ("PATCH", "/config", json!({ "htp": {} }), 422),
+    ] {
+        let (found, error) = server.call(method, path, body).await;
+        assert_eq!(found, status, "{method} {path}: {error}");
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(!message.is_empty() && error["error"]["code"].is_string());
+    }
+    let form = Request::post("/api/v1/artists")
+        .header("host", "localhost")
+        .body(Body::from("name=x"))
+        .unwrap();
+    assert_eq!(server.send(form).await.status(), 415);
+}
+
+#[tokio::test]
+async fn catalogs_and_the_inbox() {
+    let server = Server::open();
+    assert_eq!(server.get("/catalog/providers").await[0]["available"], true);
+    let found = server.get("/catalog/search?q=Trust&limit=5").await;
+    assert_eq!(found["results"][0]["external_id"], id(1));
+    let body = json!({ "release_ref": format!("musicbrainz:{}", id(1)) });
+    let (status, imported) = server.call("POST", "/catalog/import", body).await;
+    assert_eq!((status, &imported["track_count"]), (200, &json!(1)));
+
+    let note = json!({ "kind": "link", "content": "https://example.com" });
+    let note = server.create("/inbox", note).await;
+    let target = json!({ "target_id": imported["release"]["id"] });
+    let steps = [
+        ("resolve", target, "resolved"),
+        ("fail", Value::Null, "failed"),
+    ];
+    for (action, body, status) in steps {
+        let (_, item) = server
+            .call("POST", &format!("/inbox/{note}/{action}"), body)
+            .await;
+        assert_eq!(item["status"], status);
+        let listed = server.get(&format!("/inbox?status={status}")).await;
+        assert_eq!(listed[0]["id"], note.as_str());
+    }
+    let reopen = format!("/inbox/{note}/reopen");
+    assert_eq!(server.call("POST", &reopen, Value::Null).await.0, 200);
+    let path = format!("/inbox/{note}");
+    assert_eq!(server.call("DELETE", &path, Value::Null).await.0, 200);
+    assert_eq!(server.get("/inbox").await, json!([]));
+}
+
+#[tokio::test]
+async fn storages_devices_and_configuration() {
+    let server = Server::open();
+    let status = server.get("/storage/status").await;
+    let names: Vec<_> = status
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| &s["name"])
+        .collect();
+    assert_eq!(names, ["default", "_cache", "peers"]);
+    let (_, scan) = server.call("POST", "/storage/scan", Value::Null).await;
+    assert_eq!(scan["volumes_scanned"], json!(["default"]));
+    let body = json!({ "volume": "default", "dry_run": true });
+    let (_, plan) = server.call("POST", "/storage/organize", body).await;
+    assert_eq!(plan["planned"], json!([]));
+    assert_eq!(server.get("/files?volume=default").await, json!([]));
+    assert_eq!(server.get("/files/cache").await["files"], 0);
+    let (status, _) = server.call("POST", "/files/cache/prune", Value::Null).await;
+    assert_eq!(status, 200);
+    assert_eq!(server.get("/devices").await["this"]["online"], false);
+
+    let shown = server.get("/config").await;
+    assert_eq!(shown["config"]["catalog"]["discogs"]["token"], "***");
+    let patch = json!({ "device": { "name": "nas" }, "http": { "web_dir": null } });
+    let (status, change) = server.call("PATCH", "/config", patch).await;
+    assert_eq!((status, &change["restart_required"]), (200, &json!(true)));
+    assert_eq!(server.get("/health").await["device_name"], "nas");
+    let text = std::fs::read_to_string(server.dir.path().join("config.toml")).unwrap();
+    assert!(text.starts_with("# mine\n") && text.contains("t0ken"));
+}

@@ -7,8 +7,15 @@ use crate::sync::{SyncError, SyncProtocolError};
 /// Top-level error type for `dsot-core`.
 #[derive(Debug, Error)]
 pub enum DsotError {
+    #[error("the operation was aborted: {0}")]
+    Aborted(String),
+
     #[error("invalid identifier: {0}")]
     InvalidId(String),
+
+    /// A request that makes no sense, whatever the state of the library.
+    #[error("{0}")]
+    InvalidInput(String),
 
     #[error("musicbrainz error: {0}")]
     MusicBrainz(#[from] music_brainz::error::MusicBrainzError),
@@ -28,6 +35,9 @@ pub enum DsotError {
         path: PathBuf,
         source: std::io::Error,
     },
+
+    #[error("configuration not changed: {0}")]
+    ConfigRejected(String),
 
     #[error("failed to load configuration: {0}")]
     ConfigLoad(String),
@@ -120,6 +130,9 @@ pub enum DsotError {
     SyncProtocol(#[from] SyncProtocolError),
 
     // --- Networking --------------------------------------------------------
+    #[error("{0}")]
+    Offline(String),
+
     #[error("network error: {0}")]
     Network(String),
 

@@ -1,14 +1,14 @@
 use std::net::SocketAddr;
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Result, bail};
 use clap::Args;
 use dsot_core::model::PairedDevice;
-use dsot_core::network::{DsotNode, EndpointAddr, EndpointId};
+use dsot_core::network::{DsotNode, EndpointAddr};
 use dsot_core::storage::SharedStore;
 use dsot_core::sync::SyncStats;
 use serde_json::json;
 
-use super::device::{describe_stats, find_peer, peers};
+use super::device::describe_stats;
 use crate::context::Context;
 
 #[derive(Debug, Args)]
@@ -36,11 +36,11 @@ async fn sync_all(
     let own = node.endpoint_id().to_string();
     let targets = store.with(|store| {
         let library = store.library();
-        Ok(match &args.target {
-            Some(target) => find_peer(&library, &own, target).map(|peer| vec![peer]),
-            None => peers(&library, &own),
-        })
-    })??;
+        match &args.target {
+            Some(target) => Ok(vec![library.find_peer(&own, target)?]),
+            None => library.peers(&own),
+        }
+    })?;
     if targets.is_empty() {
         bail!("no paired devices; run `dsot device invite` on one device to add another");
     }
@@ -84,10 +84,6 @@ async fn sync_one(
 
 /// How to reach a device, with any addresses known in advance.
 pub fn peer_addr(device: &PairedDevice, addrs: &[SocketAddr]) -> Result<EndpointAddr> {
-    let id: EndpointId = device
-        .endpoint_id
-        .parse()
-        .context("the registry entry has an invalid endpoint id")?;
-    let addr = EndpointAddr::new(id);
+    let addr = device.endpoint_addr()?;
     Ok(addrs.iter().fold(addr, |addr, ip| addr.with_ip_addr(*ip)))
 }

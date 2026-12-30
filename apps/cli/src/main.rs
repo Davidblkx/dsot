@@ -1,5 +1,6 @@
 mod commands;
 mod context;
+mod http;
 
 use std::path::PathBuf;
 
@@ -7,8 +8,8 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 use commands::{
-    artist, catalog, config, device, file, inbox, init, mb, recording, release, release_group,
-    search, serve, storage, sync, track,
+    artist, catalog, config, device, file, http as http_auth, inbox, init, mb, recording, release,
+    release_group, search, serve, storage, sync, track, web,
 };
 use context::{ConfigSources, Context, Output};
 
@@ -81,6 +82,12 @@ enum Command {
     Device(device::DeviceCommand),
     /// Sync with one paired device, or with all of them.
     Sync(sync::SyncArgs),
+    /// Set who can use the HTTP API and web interface.
+    #[command(subcommand)]
+    Http(http_auth::HttpCommand),
+    /// Install the web interface.
+    #[command(subcommand)]
+    Web(web::WebCommand),
     /// Stay online so paired devices can sync at any time.
     Serve(serve::ServeArgs),
 }
@@ -130,6 +137,8 @@ async fn run(command: Command, sources: &ConfigSources, context: &Context) -> Re
         Command::Storage(command) => storage::run(command, sources, context).await,
         Command::Device(command) => device::run(command, context).await,
         Command::Sync(args) => sync::run(args, context).await,
-        Command::Serve(args) => serve::run(args, context).await,
+        Command::Http(command) => http_auth::run(command, context),
+        Command::Web(command) => web::run(command, context).await,
+        Command::Serve(args) => serve::run(args, sources, context).await,
     }
 }

@@ -1,7 +1,7 @@
 //! Registry of the devices sharing this library.
 
 use super::LibraryService;
-use crate::error::Result;
+use crate::error::{DsotError, Result};
 use crate::model::PairedDevice;
 
 impl LibraryService<'_> {
@@ -45,6 +45,26 @@ impl LibraryService<'_> {
         Ok(())
     }
 
+    /// Paired devices without this one (which other devices register) and
+    /// without repeated entries for the same endpoint.
+    pub fn peers(&self, own_endpoint: &str) -> Result<Vec<PairedDevice>> {
+        Ok(distinct_peers(self.list()?, own_endpoint))
+    }
+
+    /// The single peer matching `target`, see [`Self::find_devices`].
+    pub fn find_peer(&self, own_endpoint: &str, target: &str) -> Result<PairedDevice> {
+        let mut found = distinct_peers(self.find_devices(target)?, own_endpoint);
+        if found.len() > 1 {
+            return Err(DsotError::InvalidInput(format!(
+                "several devices are named \"{target}\"; use the endpoint id"
+            )));
+        }
+        found.pop().ok_or_else(|| DsotError::NotFound {
+            entity: "paired device",
+            id: format!("\"{target}\""),
+        })
+    }
+
     /// Find devices by entity id, endpoint id or (case-insensitive) name.
     pub fn find_devices(&self, target: &str) -> Result<Vec<PairedDevice>> {
         let mut devices: Vec<PairedDevice> = self.list()?;
@@ -55,4 +75,15 @@ impl LibraryService<'_> {
         });
         Ok(devices)
     }
+}
+
+fn distinct_peers(devices: Vec<PairedDevice>, own_endpoint: &str) -> Vec<PairedDevice> {
+    let mut peers: Vec<PairedDevice> = Vec::new();
+    for device in devices {
+        let known = peers.iter().any(|p| p.endpoint_id == device.endpoint_id);
+        if device.endpoint_id != own_endpoint && !known {
+            peers.push(device);
+        }
+    }
+    peers
 }

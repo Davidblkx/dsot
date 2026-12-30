@@ -6,6 +6,7 @@ pub mod config;
 pub mod device;
 pub mod file;
 mod format;
+pub mod http;
 pub mod inbox;
 pub mod init;
 pub mod mb;
@@ -17,6 +18,7 @@ pub mod serve;
 pub mod storage;
 pub mod sync;
 pub mod track;
+pub mod web;
 
 use anyhow::Result;
 use dsot_core::model::EntityId;

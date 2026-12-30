@@ -50,6 +50,7 @@ To avoid the all-or-nothing fallback bug from `main`:
   - `network.enabled`, `network.lazy`, `network.headless` (always-on home node behavior), `network.relay_urls` (optional list of self-hosted `iroh-relay` URLs; defaults to Iroh's public relays when empty), `network.relay_enabled` (set to `false` for LAN-only operation without relays or public address lookup)
   - `musicbrainz.contact` (contact email/URL for the required `User-Agent`), `musicbrainz.base_url` (another server with the MusicBrainz API, such as a mirror)
   - `catalog.providers`, `catalog.deezer.*`, `catalog.discogs.*` including the Discogs token (see ADR 006); their variables leave out `CATALOG`, such as `DSOT_DISCOGS_TOKEN`
+  - `http.*`: the HTTP API and web interface of `dsot serve` (see ADR 007). Passwords and tokens are not part of it; they are in `<data_dir>/http_auth.json`
   - `storage.*` local volumes, cache limits, and S3 credentials (see ADR 004); `no_metadata` per storage (see ADR 005)
 - **Synced library state (SQLite `sync_cells` — synced across paired devices):**
   - Library metadata, paired device registry (`EndpointId` + label), catalog entities, inbox items, playlists, and library-wide preferences.
@@ -64,4 +65,4 @@ To avoid the all-or-nothing fallback bug from `main`:
 
 ### Negative / Trade-offs
 - Per-field extraction adds a small amount of explicit parsing code in `dsot-core::config` compared to a single `#[derive(Deserialize)]` call—worth it for per-field fault isolation and unknown-key diagnostics.
-- Programmatic config writes via `bakunin_config` may not preserve hand-written TOML comments; CLI mutations to `config.toml` should therefore be minimal (e.g., initial template generation via `dsot config init`), keeping hand-editing primary.
+- `bakunin_config` cannot write files without losing comments. Changes made by programs therefore go through `ConfigEditor` (`config/edit.rs`), which edits the text with `toml_edit`, refuses changes that would make a setting invalid, and keeps comments and unknown keys. It only writes the file: a `DSOT_*` variable still wins over what was changed.

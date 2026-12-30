@@ -4,7 +4,6 @@ use anyhow::{Context as _, Result, bail};
 use clap::Subcommand;
 use dsot_core::model::PairedDevice;
 use dsot_core::network::{DsotNode, NodeEvent, PairingTicket};
-use dsot_core::storage::LibraryService;
 use dsot_core::sync::SyncStats;
 use serde_json::json;
 use tokio::sync::broadcast::{Receiver, error::RecvError};
@@ -49,38 +48,6 @@ pub async fn run(command: DeviceCommand, context: &Context) -> Result<()> {
     }
 }
 
-/// Paired devices without this one (which other devices register) and without
-/// repeated entries for the same endpoint.
-pub fn peers(library: &LibraryService<'_>, own_endpoint: &str) -> Result<Vec<PairedDevice>> {
-    Ok(distinct_peers(library.list()?, own_endpoint))
-}
-
-fn distinct_peers(devices: Vec<PairedDevice>, own_endpoint: &str) -> Vec<PairedDevice> {
-    let mut peers: Vec<PairedDevice> = Vec::new();
-    for device in devices {
-        let known = peers.iter().any(|p| p.endpoint_id == device.endpoint_id);
-        if device.endpoint_id != own_endpoint && !known {
-            peers.push(device);
-        }
-    }
-    peers
-}
-
-/// The single peer matching `target`.
-pub fn find_peer(
-    library: &LibraryService<'_>,
-    own_endpoint: &str,
-    target: &str,
-) -> Result<PairedDevice> {
-    let mut found = distinct_peers(library.find_devices(target)?, own_endpoint);
-    if found.len() > 1 {
-        bail!("several devices are named \"{target}\"; use the endpoint id");
-    }
-    found
-        .pop()
-        .with_context(|| format!("no paired device matches \"{target}\""))
-}
-
 pub fn describe_stats(stats: &SyncStats) -> String {
     format!(
         "{} cells sent, {} received; both devices are now identical",
@@ -110,7 +77,7 @@ fn info(context: &Context) -> Result<()> {
 
 fn list(context: &Context) -> Result<()> {
     let (identity, mut store) = context.open_device()?;
-    let devices = peers(&store.library(), &identity.endpoint_id().to_string())?;
+    let devices = store.library().peers(&identity.endpoint_id().to_string())?;
     print_list(context, &devices, |device| {
         let seen = device
             .last_seen_ms
@@ -132,6 +99,7 @@ fn describe_age(last_seen_ms: u64) -> String {
 }
 
 async fn invite(context: &Context, limit: Duration) -> Result<()> {
+    let shutdown = shutdown_signal()?;
     let (node, _store) = context.start_node().await?;
     let mut events = node.subscribe();
     let ticket = node.invite().await?.encode()?;
@@ -141,7 +109,7 @@ async fn invite(context: &Context, limit: Duration) -> Result<()> {
 
     let result = tokio::select! {
         result = host_pairing(context, &node, &mut events, limit) => result,
-        result = shutdown_signal() => result,
+        result = shutdown => result,
     };
     node.shutdown().await?;
     result
@@ -233,7 +201,7 @@ async fn pair(context: &Context, ticket: &PairingTicket) -> Result<()> {
 fn remove(context: &Context, target: &str) -> Result<()> {
     let (identity, mut store) = context.open_device()?;
     let mut library = store.library();
-    let device = find_peer(&library, &identity.endpoint_id().to_string(), target)?;
+    let device = library.find_peer(&identity.endpoint_id().to_string(), target)?;
     library.remove_device(&device.endpoint_id)?;
     context
         .output

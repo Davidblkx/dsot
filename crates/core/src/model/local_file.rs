@@ -37,6 +37,13 @@ pub struct LocalFile {
     pub last_accessed_ms: i64,
 }
 
+impl LocalFile {
+    /// Whether both are about the same path.
+    pub fn is_same_place(&self, other: &Self) -> bool {
+        (&self.volume_name, &self.rel_path) == (&other.volume_name, &other.rel_path)
+    }
+}
+
 /// Marks an asset to be kept on this device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct FilePin {

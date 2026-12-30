@@ -12,7 +12,6 @@ use dsot_core::model::{AudioAsset, EntityId, PairedDevice};
 use dsot_core::network::LazyNode;
 use dsot_core::storage::{LibraryService, SharedStore};
 
-use crate::commands::device::{find_peer, peers};
 use crate::commands::sync::peer_addr;
 use crate::context::Context;
 
@@ -70,7 +69,7 @@ impl FileSession {
 
     fn peer(&self, target: &str, addrs: &[SocketAddr]) -> Result<Arc<dyn FileBackend>> {
         let own = self.storage.endpoint_id();
-        let device = self.with_library(|library| find_peer(library, own, target))?;
+        let device = self.with_library(|library| Ok(library.find_peer(own, target)?))?;
         Ok(self.network.peer(peer_addr(&device, addrs)?))
     }
 
@@ -81,7 +80,8 @@ impl FileSession {
             backends.push(self.peer(target, &args.addr)?);
         } else {
             let own = self.storage.endpoint_id();
-            let devices: Vec<PairedDevice> = self.with_library(|library| peers(library, own))?;
+            let devices: Vec<PairedDevice> =
+                self.with_library(|library| Ok(library.peers(own)?))?;
             for device in &devices {
                 backends.push(self.network.peer(peer_addr(device, &[])?));
             }

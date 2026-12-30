@@ -2,11 +2,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 use clap::Subcommand;
-use dsot_core::config::{CACHE_VOLUME, PEERS_NAME, StorageMode};
-use dsot_core::files::{
-    FileBackend, LocalStorage, StorageHealth, build_s3_backends, remap_local_volume,
-};
-use serde::Serialize;
+use dsot_core::files::{LocalStorage, StorageHealth, remap_local_volume, storage_status};
 use serde_json::json;
 
 use super::print_list;
@@ -31,41 +27,11 @@ pub async fn run(
     }
 }
 
-#[derive(Debug, Serialize)]
-struct Row {
-    name: String,
-    kind: &'static str,
-    priority: u16,
-    mode: StorageMode,
-    location: Option<String>,
-    health: StorageHealth,
-}
-
 async fn status(context: &Context) -> Result<()> {
     let session = context.open_files()?;
-    let mut rows = local_rows(context, &session.storage)?;
-    // Unreachable servers take a while, so ask all of them at once.
-    let checks: Vec<_> = build_s3_backends(session.storage.config())?
-        .into_iter()
-        .map(|backend| {
-            let name = backend.name().to_string();
-            (name, tokio::spawn(async move { backend.health().await }))
-        })
-        .collect();
-    for (name, check) in checks {
-        let config = &session.storage.config().s3[&name];
-        rows.push(Row {
-            kind: "s3",
-            priority: config.priority,
-            mode: config.mode,
-            location: Some(config.bucket.clone()),
-            health: check.await?,
-            name,
-        });
-    }
+    let rows = storage_status(&session.storage, &context.config.network).await;
     session.close().await?;
-    rows.sort_by_key(|row| row.priority);
-    print_list(context, &rows, |row| {
+    print_list(context, &rows?, |row| {
         let health = match &row.health {
             StorageHealth::Available => "available".to_string(),
             StorageHealth::Unavailable { reason } => format!("unavailable ({reason})"),
@@ -77,44 +43,6 @@ async fn status(context: &Context) -> Result<()> {
             row.priority, row.name, row.kind, row.mode
         )
     })
-}
-
-/// Storages that can be checked without a network.
-fn local_rows(context: &Context, storage: &LocalStorage) -> Result<Vec<Row>> {
-    let config = storage.config();
-    let mut rows = Vec::new();
-    for (name, volume) in &config.local {
-        rows.push(Row {
-            name: name.clone(),
-            kind: "local",
-            priority: volume.priority,
-            mode: volume.mode,
-            location: Some(volume.path.display().to_string()),
-            health: storage.volume_health(name)?,
-        });
-    }
-    rows.push(Row {
-        name: CACHE_VOLUME.to_string(),
-        kind: "cache",
-        priority: config.cache_priority,
-        mode: StorageMode::Managed,
-        location: None,
-        health: StorageHealth::Available,
-    });
-    let network = &context.config.network;
-    rows.push(Row {
-        name: PEERS_NAME.to_string(),
-        kind: "peers",
-        priority: network.peer_priority,
-        mode: StorageMode::ReadOnly,
-        location: None,
-        health: if network.enabled {
-            StorageHealth::Available
-        } else {
-            StorageHealth::unavailable("networking is disabled")
-        },
-    });
-    Ok(rows)
 }
 
 fn remap(volume: &str, path: &Path, sources: &ConfigSources, context: &Context) -> Result<()> {

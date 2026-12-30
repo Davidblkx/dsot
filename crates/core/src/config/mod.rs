@@ -4,8 +4,10 @@
 //! value only resets that field and never discards the rest of the file.
 
 mod catalog;
+pub mod edit;
 mod env;
 mod extract;
+mod http;
 mod loader;
 mod storage;
 mod template;
@@ -15,9 +17,11 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use bakunin_config::Value;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub use catalog::{CatalogConfig, DeezerConfig, DiscogsConfig};
+pub use edit::{ConfigEditor, ConfigPatch};
+pub use http::HttpConfig;
 pub use loader::{ConfigLoadOptions, default_config_path, load};
 pub use storage::{
     CACHE_VOLUME, DEFAULT_LAYOUT, DEFAULT_VOLUME, LocalVolumeConfig, PEERS_NAME, S3BackendConfig,
@@ -35,6 +39,7 @@ pub struct DsotConfig {
     pub musicbrainz: MusicBrainzConfig,
     pub catalog: CatalogConfig,
     pub storage: StorageConfig,
+    pub http: HttpConfig,
     #[serde(skip)]
     raw: RawTree,
 }
@@ -94,7 +99,7 @@ pub struct MusicBrainzConfig {
     pub base_url: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LogLevel {
     Trace,
@@ -141,7 +146,8 @@ impl FromStr for LogLevel {
 }
 
 /// Non-fatal problem found while loading configuration.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ConfigWarning {
     /// The value has the wrong type or is out of range; the default is used.
     InvalidValue { key: String, reason: String },

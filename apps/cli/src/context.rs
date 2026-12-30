@@ -1,14 +1,12 @@
 //! State shared by all commands: configuration, output format and storage.
 
-use std::fs::OpenOptions;
 use std::path::PathBuf;
 
 use anyhow::{Context as _, Result, bail};
 use dsot_core::DsotError;
-use dsot_core::config::{
-    self, ConfigLoadOptions, ConfigLoadResult, DsotConfig, LogConfig, LogLevel,
-};
+use dsot_core::config::{self, ConfigLoadOptions, ConfigLoadResult, DsotConfig};
 use dsot_core::files::LocalStorage;
+use dsot_core::logging::{self, LoggingOptions};
 use dsot_core::network::{DeviceIdentity, DsotNode, open_device};
 use dsot_core::storage::{DsotStore, SharedStore};
 use serde::Serialize;
@@ -31,6 +29,10 @@ impl ConfigSources {
 
     pub fn load(&self) -> Result<ConfigLoadResult> {
         Ok(config::load(&self.options)?)
+    }
+
+    pub const fn options(&self) -> &ConfigLoadOptions {
+        &self.options
     }
 
     /// The file `config init` writes to.
@@ -73,19 +75,16 @@ impl Context {
         for warning in warnings {
             eprintln!("warning: config: {warning}");
         }
-        init_logging(&config.log)?;
+        logging::init(LoggingOptions {
+            level: config.log.level,
+            file: config.log.file.as_deref(),
+            console: true,
+        })?;
         Ok(Self { config, output })
     }
 
     pub fn open_device(&self) -> Result<(DeviceIdentity, DsotStore)> {
-        open_device(&self.config.data_dir).map_err(|error| match error {
-            DsotError::DataDirLocked { path } => anyhow::anyhow!(
-                "another DSOT process (such as `dsot serve`) is using {}; \
-                 stop it or pass a different --data-dir",
-                path.display()
-            ),
-            other => other.into(),
-        })
+        open_device(&self.config.data_dir).map_err(explain)
     }
 
     pub fn open_store(&self) -> Result<DsotStore> {
@@ -107,24 +106,14 @@ impl Context {
     }
 }
 
-/// `RUST_LOG` takes precedence over the configured level.
-fn init_logging(config: &LogConfig) -> Result<()> {
-    let level = config.level;
-    let mut filter = format!("warn,dsot={level},dsot_core={level},music_brainz={level}");
-    if !matches!(level, LogLevel::Debug | LogLevel::Trace) {
-        // Stray packets are normal on the internet and not worth a warning.
-        filter.push_str(",iroh::protocol=error");
+/// Say what to do about errors that a user can fix.
+pub fn explain(error: DsotError) -> anyhow::Error {
+    match error {
+        DsotError::DataDirLocked { path } => anyhow::anyhow!(
+            "another DSOT process (such as `dsot serve`) is using {}; \
+             stop it or pass a different --data-dir",
+            path.display()
+        ),
+        other => other.into(),
     }
-    let mut builder =
-        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(filter));
-    if let Some(path) = &config.file {
-        let file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .with_context(|| format!("cannot open log file {}", path.display()))?;
-        builder.target(env_logger::Target::Pipe(Box::new(file)));
-    }
-    builder.init();
-    Ok(())
 }

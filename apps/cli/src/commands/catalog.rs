@@ -1,11 +1,10 @@
 use anyhow::{Result, bail};
 use clap::Subcommand;
+use dsot_core::app::CatalogHit;
 use dsot_core::catalog::{
-    CatalogProvider, CatalogReleaseSummary, CatalogSearchQuery, ProviderChain, ProviderStatus,
-    save_catalog_release,
+    CatalogProvider, CatalogSearchQuery, ProviderChain, ProviderStatus, import_release,
 };
-use serde::Serialize;
-use serde_json::json;
+use dsot_core::storage::SharedStore;
 
 use super::print_list;
 use crate::context::Context;
@@ -70,14 +69,6 @@ fn status_line(status: &ProviderStatus) -> String {
     format!("{}: {state}{reason}", status.name)
 }
 
-/// A search result that can be passed on to `catalog import`.
-#[derive(Serialize)]
-struct Hit {
-    provider: String,
-    #[serde(flatten)]
-    release: CatalogReleaseSummary,
-}
-
 async fn search(
     chain: &ProviderChain,
     provider: Option<&str>,
@@ -92,14 +83,14 @@ async fn search(
         },
     };
     let found = provider.search_releases(query).await?;
-    let hits = found.into_iter().map(|release| Hit {
+    let hits = found.into_iter().map(|release| CatalogHit {
         provider: provider.name().to_string(),
         release,
     });
     print_list(context, &hits.collect::<Vec<_>>(), hit_line)
 }
 
-fn hit_line(hit: &Hit) -> String {
+fn hit_line(hit: &CatalogHit) -> String {
     let release = &hit.release;
     let artist = release.artist.as_ref();
     let artist = artist.map_or_else(String::new, |name| format!("{name} - "));
@@ -119,25 +110,16 @@ fn hit_line(hit: &Hit) -> String {
 }
 
 async fn import(provider: &dyn CatalogProvider, id: &str, context: &Context) -> Result<()> {
-    let release = provider.lookup_release(id).await?;
-    let name = provider.name();
-    let mut store = context.open_store()?;
-    let saved = save_catalog_release(&mut store.library(), name, &release)?;
-    let report = json!({
-        "provider": name,
-        "external_id": release.external_id,
-        "artist": saved.artist,
-        "release_group": saved.release_group,
-        "release": saved.release,
-        "track_count": saved.tracks.len(),
-    });
-    context.output.emit(&report, || {
+    let store = SharedStore::new(context.open_store()?);
+    let saved = import_release(&store, provider, id).await?;
+    context.output.emit(&saved, || {
         format!(
-            "imported {} - {} ({} tracks) from {name}:{}\nrelease {}",
+            "imported {} - {} ({} tracks) from {}:{}\nrelease {}",
             saved.artist.name,
             saved.release.title,
-            saved.tracks.len(),
-            release.external_id,
+            saved.track_count,
+            saved.provider,
+            saved.external_id,
             saved.release.id
         )
     })

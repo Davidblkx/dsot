@@ -171,7 +171,7 @@ fn template_examples_are_valid() {
     let is_example = |line: &str| line.starts_with('[') || line.contains(" = ");
     let examples: Vec<_> = section
         .lines()
-        .filter_map(|line| line.strip_prefix("# "))
+        .map(|line| line.strip_prefix("# ").unwrap_or(line))
         .filter(|line| is_example(line))
         .collect();
     let result = load_with(&format!("[storage]\n{}", examples.join("\n")), &[]);

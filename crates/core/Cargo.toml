@@ -11,6 +11,7 @@ bakunin_config = { workspace = true }
 bao-tree = { workspace = true }
 blake3 = { workspace = true }
 data-encoding = { workspace = true }
+fern = { workspace = true }
 getrandom = { workspace = true }
 hmac = { workspace = true }
 iroh = { workspace = true }

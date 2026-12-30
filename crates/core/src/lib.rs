@@ -6,10 +6,12 @@
 
 #![warn(clippy::print_stdout, clippy::print_stderr)]
 
+pub mod app;
 pub mod catalog;
 pub mod config;
 pub mod error;
 pub mod files;
+pub mod logging;
 pub mod model;
 pub mod musicbrainz;
 pub mod network;

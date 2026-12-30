@@ -1,0 +1,17 @@
+services:
+  dsot:
+    build: .
+    image: dsot:local
+    restart: unless-stopped
+    hostname: dsot # the name other devices see, unless `device.name` is set
+    ports:
+      - "8080:8080"
+    volumes:
+      # Has to be writable for the user with the id 1000.
+      - ./data:/data
+      - ${MUSIC_DIR:-./music}:/music:ro
+    environment:
+      # Without a password, whoever opens the web interface first chooses one.
+      DSOT_HTTP_PASSWORD: ${DSOT_HTTP_PASSWORD:-}
+      # Optional: https://www.discogs.com/settings/developers
+      DSOT_DISCOGS_TOKEN: ${DSOT_DISCOGS_TOKEN:-}

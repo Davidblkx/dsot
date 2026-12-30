@@ -1,9 +1,46 @@
 //! Inbox entries of albums that need a decision.
 
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+
 use super::{AlbumGroup, InboxRoutedAlbum, ScoredCandidate};
 use crate::error::Result;
 use crate::files::LocalStorage;
 use crate::model::{EntityId, InboxItem, InboxKind, InboxStatus};
+
+const SUGGESTIONS: &str = "; suggested releases: ";
+
+/// What the entry of an album says about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WaitingAlbum {
+    pub title: String,
+    pub source_dir: PathBuf,
+    /// Whether this device has the folder. Entries are synced, files are not.
+    pub is_here: bool,
+    /// Like `deezer:302127`, best first.
+    pub suggestions: Vec<String>,
+}
+
+impl WaitingAlbum {
+    /// `None` if an entry is about something else.
+    pub fn of(item: &InboxItem) -> Option<Self> {
+        if item.kind != InboxKind::Release || !item.content.contains(" files not imported: ") {
+            return None;
+        }
+        let (before, album) = item.content.split_once("; album \"")?;
+        let (title, source_dir) = album.split_once("\" in ")?;
+        let suggestions = before.split_once(SUGGESTIONS).map(|(_, ids)| ids);
+        Some(Self {
+            title: title.to_string(),
+            is_here: Path::new(source_dir).is_dir(),
+            source_dir: source_dir.into(),
+            suggestions: suggestions.map_or_else(Vec::new, |ids| {
+                ids.split(", ").map(str::to_string).collect()
+            }),
+        })
+    }
+}
 
 /// End of the entry of an album, by which it is found again.
 pub(super) fn reference(group: &AlbumGroup) -> String {
@@ -25,7 +62,7 @@ fn content(group: &AlbumGroup, routed: &InboxRoutedAlbum) -> String {
         .map(ScoredCandidate::reference)
         .collect();
     if !ids.is_empty() {
-        text = format!("{text}; suggested releases: {}", ids.join(", "));
+        text = format!("{text}{SUGGESTIONS}{}", ids.join(", "));
     }
     format!("{text}; {}", reference(group))
 }

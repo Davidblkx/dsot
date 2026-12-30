@@ -157,6 +157,34 @@ dsot catalog search "Trust" --artist Low --provider deezer
 dsot catalog import deezer:302127        # add a release without having files
 ```
 
+### Server, HTTP API & Docker
+
+`dsot serve --http` also offers a REST API under `/api/v1` and a web interface, by default only on `http://127.0.0.1:8080`. Change that with `--bind` or in the `[http]` section of the configuration.
+
+```bash
+dsot serve --http --bind 0.0.0.0:8080
+dsot http set-password                   # or set DSOT_HTTP_PASSWORD, or let the first visitor choose one
+dsot http token create backup            # for scripts: Authorization: Bearer <TOKEN>
+dsot http token list
+dsot http token revoke backup
+dsot web install --file web.zip          # the web interface, from a file or a release
+```
+
+Until a password or token is set, whoever opens the web interface first chooses the password, so do that before others can reach the server. `http.auth_required = false` turns the login off and then only works on this device, unless you pass `--allow-insecure-no-auth`. There is no TLS: put a reverse proxy in front of it to use it over the internet, and set `http.secure_cookies = true`.
+
+With Docker or Podman, everything but the music is kept in `./data`:
+
+```bash
+MUSIC_DIR=~/Music docker compose up -d
+```
+
+Add the mounted folder to `data/config/dsot/config.toml` (or through `PATCH /api/v1/config`) to index it:
+
+```toml
+[storage.local.music]
+path = "/music"
+```
+
 ### MusicBrainz Examples
 
 ```bash

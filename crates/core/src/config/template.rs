@@ -22,7 +22,7 @@ pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"# DSOT device configuration.
 [log]
 # trace, debug, info, warn or error
 level = "info"
-# Write logs to a file instead of stderr.
+# Also write logs to a file.
 # file = "/var/log/dsot.log"
 
 [network]
@@ -94,6 +94,21 @@ relay_urls = []
 # DSOT_S3_CLOUD_SECRET_ACCESS_KEY.
 # access_key_id = ""
 # secret_access_key = ""
+
+[http]
+# REST API and web interface of `dsot serve`; also started by `--http`.
+# enabled = false
+# Use 0.0.0.0:8080 to accept connections from other machines.
+# bind = "127.0.0.1:8080"
+# Ask for the password or an API token. Can only be turned off for connections
+# from this machine.
+# auth_required = true
+# Set to true behind a reverse proxy with HTTPS.
+# secure_cookies = false
+# Where `dsot web install` puts the web interface (default: in data_dir).
+# web_dir = "/srv/dsot-web"
+# Download it from here instead of from the releases of DSOT.
+# web_release_url = "https://example.com/dsot-web.zip"
 "#;
 
 const NAME_PLACEHOLDER: &str = "# name = \"living-room\"";

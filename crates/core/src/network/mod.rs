@@ -241,6 +241,15 @@ impl DsotNode {
     }
 }
 
+impl PairedDevice {
+    /// How to reach it, as far as the registry knows.
+    pub fn endpoint_addr(&self) -> Result<EndpointAddr> {
+        let id = self.endpoint_id.parse::<EndpointId>();
+        let id = id.map_err(|_| DsotError::InvalidId(self.endpoint_id.clone()))?;
+        Ok(EndpointAddr::new(id))
+    }
+}
+
 async fn connect(
     endpoint: &Endpoint,
     addr: EndpointAddr,

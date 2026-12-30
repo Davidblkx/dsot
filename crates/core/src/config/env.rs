@@ -8,6 +8,9 @@ use super::storage::is_credential_variable;
 
 pub(super) const PREFIX: &str = "DSOT_";
 
+/// Variables that are not settings: the password of the server is kept apart.
+const OTHER_VARIABLES: &[&str] = &["DSOT_HTTP_PASSWORD"];
+
 /// `log.level` → `DSOT_LOG_LEVEL`, and for the settings of a single catalog
 /// `catalog.discogs.token` → `DSOT_DISCOGS_TOKEN`
 fn variable_name(path: &str) -> String {
@@ -23,6 +26,7 @@ pub(super) fn layer(vars: &[(String, String)], warnings: &mut Vec<ConfigWarning>
     for (name, value) in vars.iter().filter(|(name, _)| name.starts_with(PREFIX)) {
         match FIELDS.iter().find(|(path, _)| variable_name(path) == *name) {
             Some((path, kind)) => insert(&mut root, path, parse(value, *kind)),
+            None if OTHER_VARIABLES.contains(&name.as_str()) => {}
             None if is_credential_variable(name) => {} // applied per backend
             None => warnings.push(ConfigWarning::UnknownKey { key: name.clone() }),
         }

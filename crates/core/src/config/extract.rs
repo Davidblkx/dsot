@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use bakunin_config::Value;
 
-use super::{ConfigWarning, DsotConfig, LogLevel, catalog, storage};
+use super::{ConfigWarning, DsotConfig, LogLevel, catalog, http, storage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum FieldKind {
@@ -36,6 +36,12 @@ pub(super) const FIELDS: &[(&str, FieldKind)] = &[
     ("catalog.discogs.base_url", FieldKind::Text),
     ("storage.cache_max_bytes", FieldKind::Integer),
     ("storage.cache_priority", FieldKind::Integer),
+    ("http.enabled", FieldKind::Bool),
+    ("http.bind", FieldKind::Text),
+    ("http.auth_required", FieldKind::Bool),
+    ("http.secure_cookies", FieldKind::Bool),
+    ("http.web_dir", FieldKind::Text),
+    ("http.web_release_url", FieldKind::Text),
 ];
 
 /// Tables with user-chosen entry names, validated by [`storage`].
@@ -74,6 +80,7 @@ pub(super) fn apply(
 
     catalog::apply(&mut config.catalog, &raw, warnings);
     storage::apply(config, &raw, env, warnings);
+    http::apply(&mut config.http, &raw, warnings);
     find_unknown_keys(&raw, "", warnings);
 }
 

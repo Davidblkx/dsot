@@ -8,6 +8,7 @@ mod deezer;
 mod discogs;
 mod discogs_pos;
 mod http;
+mod import;
 mod musicbrainz;
 mod persist;
 pub(crate) mod text;
@@ -18,6 +19,7 @@ pub use chain::{ProviderChain, ProviderStatus, parse_release_ref};
 pub use deezer::DeezerCatalogProvider;
 pub use discogs::DiscogsCatalogProvider;
 pub use http::RequestPolicy;
+pub use import::{ImportedRelease, import_release};
 pub use musicbrainz::MusicBrainzCatalogProvider;
 pub use persist::{PersistedRelease, save_catalog_release};
 

@@ -1,0 +1,17 @@
+**/target
+**/node_modules
+**/dist
+.git
+.github
+docs
+work
+data
+music
+INIT.md
+.env
+*.db
+*.db-wal
+*.db-shm
+Dockerfile
+.dockerignore
+docker-compose.yml

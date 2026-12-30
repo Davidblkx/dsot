@@ -78,11 +78,7 @@ pub async fn list(args: &ListArgs, context: &Context, session: &FileSession) -> 
 }
 
 fn title(session: &FileSession, asset: &AudioAsset) -> Result<Option<String>> {
-    let Some(id) = asset.recording_id else {
-        return Ok(None);
-    };
-    let recording = session.with_library(|library| Ok(library.get::<Recording>(id)?))?;
-    Ok(recording.map(|recording| recording.title))
+    session.with_library(|library| Ok(library.title_of(asset)?))
 }
 
 /// `flac, 3:45, 940 kbps, 25.2 MiB`
@@ -124,9 +120,7 @@ pub async fn show(id: EntityId, context: &Context, session: &FileSession) -> Res
     })?;
     let available = session.storage.copies(&asset.blake3).await?;
     let local_files = files.into_iter().map(|file| {
-        let copy = available.iter().find(|copy| {
-            (&copy.file.volume_name, &copy.file.rel_path) == (&file.volume_name, &file.rel_path)
-        });
+        let copy = available.iter().find(|copy| copy.file.is_same_place(&file));
         let path = copy.map(|copy| copy.path.clone());
         LocalCopy { file, path }
     });
