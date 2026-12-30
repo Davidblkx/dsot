@@ -18,7 +18,7 @@ pub enum ReleaseGroupSubType {
     FieldRecording,
     #[default]
     #[serde(other)]
-    Unknown
+    Unknown,
 }
 
 impl std::fmt::Display for ReleaseGroupSubType {

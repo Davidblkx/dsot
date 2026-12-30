@@ -16,3 +16,9 @@ target/
 
 # Agents
 .antigravitycli
+
+# Signing keys
+*.jks
+*.keystore
+*.p12
+*.pfx

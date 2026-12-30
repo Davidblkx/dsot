@@ -14,9 +14,7 @@ async fn main() -> music_brainz::error::Result<()> {
 
     println!("search: {:?}", search.get_url()?.to_string());
 
-    let result = search
-        .execute()
-        .await;
+    let result = search.execute().await;
 
     match result {
         Ok(a) => {

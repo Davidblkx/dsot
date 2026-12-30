@@ -46,9 +46,9 @@ Configure release signing, R8 shrinking/keep rules, F-Droid-friendly APK metadat
 
 ## Acceptance Criteria
 
-- [ ] `cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug` passes cleanly with zero warnings/errors.
-- [ ] `scripts/build-android-ffi.sh` supports `DSOT_ANDROID_PROFILE=release` and remains shellcheck-clean.
-- [ ] `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings` pass cleanly.
+- [x] `cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug` passes cleanly with zero warnings/errors.
+- [x] `scripts/build-android-ffi.sh` supports `DSOT_ANDROID_PROFILE=release` and remains shellcheck-clean.
+- [x] `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings` pass cleanly.
 
 ---
 

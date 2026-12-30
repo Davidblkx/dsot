@@ -1,0 +1,57 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main, next_gen]
+    paths: &paths
+      - "apps/android/**"
+      - "crates/ffi/**"
+      - "crates/core/**"
+      - "scripts/build-android-ffi.sh"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/android-ci.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android (test, lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Only for the Kotlin bindings: these checks need no native library.
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Not v6: its cache is a proprietary component with its own terms of use.
+      - uses: gradle/actions/setup-gradle@v5
+
+      # The runner has the Android SDK; Gradle downloads what is missing.
+      - name: Test and lint
+        working-directory: apps/android
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-reports
+          path: |
+            apps/android/app/build/reports/
+            apps/android/app/build/test-results/
+          if-no-files-found: ignore

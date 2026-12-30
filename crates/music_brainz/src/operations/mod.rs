@@ -1,2 +1,2 @@
-pub mod search;
 pub mod lookup;
+pub mod search;

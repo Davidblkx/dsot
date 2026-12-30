@@ -53,8 +53,8 @@ Create `.github/workflows/ci.yml` (Rust workspace, Web UI, Desktop Tauri) and `.
 
 ## Acceptance Criteria
 
-- [ ] Both workflow YAML files parse cleanly with valid GitHub Actions syntax (verified via `python3 -c 'import yaml; ...'` and `actionlint` if installed).
-- [ ] All CI commands match the exact commands verified locally in the repo.
+- [x] Both workflow YAML files parse cleanly with valid GitHub Actions syntax (verified via `python3 -c 'import yaml; ...'` and `actionlint` if installed).
+- [x] All CI commands match the exact commands verified locally in the repo.
 
 ---
 

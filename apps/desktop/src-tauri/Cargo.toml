@@ -13,13 +13,13 @@ name = "dsot_desktop"
 crate-type = ["rlib"]
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
 dsot-core = { path = "../../../crates/core" }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
-tauri = "2"
+tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tokio = { version = "1", features = ["sync"] }
 url = "2"

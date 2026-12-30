@@ -1,4 +1,3 @@
-
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 pub enum ArtistType {
     Person,

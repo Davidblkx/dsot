@@ -203,7 +203,7 @@ npm run package:zip                      # dist-bundle/dsot-web-v<version>.zip a
 dsot web install --file dist-bundle/dsot-web-v0.1.0.zip
 ```
 
-There are no published releases yet, so `dsot web install` without `--file` or `--url` has nothing to download.
+Without `--file` or `--url`, `dsot web install` downloads the interface of the [release](https://github.com/Davidblkx/dsot/releases) with the version of `dsot`, once there is one.
 
 The desktop app has DSOT built in and does not need a server. It uses the same configuration and library as `dsot`, so only one of them can run at a time. Settings → Server opens the interface of another server. Building it needs the [prerequisites of Tauri](https://v2.tauri.app/start/prerequisites/).
 
@@ -224,7 +224,7 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 cargo install cargo-ndk
 cd apps/android
 ./gradlew :app:testDebugUnitTest         # needs no device and no NDK
-./gradlew :app:installDebug              # -Pdsot.abis=arm64-v8a builds only one ABI
+./gradlew :app:installDebug              # -Pdsot.abis=arm64-v8a builds only one ABI, -Pdsot.profile=release optimizes it
 ./gradlew :app:connectedDebugAndroidTest # with the native library, on a device
 ```
 
@@ -233,6 +233,17 @@ Gradle runs `scripts/build-android-ffi.sh` for the native library and its Kotlin
 Android only lets the app use folders of its own. Storage → Import folder copies music from a folder that you choose. A device can only join a library while its own is empty.
 
 **Android Auto** can browse artists and albums and search, but DSOT cannot play music yet. To try it with the [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu): install the app on a phone, turn on *Unknown sources* in the developer settings of Android Auto, choose *Start head unit server* there, then run `adb forward tcp:5277 tcp:5277` and `desktop-head-unit`.
+
+### Debug Builds & Releases
+
+With [Nushell](https://www.nushell.sh), one script makes debug builds of everything and prints where they are:
+
+```bash
+nu scripts/build-debug.nu cli            # or web, desktop, android, all
+nu scripts/build-debug.nu android --install
+```
+
+Releases are built by GitHub Actions when a GitHub Release is published; never push tags by hand. [docs/create-release.md](./docs/create-release.md) explains how to make one and how to set up signing.
 
 ### MusicBrainz Examples
 

@@ -8,5 +8,5 @@ pub struct AreaAlias {
     pub r#type: Option<String>,
     pub begin: Option<String>,
     pub end: Option<String>,
-    pub ended: Option<bool>
+    pub ended: Option<bool>,
 }

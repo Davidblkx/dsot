@@ -72,9 +72,9 @@ Create `.github/workflows/release.yml` (triggered by published GitHub Releases +
 
 ## Acceptance Criteria
 
-- [ ] `.github/workflows/release.yml` and `.github/workflows/release-docker.yml` parse cleanly as valid YAML and follow all security/signing rules (`umask 077`, `if: always()` cleanup, `cache-disabled: true` on signed Android build).
-- [ ] Zero Intel macOS (`x86_64-apple-darwin`) targets in any workflow.
-- [ ] Web bundle filename matches `dsot-web-v<version>.zip` + `.sha256` expected by `dsot web install`.
+- [x] `.github/workflows/release.yml` and `.github/workflows/release-docker.yml` parse cleanly as valid YAML and follow all security/signing rules (`umask 077`, `if: always()` cleanup, `cache-disabled: true` on signed Android build).
+- [x] Zero Intel macOS (`x86_64-apple-darwin`) targets in any workflow.
+- [x] Web bundle filename matches `dsot-web-v<version>.zip` + `.sha256` expected by `dsot web install`.
 
 ---
 

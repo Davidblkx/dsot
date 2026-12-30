@@ -1,5 +1,5 @@
-use crate::model::{LifeSpan, Alias, artist::ArtistType};
 use super::Area;
+use crate::model::{Alias, LifeSpan, artist::ArtistType};
 
 entity!(Artist{
     inc: [aliases, recordings, releases, release_group="release-group", works, various_artists="various-artists"],

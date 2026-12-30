@@ -1,5 +1,5 @@
-mod artist_type;
 mod artist_credit;
+mod artist_type;
 
-pub use artist_type::ArtistType;
 pub use artist_credit::ArtistCredit;
+pub use artist_type::ArtistType;

@@ -1,6 +1,6 @@
-use crate::model::artist::ArtistCredit;
-use crate::model::release::{LabelInfo, ReleaseStatus, ReleaseMedia};
 use super::ReleaseGroup;
+use crate::model::artist::ArtistCredit;
+use crate::model::release::{LabelInfo, ReleaseMedia, ReleaseStatus};
 
 entity!(Release{
     inc: [artists, artist_credits="artist-credits", collections, labels, recordings, release_groups="release-groups", discids, media, isrcs],

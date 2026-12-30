@@ -9,11 +9,17 @@ async fn main() -> music_brainz::error::Result<()> {
         .inc_artists()
         .inc_genres()
         .inc_work_rels()
-        .execute().await;
+        .execute()
+        .await;
 
     match result {
         Ok(a) => {
-            println!("{}: {} ({})", a.id, a.title, a.first_release_date.unwrap_or_default());
+            println!(
+                "{}: {} ({})",
+                a.id,
+                a.title,
+                a.first_release_date.unwrap_or_default()
+            );
 
             if let Some(artists) = a.artists {
                 for artist in artists {

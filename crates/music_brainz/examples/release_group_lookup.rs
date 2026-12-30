@@ -10,11 +10,17 @@ async fn main() -> music_brainz::error::Result<()> {
         .inc_tags()
         .inc_annotation()
         .inc_genres()
-        .execute().await;
+        .execute()
+        .await;
 
     match result {
         Ok(a) => {
-            println!("{}: {}({})", a.id, a.title, a.primary_type.unwrap_or_default());
+            println!(
+                "{}: {}({})",
+                a.id,
+                a.title,
+                a.primary_type.unwrap_or_default()
+            );
             if let Some(aliases) = a.artists {
                 for alias in aliases {
                     println!("Artist: {}", alias.name);

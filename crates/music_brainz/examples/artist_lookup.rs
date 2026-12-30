@@ -10,7 +10,8 @@ async fn main() -> music_brainz::error::Result<()> {
         .inc_tags()
         .inc_annotation()
         .inc_genres()
-        .execute().await;
+        .execute()
+        .await;
 
     match result {
         Ok(a) => {

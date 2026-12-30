@@ -1,4 +1,7 @@
-use crate::model::{artist::ArtistCredit, release_group::{ReleaseGroupType, ReleaseGroupSubType}};
+use crate::model::{
+    artist::ArtistCredit,
+    release_group::{ReleaseGroupSubType, ReleaseGroupType},
+};
 
 entity!(ReleaseGroup {
     inc: [artists, releases],

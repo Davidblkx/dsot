@@ -7,9 +7,7 @@ where
     let maybe: std::result::Result<T, serde_json::Error> = serde_json::from_str(&json);
     match maybe {
         Ok(v) => Ok(v),
-        Err(e) => {
-            Err(get_error(json, e))
-        }
+        Err(e) => Err(get_error(json, e)),
     }
 }
 
@@ -53,7 +51,12 @@ mod tests {
     #[test]
     fn parses_valid_json() {
         let parsed: Sample = parse(r#"{"name":"DSOT"}"#.to_string()).unwrap();
-        assert_eq!(parsed, Sample { name: "DSOT".into() });
+        assert_eq!(
+            parsed,
+            Sample {
+                name: "DSOT".into()
+            }
+        );
     }
 
     #[test]

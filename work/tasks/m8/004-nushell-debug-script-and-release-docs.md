@@ -58,9 +58,9 @@ Create the local Nushell debug build script (`scripts/build-debug.nu`) for fast 
 
 ## Acceptance Criteria
 
-- [ ] `scripts/build-debug.nu` is executable, syntactically valid Nushell (verified with `nu` if installed; otherwise carefully checked), and cleanly implements `cli`, `web`, `desktop`, `android`, and `all`.
-- [ ] `docs/create-release.md` covers all 5 artifacts, signing secrets, version bump files, retry commands, local debug builds, and agent rules.
-- [ ] `README.md` links to `docs/create-release.md` and `scripts/build-debug.nu`.
+- [x] `scripts/build-debug.nu` is executable, syntactically valid Nushell (verified with `nu` if installed; otherwise carefully checked), and cleanly implements `cli`, `web`, `desktop`, `android`, and `all`.
+- [x] `docs/create-release.md` covers all 5 artifacts, signing secrets, version bump files, retry commands, local debug builds, and agent rules.
+- [x] `README.md` links to `docs/create-release.md` and `scripts/build-debug.nu`.
 
 ---
 

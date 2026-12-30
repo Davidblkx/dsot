@@ -10,7 +10,8 @@ async fn main() -> music_brainz::error::Result<()> {
         .recording("Come On Up to the House")
         .limit(5)
         .build()
-        .execute().await;
+        .execute()
+        .await;
 
     match result {
         Ok(a) => {

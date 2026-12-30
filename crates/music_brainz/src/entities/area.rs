@@ -1,4 +1,7 @@
-use crate::model::{LifeSpan, area::{AreaType, AreaAlias}};
+use crate::model::{
+    LifeSpan,
+    area::{AreaAlias, AreaType},
+};
 
 entity!(Area {
     inc: [aliases, area_rels="area-rels"],

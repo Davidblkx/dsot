@@ -9,13 +9,19 @@ async fn main() -> music_brainz::error::Result<()> {
         .area("Portugal")
         .limit(5)
         .build()
-        .execute().await;
+        .execute()
+        .await;
 
     match result {
         Ok(a) => {
             println!("count: {}", a.count);
             for area in a.areas {
-                println!("{}: {}({})", area.id, area.name, area.r#type.unwrap_or_default());
+                println!(
+                    "{}: {}({})",
+                    area.id,
+                    area.name,
+                    area.r#type.unwrap_or_default()
+                );
             }
         }
         Err(e) => {

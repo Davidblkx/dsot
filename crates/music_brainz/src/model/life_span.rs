@@ -4,7 +4,7 @@ use serde::Deserialize;
 pub struct LifeSpan {
     pub begin: Option<String>,
     pub end: Option<String>,
-    pub ended: Option<bool>
+    pub ended: Option<bool>,
 }
 
 impl LifeSpan {

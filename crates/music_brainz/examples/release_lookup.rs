@@ -8,11 +8,17 @@ async fn main() -> music_brainz::error::Result<()> {
     let result = Release::lookup("591f767a-b046-3671-afc7-aaea3804dc49")
         .inc_media()
         .inc_recordings()
-        .execute().await;
+        .execute()
+        .await;
 
     match result {
         Ok(r) => {
-            println!("{}: {} [{}]", r.id, r.title, r.date.unwrap_or("".to_string()));
+            println!(
+                "{}: {} [{}]",
+                r.id,
+                r.title,
+                r.date.unwrap_or("".to_string())
+            );
             if let Some(status) = r.status {
                 println!("Status: {}", status);
             }

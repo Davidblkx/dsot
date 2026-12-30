@@ -1,5 +1,5 @@
-use crate::model::artist::ArtistCredit;
 use crate::model::Relationship;
+use crate::model::artist::ArtistCredit;
 
 entity!(Recording{
     inc: [artists, releases, release_groups="release-groups", isrcs, url_rels="url-rels", work_rels="work-rels"],
