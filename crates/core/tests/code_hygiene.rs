@@ -62,9 +62,11 @@ fn source_files_stay_modular_and_within_line_limits() {
         let top_dir = root.join(top);
         if let Ok(entries) = fs::read_dir(&top_dir) {
             for entry in entries.flatten() {
-                let src_dir = entry.path().join("src");
-                if src_dir.is_dir() {
-                    src_roots.push(src_dir);
+                for src in ["src", "src-tauri/src"] {
+                    let src_dir = entry.path().join(src);
+                    if src_dir.is_dir() {
+                        src_roots.push(src_dir);
+                    }
                 }
             }
         }

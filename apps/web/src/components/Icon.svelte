@@ -1,0 +1,33 @@
+<script lang="ts" module>
+  const PATHS = {
+    library: 'M4 19V5m5 14V5m4.5.5 4.5 13M4 5h5v14H4z',
+    catalog: 'M12 3v12m0 0-4-4m4 4 4-4M4 19h16',
+    inbox: 'M4 13 7 5h10l3 8v6H4zm0 0h5l1.5 3h3L15 13h5',
+    storage: 'M4 6h16v5H4zm0 7h16v5H4zM7.5 8.5h.01m-.01 7h.01',
+    devices: 'M3 6h13v9H3zm6 9v3m-3 0h6m4-9h5v10h-5z',
+    settings: 'M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5v5m-7 5v5',
+    search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13m4.8 11.3L20 20',
+    logout: 'M14 4h5v16h-5M4 12h10m0 0-4-4m4 4-4 4',
+    menu: 'M4 6h16M4 12h16M4 18h16',
+  }
+  export type IconName = keyof typeof PATHS
+</script>
+
+<script lang="ts">
+  let { name }: { name: IconName } = $props()
+</script>
+
+<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <path d={PATHS[name]} />
+</svg>
+
+<style>
+  svg {
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>

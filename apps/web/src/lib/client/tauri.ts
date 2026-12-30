@@ -1,0 +1,108 @@
+import { invoke } from '@tauri-apps/api/core'
+import { open } from '@tauri-apps/plugin-dialog'
+
+import { ApiClientError, type Capabilities, type DsotClient } from './index'
+import type * as T from './types'
+
+/** Run a command of `apps/desktop/src-tauri/src/commands`. */
+async function call<R>(command: string, args: Record<string, unknown> = {}): Promise<R> {
+  try {
+    return await invoke<R>(command, args)
+  } catch (error) {
+    const {
+      status = 500,
+      code = 'internal',
+      message = String(error),
+    } = (typeof error === 'object' && error !== null ? error : {}) as {
+      status?: number
+      code?: string
+      message?: string
+    }
+    throw new ApiClientError(status, code, message)
+  }
+}
+
+const notNeeded = () =>
+  Promise.reject(new ApiClientError(404, 'not_found', 'The desktop app has no login.'))
+
+/** DSOT inside of the desktop app. */
+export class TauriDsotClient implements DsotClient {
+  readonly capabilities: Capabilities = {
+    mode: 'desktop',
+    supportsAuth: false,
+    canPickNativeFolder: true,
+    canOpenRemoteServer: true,
+  }
+
+  health = () => call<T.Health>('health')
+  setupPassword = notNeeded
+  login = notNeeded
+  logout = notNeeded
+  listTokens = notNeeded
+  createToken = notNeeded
+  revokeToken = notNeeded
+
+  search = (q: string) => call<T.SearchResults>('search', { q })
+  listArtists = () => call<T.Artist[]>('list_artists')
+  getArtist = (id: T.Id) => call<T.ArtistDetails>('get_artist', { id })
+  createArtist = (input: T.ArtistInput) => call<T.Artist>('create_artist', { input })
+  updateArtist = (id: T.Id, patch: Partial<T.ArtistInput>) =>
+    call<T.Artist>('update_artist', { id, patch })
+  addArtistAlias = (id: T.Id, name: string) => call<T.ArtistAlias>('add_artist_alias', { id, name })
+  deleteArtist = (id: T.Id) => call<void>('delete_artist', { id })
+  listReleaseGroups = (artist?: T.Id) => call<T.ReleaseGroup[]>('list_release_groups', { artist })
+  getReleaseGroup = (id: T.Id) => call<T.ReleaseGroupDetails>('get_release_group', { id })
+  createReleaseGroup = (input: T.ReleaseGroupInput) =>
+    call<T.ReleaseGroup>('create_release_group', { input })
+  deleteReleaseGroup = (id: T.Id) => call<void>('delete_release_group', { id })
+  listReleases = (filter: T.ReleaseFilter = {}) => call<T.Release[]>('list_releases', { filter })
+  getRelease = (id: T.Id) => call<T.ReleaseDetails>('get_release', { id })
+  createRelease = (input: T.ReleaseInput) => call<T.Release>('create_release', { input })
+  deleteRelease = (id: T.Id) => call<void>('delete_release', { id })
+  listRecordings = () => call<T.Recording[]>('list_recordings')
+  getRecording = (id: T.Id) => call<T.RecordingDetails>('get_recording', { id })
+  createRecording = (input: T.RecordingInput) => call<T.Recording>('create_recording', { input })
+  deleteRecording = (id: T.Id) => call<void>('delete_recording', { id })
+  listTracks = (release?: T.Id) => call<T.Track[]>('list_tracks', { release })
+  createTrack = (input: T.TrackInput) => call<T.Track>('create_track', { input })
+  deleteTrack = (id: T.Id) => call<void>('delete_track', { id })
+
+  catalogProviders = () => call<T.CatalogProvider[]>('catalog_providers')
+  catalogSearch = (query: T.CatalogQuery) =>
+    call<T.CatalogSearchReport>('catalog_search', { query })
+  catalogImport = (releaseRef: string) => call<T.ImportedRelease>('catalog_import', { releaseRef })
+
+  listInbox = (status?: T.InboxStatus) => call<T.InboxEntry[]>('list_inbox', { status })
+  createInboxItem = (kind: T.InboxKind, content: string) =>
+    call<T.InboxEntry>('create_inbox_item', { kind, content })
+  resolveInboxItem = (id: T.Id, targetId: T.Id) =>
+    call<T.InboxEntry>('resolve_inbox_item', { id, targetId })
+  failInboxItem = (id: T.Id) => call<T.InboxEntry>('fail_inbox_item', { id })
+  reopenInboxItem = (id: T.Id) => call<T.InboxEntry>('reopen_inbox_item', { id })
+  deleteInboxItem = (id: T.Id) => call<void>('delete_inbox_item', { id })
+
+  storageStatus = () => call<T.StorageStatus[]>('storage_status')
+  storageScan = (request: T.ScanRequest = {}) => call<T.ScanReport>('storage_scan', { request })
+  storageOrganize = (request: T.OrganizeRequest) =>
+    call<T.OrganizeReport>('storage_organize', { request })
+  importDirectory = (request: T.ImportRequest) =>
+    call<T.ImportReport>('import_directory', { request })
+  listFiles = (filter: T.FileFilter = {}) => call<T.FileSummary[]>('list_files', { filter })
+  getFile = (id: T.Id) => call<T.FileDetails>('get_file', { id })
+  pinFile = (id: T.Id, fetch = true) => call<T.FileDetails>('pin_file', { id, fetch })
+  unpinFile = (id: T.Id) => call<T.FileDetails>('unpin_file', { id })
+  cacheStats = () => call<T.CacheStatus>('cache_stats')
+  cachePrune = (maxBytes?: number) => call<T.PruneReport>('cache_prune', { maxBytes })
+
+  listDevices = () => call<T.DeviceList>('list_devices')
+  createInvite = () => call<string>('create_invite')
+  pairDevice = (ticket: string) => call<T.PairReport>('pair_device', { ticket })
+  unpairDevice = (id: string) => call<void>('unpair_device', { id })
+  syncNow = (target?: string) => call<T.SyncOutcome[]>('sync_now', { target })
+
+  getConfig = () => call<T.ConfigView>('get_config')
+  patchConfig = (patch: T.ConfigPatch) => call<T.ConfigChange>('patch_config', { patch })
+
+  pickFolder = () => open({ directory: true, multiple: false })
+  openRemoteServer = (url: string) => call<void>('open_remote_server', { url })
+}

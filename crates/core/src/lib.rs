@@ -18,7 +18,7 @@ pub mod network;
 pub mod storage;
 pub mod sync;
 
-pub use error::{DsotError, Result};
+pub use error::{DsotError, ErrorKind, Result};
 
 /// Crate version of `dsot-core`.
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");

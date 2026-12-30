@@ -1,0 +1,461 @@
+// The JSON of `/api/v1`, which are the types of `dsot-core`.
+
+export type Id = string
+
+export interface Artist {
+  id: Id
+  mbid: string | null
+  name: string
+  sort_name: string | null
+  disambiguation: string | null
+}
+
+export interface ArtistAlias {
+  id: Id
+  artist_id: Id
+  name: string
+}
+
+export interface ReleaseGroup {
+  id: Id
+  mbid: string | null
+  artist_id: Id
+  title: string
+  primary_type: string
+}
+
+export interface Release {
+  id: Id
+  mbid: string | null
+  release_group_id: Id
+  title: string
+  barcode: string | null
+  release_date: string | null
+  format: string | null
+  label: string | null
+}
+
+export interface Recording {
+  id: Id
+  mbid: string | null
+  title: string
+  duration_ms: number | null
+  isrc: string | null
+  artist_id: Id | null
+}
+
+export interface Track {
+  id: Id
+  mbid: string | null
+  release_id: Id
+  recording_id: Id
+  disc_number: number
+  position: number
+  title: string
+}
+
+export interface ArtistDetails extends Artist {
+  aliases: ArtistAlias[]
+  release_groups: ReleaseGroup[]
+}
+
+export interface ReleaseGroupDetails extends ReleaseGroup {
+  artist: Artist | null
+  releases: Release[]
+}
+
+export interface TrackDetails extends Track {
+  duration_ms: number | null
+  /** Only if it is not the artist of the release. */
+  artist: string | null
+}
+
+export interface ReleaseDetails extends Release {
+  release_group: ReleaseGroup | null
+  artist: Artist | null
+  external_ids: { provider: string; external_id: string }[]
+  tracks: TrackDetails[]
+}
+
+export interface RecordingDetails extends Recording {
+  artist: Artist | null
+  releases: Release[]
+}
+
+export interface ArtistInput {
+  name: string
+  sort_name?: string
+  disambiguation?: string
+  mbid?: string
+}
+
+export interface ReleaseGroupInput {
+  artist_id: Id
+  title: string
+  primary_type?: string
+}
+
+export interface ReleaseInput {
+  release_group_id: Id
+  title: string
+  release_date?: string
+  format?: string
+  label?: string
+  barcode?: string
+}
+
+export interface RecordingInput {
+  title: string
+  artist_id?: Id
+  duration_ms?: number
+}
+
+export interface TrackInput {
+  release_id: Id
+  recording_id: Id
+  position: number
+  disc_number?: number
+  title?: string
+}
+
+export interface ReleaseFilter {
+  release_group?: Id
+  artist?: Id
+}
+
+export interface SearchResults {
+  artists: Artist[]
+  release_groups: ReleaseGroup[]
+  releases: Release[]
+  recordings: Recording[]
+  tracks: Track[]
+  inbox_items: InboxItem[]
+}
+
+export interface CatalogProvider {
+  name: string
+  enabled: boolean
+  available: boolean
+  reason: string | null
+}
+
+export interface CatalogQuery {
+  q: string
+  artist?: string
+  provider?: string
+  limit?: number
+}
+
+export interface CatalogHit {
+  provider: string
+  external_id: string
+  title: string
+  artist: string | null
+  release_date: string | null
+  track_count: number | null
+}
+
+export interface CatalogSearchReport {
+  results: CatalogHit[]
+  problems: { provider: string; message: string }[]
+}
+
+export interface ImportedRelease {
+  provider: string
+  external_id: string
+  artist: Artist
+  release_group: ReleaseGroup
+  release: Release
+  track_count: number
+}
+
+export type InboxStatus = 'pending' | 'resolved' | 'failed'
+export type InboxKind = 'artist' | 'release' | 'track' | 'link' | 'file' | 'note'
+
+export interface InboxItem {
+  id: Id
+  kind: InboxKind
+  content: string
+  status: InboxStatus
+  resolved_id: Id | null
+}
+
+export interface InboxEntry extends InboxItem {
+  album: { title: string; source_dir: string; is_here: boolean; suggestions: string[] } | null
+}
+
+export type StorageMode = 'read_only' | 'managed'
+
+export interface StorageStatus {
+  name: string
+  kind: 'local' | 's3' | 'cache' | 'peers'
+  priority: number
+  mode: StorageMode
+  no_metadata: boolean
+  location: string | null
+  health: { status: 'available' } | { status: 'unavailable'; reason: string }
+  file_count: number | null
+}
+
+export interface PathProblem {
+  path: string
+  error: string
+}
+
+export interface ItemProblem {
+  item: string
+  reason: string
+}
+
+export interface ScanRequest {
+  volumes?: string[]
+  force_prune?: boolean
+}
+
+export interface ScanReport {
+  volumes_scanned: string[]
+  volumes_skipped: { volume: string; reason: string }[]
+  scanned: number
+  unchanged: number
+  added: number
+  updated: number
+  pruned: number
+  inbox_queued: number
+  errors: PathProblem[]
+}
+
+export interface OrganizeRequest {
+  volume: string
+  dry_run: boolean
+  write_tags?: boolean
+}
+
+export interface OrganizeReport {
+  moved: number
+  unchanged: number
+  removed_dirs: number
+  planned: { asset_id: Id; from: string; to: string }[]
+  errors: ItemProblem[]
+  tags: { updated: number; unchanged: number; errors: ItemProblem[] } | null
+}
+
+export interface ImportRequest {
+  path: string
+  volume?: string
+  provider?: string
+  release_id?: string
+  dry_run?: boolean
+  write_tags?: boolean
+  as_is?: boolean
+  move_files?: boolean
+}
+
+export interface ImportReport {
+  target_volume: string
+  dry_run: boolean
+  imported: {
+    source_dir: string
+    title: string
+    artist: string | null
+    provider: string | null
+    external_id: string | null
+    release_id: Id | null
+    files: {
+      from: string
+      to: string
+      status: 'copied' | 'already_present' | 'planned'
+      source_removed: boolean
+    }[]
+    errors: PathProblem[]
+  }[]
+  inbox: { source_dir: string; album: string; track_count: number; reason: string }[]
+  errors: PathProblem[]
+}
+
+export interface FileFilter {
+  volume?: string
+  recording_id?: Id
+}
+
+export interface AudioAsset {
+  id: Id
+  blake3: string
+  recording_id: Id | null
+  codec: string
+  bitrate_kbps: number | null
+  sample_rate_hz: number | null
+  channels: number | null
+  duration_ms: number | null
+  byte_size: number
+}
+
+export interface FileSummary extends AudioAsset {
+  title: string | null
+  volumes: string[]
+  pinned: boolean
+}
+
+export interface FileDetails {
+  asset: AudioAsset
+  title: string | null
+  pinned: boolean
+  local_files: { volume_name: string; rel_path: string; path: string | null }[]
+  locations: { backend_kind: string; backend_ref: string; locator: string }[]
+}
+
+export interface CacheStatus {
+  files: number
+  bytes: number
+  pinned_files: number
+  pinned_bytes: number
+  max_bytes: number
+}
+
+export interface PruneReport {
+  evicted: number
+  freed_bytes: number
+  remaining_bytes: number
+  errors: string[]
+}
+
+export interface PairedDevice {
+  id: Id
+  endpoint_id: string
+  name: string
+  last_seen_ms: number | null
+}
+
+export interface DeviceList {
+  this: {
+    name: string
+    endpoint_id: string
+    library_id: string
+    online: boolean
+    addresses: string[]
+  }
+  paired: PairedDevice[]
+}
+
+export interface SyncOutcome {
+  device: PairedDevice
+  stats: { cells_sent: number; cells_received: number; rounds: number } | null
+  error: string | null
+}
+
+export interface PairReport {
+  device: PairedDevice
+  sync: SyncOutcome
+}
+
+export interface LocalVolumeConfig {
+  path: string
+  priority: number
+  mode: StorageMode
+  layout: string
+  advertise_to_peers: boolean
+  no_metadata: boolean
+}
+
+export interface S3BackendConfig {
+  endpoint: string | null
+  region: string
+  bucket: string
+  prefix: string | null
+  priority: number
+  mode: StorageMode
+  path_style: boolean
+  no_metadata: boolean
+  access_key_id: string | null
+  secret_access_key: string | null
+}
+
+export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error'
+
+/** Secrets are `***` if they are set. */
+export interface Config {
+  data_dir: string
+  device: { name: string }
+  log: { level: LogLevel; file: string | null }
+  network: {
+    enabled: boolean
+    lazy: boolean
+    headless: boolean
+    relay_enabled: boolean
+    relay_urls: string[]
+    peer_priority: number
+  }
+  musicbrainz: { contact: string | null; base_url: string | null }
+  catalog: {
+    providers: string[]
+    deezer: { enabled: boolean; base_url: string | null }
+    discogs: { enabled: boolean; token: string | null; base_url: string | null }
+  }
+  storage: {
+    cache_max_bytes: number
+    cache_priority: number
+    local: Record<string, LocalVolumeConfig>
+    s3: Record<string, S3BackendConfig>
+  }
+  http: {
+    enabled: boolean
+    bind: string
+    auth_required: boolean
+    secure_cookies: boolean
+    web_dir: string | null
+    web_release_url: string | null
+  }
+}
+
+/** Only what changes. `null` removes a setting. */
+export type ConfigPatch = {
+  [Section in Exclude<keyof Config, 'data_dir' | 'storage'>]?: Record<string, unknown>
+} & {
+  data_dir?: string
+  storage?: {
+    cache_max_bytes?: number
+    cache_priority?: number
+    local?: Record<string, Record<string, unknown>>
+    s3?: Record<string, Record<string, unknown>>
+    remove_local?: string[]
+    remove_s3?: string[]
+  }
+}
+
+export type ConfigWarning =
+  { kind: 'invalid_value'; key: string; reason: string } | { kind: 'unknown_key'; key: string }
+
+export interface ConfigView {
+  config: Config
+  warnings: ConfigWarning[]
+  config_path: string | null
+}
+
+export interface ConfigChange extends ConfigView {
+  restart_required: boolean
+}
+
+export interface Health {
+  status: string
+  mode: 'web' | 'desktop'
+  cli_version?: string
+  core_version: string
+  device_name: string
+  auth_required: boolean
+  setup_required: boolean
+  authenticated: boolean
+}
+
+export interface ApiToken {
+  id: string
+  name: string
+  created_at_ms: number
+  last_used_ms: number | null
+}
+
+export interface NewApiToken {
+  id: string
+  name: string
+  created_at_ms: number
+  /** Cannot be shown again. */
+  token: string
+}

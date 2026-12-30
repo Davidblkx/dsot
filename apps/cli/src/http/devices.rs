@@ -3,9 +3,8 @@
 use axum::extract::{Path, State};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use dsot_core::app::{DeviceInfo, PairReport, SyncOutcome};
-use dsot_core::model::PairedDevice;
-use serde::{Deserialize, Serialize};
+use dsot_core::app::{DeviceList, PairReport, SyncOutcome};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::AppState;
@@ -21,12 +20,6 @@ pub fn routes() -> Router<AppState> {
         .route("/sync", post(sync))
 }
 
-#[derive(Serialize)]
-struct Devices {
-    this: DeviceInfo,
-    paired: Vec<PairedDevice>,
-}
-
 #[derive(Deserialize)]
 struct Ticket {
     ticket: String,
@@ -39,11 +32,8 @@ struct Sync {
     target: Option<String>,
 }
 
-async fn list(State(state): State<AppState>) -> ApiResult<Devices> {
-    Ok(Json(Devices {
-        this: state.app.device_info().await?,
-        paired: state.app.devices().await?,
-    }))
+async fn list(State(state): State<AppState>) -> ApiResult<DeviceList> {
+    Ok(Json(state.app.device_list().await?))
 }
 
 async fn invite(State(state): State<AppState>) -> ApiResult<Value> {

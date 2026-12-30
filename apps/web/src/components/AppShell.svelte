@@ -1,0 +1,285 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+
+  import { useClient } from '../lib/context'
+  import type { AuthStore } from '../lib/stores/auth.svelte'
+  import { inboxCount } from '../lib/stores/inbox.svelte'
+  import { router } from '../lib/stores/router.svelte'
+  import Icon, { type IconName } from './Icon.svelte'
+  import SearchBar from './SearchBar.svelte'
+
+  let { auth, children }: { auth: AuthStore; children: Snippet } = $props()
+  const client = useClient()
+
+  const PAGES: { path: string; icon: IconName; label: string }[] = [
+    { path: '/', icon: 'library', label: 'Library' },
+    { path: '/catalog', icon: 'catalog', label: 'Catalog' },
+    { path: '/inbox', icon: 'inbox', label: 'Inbox' },
+    { path: '/storage', icon: 'storage', label: 'Storage' },
+    { path: '/devices', icon: 'devices', label: 'Devices' },
+    { path: '/settings', icon: 'settings', label: 'Settings' },
+  ]
+  const LIBRARY = ['artists', 'releases', 'recordings', undefined]
+  let collapsed = $state(localStorage.getItem('dsot.sidebar') === 'collapsed')
+
+  function toggle() {
+    collapsed = !collapsed
+    localStorage.setItem('dsot.sidebar', collapsed ? 'collapsed' : 'open')
+  }
+
+  function isCurrent(path: string): boolean {
+    const [first] = router.segments
+    return path === '/' ? LIBRARY.includes(first) : path === `/${first}`
+  }
+
+  $effect(() => void inboxCount.refresh(client))
+</script>
+
+<a class="skip" href="#content" target="_self">Skip to content</a>
+<div class={['shell', { collapsed }]}>
+  <aside>
+    <div class="brand">
+      <button class="button plain" onclick={toggle} aria-expanded={!collapsed} title="Menu">
+        <Icon name="menu" /><span class="visually-hidden">Toggle labels</span>
+      </button>
+      <strong class="label">DSOT</strong>
+    </div>
+    <nav aria-label="Main">
+      {#each PAGES as { path, icon, label } (path)}
+        <a href={path} aria-current={isCurrent(path) ? 'page' : undefined} title={label}>
+          <Icon name={icon} />
+          <span class="label">{label}</span>
+          {#if path === '/inbox' && inboxCount.pending > 0}
+            <span class="count" aria-label="{inboxCount.pending} pending">
+              {inboxCount.pending}
+            </span>
+          {/if}
+        </a>
+      {/each}
+    </nav>
+    <footer>
+      <span class="label muted small">{auth.health?.device_name}</span>
+      {#if client.capabilities.supportsAuth && auth.health?.auth_required}
+        <button class="button plain small" onclick={() => auth.logout()} title="Log out">
+          <Icon name="logout" /><span class="label">Log out</span>
+        </button>
+      {/if}
+    </footer>
+  </aside>
+  <div class="page">
+    <header>
+      <SearchBar />
+      {#if client.capabilities.supportsAuth && auth.health?.auth_required}
+        <button
+          class="button plain logout"
+          onclick={() => auth.logout()}
+          aria-label="Log out"
+          title="Log out"
+        >
+          <Icon name="logout" />
+        </button>
+      {/if}
+    </header>
+    <main id="content" tabindex="-1" class="stack">{@render children()}</main>
+  </div>
+</div>
+
+<style>
+  .shell {
+    display: grid;
+    grid-template-columns: 216px minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  .shell.collapsed {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+
+  .collapsed aside .label {
+    display: none;
+  }
+
+  aside {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--font-size-md);
+    letter-spacing: 0.08em;
+  }
+
+  .brand .button {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  nav {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  nav a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 42px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--color-text-secondary);
+  }
+
+  nav a:hover {
+    color: var(--color-text-primary);
+  }
+
+  nav a[aria-current] {
+    background: var(--color-surface-elevated);
+    color: var(--color-accent);
+  }
+
+  .count {
+    margin-left: auto;
+    padding: 0 6px;
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    border-radius: var(--radius-full);
+    font-size: var(--font-size-xs);
+    font-weight: 650;
+  }
+
+  .collapsed .count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: var(--space-3);
+    overflow-wrap: anywhere;
+  }
+
+  .collapsed footer {
+    padding: 0;
+  }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-6);
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .logout {
+    display: none;
+  }
+
+  main {
+    max-width: 1120px;
+    padding: var(--space-6);
+    outline: none;
+  }
+
+  .skip {
+    position: fixed;
+    top: -100px;
+    left: var(--space-3);
+    z-index: 10;
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  .skip:focus {
+    top: var(--space-3);
+  }
+
+  /* The breakpoints of docs/design/tokens.json; variables do not work here. */
+  @media (max-width: 1023px) and (min-width: 640px) {
+    .shell:not(.collapsed) {
+      grid-template-columns: 184px minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 639px) {
+    .shell,
+    .shell.collapsed {
+      display: block;
+    }
+
+    aside {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 3;
+      height: auto;
+      padding: var(--space-1) var(--space-1) max(var(--space-1), env(safe-area-inset-bottom));
+      border-right: 0;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .brand,
+    footer {
+      display: none;
+    }
+
+    nav {
+      flex-direction: row;
+      gap: 0;
+    }
+
+    nav a {
+      flex: 1;
+      min-width: 0;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      min-height: 52px;
+      padding: var(--space-1) 0;
+      font-size: 11px;
+    }
+
+    .collapsed aside nav .label {
+      display: inline;
+    }
+
+    .count {
+      position: absolute;
+      top: 2px;
+      left: calc(50% + 6px);
+      margin: 0;
+    }
+
+    .logout {
+      display: inline-flex;
+      padding: var(--space-2);
+    }
+
+    header {
+      padding: var(--space-2) var(--space-4);
+    }
+
+    main {
+      padding: var(--space-4) var(--space-4) 88px;
+    }
+  }
+</style>

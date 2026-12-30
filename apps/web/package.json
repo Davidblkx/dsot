@@ -1,0 +1,39 @@
+{
+  "name": "dsot-web",
+  "version": "0.1.0",
+  "description": "Web and desktop interface of DSOT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "tokens": "node scripts/tokens.mjs",
+    "package:zip": "npm run build && node scripts/package-zip.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/svelte": "^5.4.2",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "fflate": "^0.8.4",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.63.1",
+    "svelte-check": "^4.8.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0"
+  }
+}

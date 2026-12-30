@@ -22,6 +22,12 @@ pub struct DeviceInfo {
 
 /// Result of syncing with one device: either `stats` or `error` is set.
 #[derive(Debug, Clone, Serialize)]
+pub struct DeviceList {
+    pub this: DeviceInfo,
+    pub paired: Vec<PairedDevice>,
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct SyncOutcome {
     pub device: PairedDevice,
     pub stats: Option<SyncStats>,
@@ -36,6 +42,13 @@ pub struct PairReport {
 }
 
 impl App {
+    pub async fn device_list(&self) -> Result<DeviceList> {
+        Ok(DeviceList {
+            this: self.device_info().await?,
+            paired: self.devices().await?,
+        })
+    }
+
     fn own_endpoint(&self) -> String {
         self.0.identity.endpoint_id().to_string()
     }

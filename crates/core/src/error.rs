@@ -1,3 +1,5 @@
+mod kind;
+
 use std::path::PathBuf;
 
 use thiserror::Error;
@@ -5,6 +7,8 @@ use thiserror::Error;
 use crate::sync::{SyncError, SyncProtocolError};
 
 /// Top-level error type for `dsot-core`.
+pub use kind::ErrorKind;
+
 #[derive(Debug, Error)]
 pub enum DsotError {
     #[error("the operation was aborted: {0}")]

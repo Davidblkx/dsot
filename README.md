@@ -80,10 +80,13 @@ Every design and implementation choice in DSOT should uphold these invariants:
 │   ├── core/                   # dsot-core: domain model, storage, sync, network, files
 │   └── music_brainz/           # Standalone, rate-limited MusicBrainz API client
 ├── apps/
-│   └── cli/                    # dsot-cli (`dsot` binary): primary client & dev driver
+│   ├── cli/                    # dsot-cli (`dsot` binary): primary client, dev driver & HTTP server
+│   ├── web/                    # Web interface (Svelte), also used by the desktop app
+│   └── desktop/                # Desktop app (Tauri), not part of the Cargo workspace
 ├── docs/
 │   ├── adr/                    # Architecture Decision Records
-│   └── architecture/           # Lightweight C4 docs (L1, L2, L3)
+│   ├── architecture/           # Lightweight C4 docs (L1, L2, L3)
+│   └── design/                 # Design tokens shared by all apps
 └── work/
     ├── thoughts/               # Raw ideas and explorations
     ├── plans/                  # Full feature designs ready to split into tasks
@@ -167,23 +170,47 @@ dsot http set-password                   # or set DSOT_HTTP_PASSWORD, or let the
 dsot http token create backup            # for scripts: Authorization: Bearer <TOKEN>
 dsot http token list
 dsot http token revoke backup
-dsot web install --file web.zip          # the web interface, from a file or a release
+dsot web install --file web.zip          # the web interface, see below; or --url
 ```
 
 Until a password or token is set, whoever opens the web interface first chooses the password, so do that before others can reach the server. `http.auth_required = false` turns the login off and then only works on this device, unless you pass `--allow-insecure-no-auth`. There is no TLS: put a reverse proxy in front of it to use it over the internet, and set `http.secure_cookies = true`.
 
-With Docker or Podman, everything but the music is kept in `./data`:
+With Docker or Podman, the image includes the web interface, and everything but the music is kept in `./data`:
 
 ```bash
 MUSIC_DIR=~/Music docker compose up -d
 ```
 
-Add the mounted folder to `data/config/dsot/config.toml` (or through `PATCH /api/v1/config`) to index it:
+Add the mounted folder to `data/config/dsot/config.toml` (or under Settings → Storage in the web interface) to index it:
 
 ```toml
 [storage.local.music]
 path = "/music"
 ```
+
+### Web Interface & Desktop App
+
+Both are the same interface, in `apps/web`. It needs Node.js 22 or later.
+
+```bash
+cd apps/web && npm ci
+npm run dev                              # http://localhost:5173, using `dsot serve --http`
+npm run check && npm run test
+npm run package:zip                      # dist-bundle/dsot-web-v<version>.zip and .sha256
+dsot web install --file dist-bundle/dsot-web-v0.1.0.zip
+```
+
+There are no published releases yet, so `dsot web install` without `--file` or `--url` has nothing to download.
+
+The desktop app has DSOT built in and does not need a server. It uses the same configuration and library as `dsot`, so only one of them can run at a time. Settings → Server opens the interface of another server. Building it needs the [prerequisites of Tauri](https://v2.tauri.app/start/prerequisites/).
+
+```bash
+cd apps/desktop && npm ci
+npm run dev
+npm run build                            # installers in src-tauri/target/release/bundle
+```
+
+Colors, spacing and so on are defined in `docs/design/tokens.json`; run `npm run tokens` in `apps/web` after changing them.
 
 ### MusicBrainz Examples
 

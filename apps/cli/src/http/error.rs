@@ -55,36 +55,10 @@ impl IntoResponse for ApiError {
 
 impl From<DsotError> for ApiError {
     fn from(error: DsotError) -> Self {
-        use DsotError as E;
-        let (status, code) = match &error {
-            E::InvalidInput(_)
-            | E::InvalidId(_)
-            | E::InvalidHash(_)
-            | E::InvalidPairingTicket(_)
-            | E::ConfigRejected(_) => (StatusCode::BAD_REQUEST, "invalid_input"),
-            E::NotFound { .. } | E::BackendNotConfigured(_) => (StatusCode::NOT_FOUND, "not_found"),
-            E::StorageReadOnly(_)
-            | E::StorageNoMetadata(_)
-            | E::VolumeMarkerMismatch { .. }
-            | E::LibraryAlreadyBound { .. }
-            | E::PairingRejected(_)
-            | E::UnauthorizedPeer(_) => (StatusCode::CONFLICT, "conflict"),
-            E::Import(_) | E::ValueTooLarge { .. } | E::InvalidAudio(_) => {
-                (StatusCode::UNPROCESSABLE_ENTITY, "unprocessable")
-            }
-            E::Catalog { .. }
-            | E::MusicBrainz(_)
-            | E::MusicBrainzIncomplete(_)
-            | E::Network(_)
-            | E::Backend { .. }
-            | E::Sync(_)
-            | E::SyncProtocol(_) => (StatusCode::BAD_GATEWAY, "upstream"),
-            E::Offline(_) | E::StorageUnavailable { .. } | E::BlobNotAvailable { .. } => {
-                (StatusCode::SERVICE_UNAVAILABLE, "unavailable")
-            }
-            _ => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
-        };
-        Self::new(status, code, error.to_string())
+        let kind = error.kind();
+        let status = StatusCode::from_u16(kind.status());
+        let status = status.unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+        Self::new(status, kind.code(), error.to_string())
     }
 }
 

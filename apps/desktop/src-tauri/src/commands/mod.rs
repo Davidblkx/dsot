@@ -1,0 +1,15 @@
+//! What the interface can call. All of it is done by [`dsot_core::app::App`].
+
+pub mod app;
+pub mod catalog;
+pub mod devices;
+pub mod inbox;
+pub mod library;
+pub mod storage;
+
+use tauri::State;
+
+use crate::error::CommandResult;
+use crate::state::DesktopState;
+
+type Desktop<'a> = State<'a, DesktopState>;

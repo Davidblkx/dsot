@@ -19,7 +19,7 @@ use tokio::sync::Mutex;
 
 pub use catalog::{CatalogHit, CatalogSearchReport, CatalogSearchRequest, ProviderProblem};
 pub use config::{ConfigChange, ConfigView};
-pub use devices::{DeviceInfo, PairReport, SyncOutcome};
+pub use devices::{DeviceInfo, DeviceList, PairReport, SyncOutcome};
 pub use files::{FileCopy, FileDetails, FileFilter, FileSummary};
 pub use inbox::InboxEntry;
 pub use library_types::{

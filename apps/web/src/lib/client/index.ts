@@ -1,0 +1,121 @@
+import type * as T from './types'
+
+export type * from './types'
+
+/** What depends on where the interface runs. */
+export interface Capabilities {
+  mode: 'web' | 'desktop'
+  /** There is a password, and there are API tokens. */
+  supportsAuth: boolean
+  canPickNativeFolder: boolean
+  canOpenRemoteServer: boolean
+}
+
+/** Everything the interface can ask DSOT to do, however it reaches it. */
+export interface DsotClient {
+  readonly capabilities: Capabilities
+
+  health(): Promise<T.Health>
+  setupPassword(password: string): Promise<void>
+  login(password: string): Promise<void>
+  logout(): Promise<void>
+  listTokens(): Promise<T.ApiToken[]>
+  createToken(name: string): Promise<T.NewApiToken>
+  revokeToken(id: string): Promise<void>
+
+  search(q: string): Promise<T.SearchResults>
+  listArtists(): Promise<T.Artist[]>
+  getArtist(id: T.Id): Promise<T.ArtistDetails>
+  createArtist(input: T.ArtistInput): Promise<T.Artist>
+  updateArtist(id: T.Id, patch: Partial<T.ArtistInput>): Promise<T.Artist>
+  addArtistAlias(id: T.Id, name: string): Promise<T.ArtistAlias>
+  deleteArtist(id: T.Id): Promise<void>
+  listReleaseGroups(artist?: T.Id): Promise<T.ReleaseGroup[]>
+  getReleaseGroup(id: T.Id): Promise<T.ReleaseGroupDetails>
+  createReleaseGroup(input: T.ReleaseGroupInput): Promise<T.ReleaseGroup>
+  deleteReleaseGroup(id: T.Id): Promise<void>
+  listReleases(filter?: T.ReleaseFilter): Promise<T.Release[]>
+  getRelease(id: T.Id): Promise<T.ReleaseDetails>
+  createRelease(input: T.ReleaseInput): Promise<T.Release>
+  deleteRelease(id: T.Id): Promise<void>
+  listRecordings(): Promise<T.Recording[]>
+  getRecording(id: T.Id): Promise<T.RecordingDetails>
+  createRecording(input: T.RecordingInput): Promise<T.Recording>
+  deleteRecording(id: T.Id): Promise<void>
+  listTracks(release?: T.Id): Promise<T.Track[]>
+  createTrack(input: T.TrackInput): Promise<T.Track>
+  deleteTrack(id: T.Id): Promise<void>
+
+  catalogProviders(): Promise<T.CatalogProvider[]>
+  catalogSearch(query: T.CatalogQuery): Promise<T.CatalogSearchReport>
+  /** Import a release named like `deezer:302127`. */
+  catalogImport(releaseRef: string): Promise<T.ImportedRelease>
+
+  listInbox(status?: T.InboxStatus): Promise<T.InboxEntry[]>
+  createInboxItem(kind: T.InboxKind, content: string): Promise<T.InboxEntry>
+  resolveInboxItem(id: T.Id, targetId: T.Id): Promise<T.InboxEntry>
+  failInboxItem(id: T.Id): Promise<T.InboxEntry>
+  reopenInboxItem(id: T.Id): Promise<T.InboxEntry>
+  deleteInboxItem(id: T.Id): Promise<void>
+
+  storageStatus(): Promise<T.StorageStatus[]>
+  storageScan(request?: T.ScanRequest): Promise<T.ScanReport>
+  storageOrganize(request: T.OrganizeRequest): Promise<T.OrganizeReport>
+  importDirectory(request: T.ImportRequest): Promise<T.ImportReport>
+  listFiles(filter?: T.FileFilter): Promise<T.FileSummary[]>
+  getFile(id: T.Id): Promise<T.FileDetails>
+  pinFile(id: T.Id, fetch?: boolean): Promise<T.FileDetails>
+  unpinFile(id: T.Id): Promise<T.FileDetails>
+  cacheStats(): Promise<T.CacheStatus>
+  cachePrune(maxBytes?: number): Promise<T.PruneReport>
+
+  listDevices(): Promise<T.DeviceList>
+  createInvite(): Promise<string>
+  pairDevice(ticket: string): Promise<T.PairReport>
+  unpairDevice(id: string): Promise<void>
+  /** Sync with one device, or with all of them. */
+  syncNow(target?: string): Promise<T.SyncOutcome[]>
+
+  getConfig(): Promise<T.ConfigView>
+  patchConfig(patch: T.ConfigPatch): Promise<T.ConfigChange>
+
+  /** Let the user choose a folder. `null` if they did not. */
+  pickFolder?(): Promise<string | null>
+  /** Open the interface of another DSOT server. */
+  openRemoteServer?(url: string): Promise<void>
+}
+
+/** A failure reported by DSOT. `status` is that of HTTP, or 0 without an answer. */
+export class ApiClientError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'ApiClientError'
+  }
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+interface TauriWindow {
+  __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } }
+}
+
+/** Other windows of the desktop app show remote servers, which use HTTP. */
+export function isDesktopWindow(scope: unknown = globalThis): boolean {
+  const { __TAURI_INTERNALS__: tauri } = scope as TauriWindow
+  return tauri?.metadata?.currentWindow?.label === 'main'
+}
+
+export async function createClient(onUnauthorized: () => void): Promise<DsotClient> {
+  if (isDesktopWindow()) {
+    const { TauriDsotClient } = await import('./tauri')
+    return new TauriDsotClient()
+  }
+  const { HttpDsotClient } = await import('./http')
+  return new HttpDsotClient({ onUnauthorized })
+}

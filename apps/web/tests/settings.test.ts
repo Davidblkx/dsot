@@ -1,0 +1,162 @@
+import { screen, waitFor, within } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+
+import type { ConfigPatch, ConfigView } from '../src/lib/client'
+import SettingsView from '../src/routes/SettingsView.svelte'
+import { config, fakeClient, show } from './fakes'
+
+const button = (name: string) => screen.findByRole('button', { name })
+const open = async (name: string) => userEvent.click(await screen.findByRole('tab', { name }))
+const view = (changes: Partial<ConfigView> = {}): ConfigView => ({
+  config: config(),
+  warnings: [],
+  config_path: '/etc/dsot.toml',
+  ...changes,
+})
+
+test('settings are saved, with a hint to restart', async () => {
+  const client = fakeClient({
+    getConfig: view({
+      warnings: [
+        { kind: 'invalid_value', key: 'log.level', reason: 'expected a level' },
+        { kind: 'unknown_key', key: 'log.levle' },
+      ],
+    }),
+    patchConfig: (patch: ConfigPatch) => {
+      const after = config()
+      after.device.name = String(patch.device?.['name'])
+      return { ...view({ config: after }), restart_required: true }
+    },
+  })
+  show(client, SettingsView)
+  const user = userEvent.setup()
+  const name = await screen.findByLabelText('Device name')
+  expect(screen.getByRole('alert')).toHaveTextContent(/log.level.*expected a level.*unknown/)
+  expect(await button('Save')).toBeDisabled()
+  await user.clear(name)
+  await user.type(name, 'attic')
+  await user.clear(screen.getByLabelText('Log file'))
+  await user.click(await button('Save'))
+  expect(await screen.findByText(/Restart DSOT/)).toBeVisible()
+  const patch = { device: { name: 'attic' }, log: { file: null } }
+  expect(client.patchConfig).toHaveBeenCalledWith(patch)
+  expect(screen.queryByText('Some settings are ignored')).toBeNull()
+  expect(await button('Save')).toBeDisabled()
+})
+
+test('changes are kept if they are refused, and can be discarded', async () => {
+  const refuse = () => {
+    throw new Error('device.name: must not be empty')
+  }
+  show(fakeClient({ getConfig: view(), patchConfig: refuse }), SettingsView)
+  const user = userEvent.setup()
+  await user.type(await screen.findByLabelText('Device name'), '!')
+  await user.click(await button('Save'))
+  expect(await screen.findByRole('alert')).toHaveTextContent('must not be empty')
+  expect(screen.getByLabelText('Device name')).toHaveValue('nas!')
+  await user.click(await button('Discard changes'))
+  expect(screen.getByLabelText('Device name')).toHaveValue('nas')
+})
+
+test('secrets are only sent if they are typed', async () => {
+  const patchConfig = { ...view(), restart_required: false }
+  const client = fakeClient({ getConfig: view(), patchConfig })
+  show(client, SettingsView)
+  const user = userEvent.setup()
+  await open('Catalogs')
+  const token = screen.getByLabelText('Discogs token')
+  expect(token).toHaveValue('')
+  expect(token).toHaveAttribute('placeholder', '••••••••')
+  await user.type(token, 'x')
+  await user.clear(token)
+  expect(await button('Save')).toBeDisabled()
+  await user.click(await button('Move MusicBrainz up'))
+  await user.click(await button('Save'))
+  const providers = ['musicbrainz', 'deezer', 'discogs']
+  await waitFor(() => expect(client.patchConfig).toHaveBeenCalledWith({ catalog: { providers } }))
+  await user.type(screen.getByLabelText('Discogs token'), 'secret')
+  await user.click(await button('Save'))
+  const discogs = { token: 'secret' }
+  await waitFor(() => expect(client.patchConfig).toHaveBeenLastCalledWith({ catalog: { discogs } }))
+  await user.click(await button('Remove Discogs token'))
+  await user.click(await button('Save'))
+  await waitFor(() =>
+    expect(client.patchConfig).toHaveBeenLastCalledWith({ catalog: { discogs: { token: null } } }),
+  )
+})
+
+test('storages are added, changed and removed', async () => {
+  const client = fakeClient(
+    {
+      getConfig: view(),
+      patchConfig: { ...view(), restart_required: false },
+      pickFolder: '/mnt/usb',
+    },
+    { canPickNativeFolder: true },
+  )
+  show(client, SettingsView)
+  const user = userEvent.setup()
+  await open('Storage')
+  await user.type(await screen.findByLabelText('Name'), 'default')
+  expect(await button('Add folder')).toBeDisabled() // there is one
+  await user.clear(screen.getByLabelText('Name'))
+  await user.type(screen.getByLabelText('Name'), 'usb')
+  await user.click(await button('Add folder'))
+  const usb = within(await screen.findByRole('region', { name: 'usb' }))
+  await user.click(usb.getByRole('button', { name: 'Choose folder…' }))
+  await waitFor(() => expect(usb.getByLabelText('Folder')).toHaveValue('/mnt/usb'))
+  await user.click(await button('Remove cloud'))
+  await user.click(await button('Save'))
+  await waitFor(() => expect(client.patchConfig).toHaveBeenCalled())
+  const [patch] = client.patchConfig.mock.calls[0] as [ConfigPatch]
+  expect(patch).toEqual({
+    storage: {
+      local: { usb: expect.objectContaining({ path: '/mnt/usb', mode: 'read_only' }) },
+      remove_s3: ['cloud'],
+    },
+  })
+})
+
+test('a new token is shown once', async () => {
+  const token = { id: 't', name: 'backup', created_at_ms: 0, last_used_ms: null }
+  const client = fakeClient({
+    getConfig: view(),
+    listTokens: [token],
+    createToken: { ...token, token: 'dsot_tok_1' },
+    revokeToken: undefined,
+  })
+  show(client, SettingsView)
+  const user = userEvent.setup()
+  await open('Server')
+  await user.type(await screen.findByLabelText('Name of the token'), 'backup')
+  await user.click(await button('Create token'))
+  expect(await screen.findByLabelText('Token')).toHaveValue('dsot_tok_1')
+  await user.click(await button('Close'))
+  expect(screen.queryByDisplayValue('dsot_tok_1')).toBeNull()
+  await user.click(await button('Revoke'))
+  const dialog = await screen.findByRole('dialog', { name: 'Revoke backup?' })
+  await user.click(within(dialog).getByRole('button', { name: 'Revoke' }))
+  await waitFor(() => expect(client.revokeToken).toHaveBeenCalledWith('t'))
+})
+
+test('the desktop app has no tokens, but opens other servers', async () => {
+  const client = fakeClient(
+    { getConfig: view(), openRemoteServer: undefined },
+    { mode: 'desktop', supportsAuth: false, canOpenRemoteServer: true },
+  )
+  show(client, SettingsView)
+  const user = userEvent.setup()
+  await open('Server')
+  expect(screen.queryByRole('region', { name: 'API tokens' })).toBeNull()
+  await user.type(await screen.findByLabelText('Address of the server'), 'http://nas:8080')
+  await user.click(await button('Open'))
+  await waitFor(() => expect(client.openRemoteServer).toHaveBeenCalledWith('http://nas:8080'))
+})
+
+test('the theme is remembered', async () => {
+  show(fakeClient({ getConfig: view() }), SettingsView)
+  await open('Appearance')
+  await userEvent.click(screen.getByLabelText('Light'))
+  expect(localStorage.getItem('dsot.theme')).toBe('light')
+})

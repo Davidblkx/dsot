@@ -1,0 +1,150 @@
+import { ApiClientError, type Capabilities, type DsotClient } from './index'
+import type * as T from './types'
+
+type Query = { [name: string]: string | number | undefined }
+
+interface Options {
+  baseUrl?: string
+  /** Called if the session is over. */
+  onUnauthorized?: () => void
+  fetch?: typeof fetch
+}
+
+export class HttpDsotClient implements DsotClient {
+  readonly capabilities: Capabilities = {
+    mode: 'web',
+    supportsAuth: true,
+    canPickNativeFolder: false,
+    canOpenRemoteServer: false,
+  }
+
+  constructor(private readonly options: Options = {}) {}
+
+  private async request<R>(method: string, path: string, body?: unknown): Promise<R> {
+    const send = this.options.fetch ?? fetch
+    let response: Response
+    try {
+      response = await send(`${this.options.baseUrl ?? ''}/api/v1${path}`, {
+        method,
+        credentials: 'same-origin',
+        ...(body !== undefined && {
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      })
+    } catch {
+      throw new ApiClientError(0, 'unreachable', 'The DSOT server cannot be reached.')
+    }
+    const text = await response.text()
+    if (response.ok) return parse(text) as R
+
+    const { error } = (parse(text) ?? {}) as { error?: { code?: string; message?: string } }
+    // A wrong password is no reason to leave the login.
+    if (response.status === 401 && path !== '/auth/login') this.options.onUnauthorized?.()
+    throw new ApiClientError(
+      response.status,
+      error?.code ?? 'unknown',
+      error?.message ?? `The server answered with status ${response.status}.`,
+    )
+  }
+
+  private get<R>(path: string, query: Query = {}): Promise<R> {
+    const params = new URLSearchParams()
+    for (const [name, value] of Object.entries(query)) {
+      if (value !== undefined && value !== '') params.set(name, String(value))
+    }
+    return this.request<R>('GET', params.size > 0 ? `${path}?${params}` : path)
+  }
+
+  private post<R>(path: string, body?: unknown): Promise<R> {
+    return this.request<R>('POST', path, body)
+  }
+
+  private async delete(path: string, id: string): Promise<void> {
+    await this.request('DELETE', at(path, id))
+  }
+
+  health = () => this.get<T.Health>('/health')
+  setupPassword = (password: string) => this.post<void>('/auth/setup', { password })
+  login = (password: string) => this.post<void>('/auth/login', { password })
+  logout = () => this.post<void>('/auth/logout')
+  listTokens = () => this.get<T.ApiToken[]>('/auth/tokens')
+  createToken = (name: string) => this.post<T.NewApiToken>('/auth/tokens', { name })
+  revokeToken = (id: string) => this.delete('/auth/tokens', id)
+
+  search = (q: string) => this.get<T.SearchResults>('/search', { q })
+  listArtists = () => this.get<T.Artist[]>('/artists')
+  getArtist = (id: T.Id) => this.get<T.ArtistDetails>(at('/artists', id))
+  createArtist = (input: T.ArtistInput) => this.post<T.Artist>('/artists', input)
+  updateArtist = (id: T.Id, patch: Partial<T.ArtistInput>) =>
+    this.request<T.Artist>('PATCH', at('/artists', id), patch)
+  addArtistAlias = (id: T.Id, name: string) =>
+    this.post<T.ArtistAlias>(`${at('/artists', id)}/aliases`, { name })
+  deleteArtist = (id: T.Id) => this.delete('/artists', id)
+  listReleaseGroups = (artist?: T.Id) => this.get<T.ReleaseGroup[]>('/release-groups', { artist })
+  getReleaseGroup = (id: T.Id) => this.get<T.ReleaseGroupDetails>(at('/release-groups', id))
+  createReleaseGroup = (input: T.ReleaseGroupInput) =>
+    this.post<T.ReleaseGroup>('/release-groups', input)
+  deleteReleaseGroup = (id: T.Id) => this.delete('/release-groups', id)
+  listReleases = (filter: T.ReleaseFilter = {}) => this.get<T.Release[]>('/releases', { ...filter })
+  getRelease = (id: T.Id) => this.get<T.ReleaseDetails>(at('/releases', id))
+  createRelease = (input: T.ReleaseInput) => this.post<T.Release>('/releases', input)
+  deleteRelease = (id: T.Id) => this.delete('/releases', id)
+  listRecordings = () => this.get<T.Recording[]>('/recordings')
+  getRecording = (id: T.Id) => this.get<T.RecordingDetails>(at('/recordings', id))
+  createRecording = (input: T.RecordingInput) => this.post<T.Recording>('/recordings', input)
+  deleteRecording = (id: T.Id) => this.delete('/recordings', id)
+  listTracks = (release?: T.Id) => this.get<T.Track[]>('/tracks', { release })
+  createTrack = (input: T.TrackInput) => this.post<T.Track>('/tracks', input)
+  deleteTrack = (id: T.Id) => this.delete('/tracks', id)
+
+  catalogProviders = () => this.get<T.CatalogProvider[]>('/catalog/providers')
+  catalogSearch = (query: T.CatalogQuery) =>
+    this.get<T.CatalogSearchReport>('/catalog/search', { ...query })
+  catalogImport = (release_ref: string) =>
+    this.post<T.ImportedRelease>('/catalog/import', { release_ref })
+
+  listInbox = (status?: T.InboxStatus) => this.get<T.InboxEntry[]>('/inbox', { status })
+  createInboxItem = (kind: T.InboxKind, content: string) =>
+    this.post<T.InboxEntry>('/inbox', { kind, content })
+  resolveInboxItem = (id: T.Id, target_id: T.Id) =>
+    this.post<T.InboxEntry>(`${at('/inbox', id)}/resolve`, { target_id })
+  failInboxItem = (id: T.Id) => this.post<T.InboxEntry>(`${at('/inbox', id)}/fail`)
+  reopenInboxItem = (id: T.Id) => this.post<T.InboxEntry>(`${at('/inbox', id)}/reopen`)
+  deleteInboxItem = (id: T.Id) => this.delete('/inbox', id)
+
+  storageStatus = () => this.get<T.StorageStatus[]>('/storage/status')
+  storageScan = (request: T.ScanRequest = {}) => this.post<T.ScanReport>('/storage/scan', request)
+  storageOrganize = (request: T.OrganizeRequest) =>
+    this.post<T.OrganizeReport>('/storage/organize', request)
+  importDirectory = (request: T.ImportRequest) =>
+    this.post<T.ImportReport>('/files/import', request)
+  listFiles = (filter: T.FileFilter = {}) => this.get<T.FileSummary[]>('/files', { ...filter })
+  getFile = (id: T.Id) => this.get<T.FileDetails>(at('/files', id))
+  pinFile = (id: T.Id, fetch = true) =>
+    this.post<T.FileDetails>(`${at('/files', id)}/pin`, { fetch })
+  unpinFile = (id: T.Id) => this.request<T.FileDetails>('DELETE', `${at('/files', id)}/pin`)
+  cacheStats = () => this.get<T.CacheStatus>('/files/cache')
+  cachePrune = (max_bytes?: number) =>
+    this.post<T.PruneReport>('/files/cache/prune', max_bytes === undefined ? {} : { max_bytes })
+
+  listDevices = () => this.get<T.DeviceList>('/devices')
+  createInvite = async () => (await this.post<{ ticket: string }>('/devices/invite')).ticket
+  pairDevice = (ticket: string) => this.post<T.PairReport>('/devices/pair', { ticket })
+  unpairDevice = (id: string) => this.delete('/devices', id)
+  syncNow = (target?: string) =>
+    this.post<T.SyncOutcome[]>('/sync', target === undefined ? {} : { target })
+
+  getConfig = () => this.get<T.ConfigView>('/config')
+  patchConfig = (patch: T.ConfigPatch) => this.request<T.ConfigChange>('PATCH', '/config', patch)
+}
+
+const at = (path: string, id: string) => `${path}/${encodeURIComponent(id)}`
+
+function parse(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
