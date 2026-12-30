@@ -1,0 +1,119 @@
+package pt.davidpires.dsot.ui.settings
+
+import java.io.File
+import java.io.RandomAccessFile
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import pt.davidpires.dsot.data.ConfigView
+import pt.davidpires.dsot.data.DsotRepository
+import pt.davidpires.dsot.data.text
+import pt.davidpires.dsot.data.with
+import pt.davidpires.dsot.ui.common.DsotViewModel
+import pt.davidpires.dsot.ui.common.Load
+import pt.davidpires.dsot.ui.common.attempt
+
+const val LOG_LINES = 200
+
+data class SettingsState(
+    /** As it is in the file. */
+    val saved: ConfigView,
+    /** As it is on the screen. */
+    val edited: JsonObject = saved.config,
+) {
+    val patch: JsonObject = ConfigPatchBuilder.build(saved.config, edited)
+    val hasChanges: Boolean get() = patch.isNotEmpty()
+}
+
+class SettingsViewModel(
+    repository: DsotRepository,
+    val log: File,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) : DsotViewModel(repository) {
+    private val _state = MutableStateFlow<Load<SettingsState>>(Load.Loading)
+    private val _logLines = MutableStateFlow<List<String>?>(null)
+
+    val state: StateFlow<Load<SettingsState>> = _state.asStateFlow()
+
+    /** The end of the log file while it is shown. */
+    val logLines: StateFlow<List<String>?> = _logLines.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        act {
+            _state.value = Load.Loading
+            _state.value = attempt {
+                SettingsState(ConfigView.parse(repository.read { getConfigJson() }))
+            }
+        }
+    }
+
+    /** Change a setting on the screen. `null` removes a volume. */
+    fun set(value: JsonElement?, vararg path: String) = _state.update { load ->
+        if (load !is Load.Ready) return@update load
+        Load.Ready(load.value.copy(edited = load.value.edited.with(path.toList(), value)))
+    }
+
+    fun set(value: String, vararg path: String) = set(JsonPrimitive(value), *path)
+
+    fun set(value: Boolean, vararg path: String) = set(JsonPrimitive(value), *path)
+
+    fun set(value: List<String>, vararg path: String) =
+        set(JsonArray(value.map(::JsonPrimitive)), *path)
+
+    fun setLogFile(isOn: Boolean) =
+        set(if (isOn) JsonPrimitive(log.path) else JsonNull, "log", "file")
+
+    fun discard() = _state.update { load ->
+        if (load is Load.Ready) Load.Ready(SettingsState(load.value.saved)) else load
+    }
+
+    /** Write the changes to `config.toml` and use them. */
+    fun save() = act {
+        val before = (_state.value as? Load.Ready)?.value?.takeIf { it.hasChanges } ?: return@act
+        val answer = repository.write { patchConfigJson(before.patch.toString()) }
+        val after = ConfigView.parse(answer)
+        _state.value = Load.Ready(SettingsState(after))
+        if (after.restartRequired) repository.restart()
+        // The log is set up once, when the app starts.
+        val hasNewLog = listOf("level", "file")
+            .any { before.saved.config.text("log", it) != after.config.text("log", it) }
+        say(if (hasNewLog) "Saved. Close and open DSOT to change the log." else "Saved")
+    }
+
+    fun showLog() = act { _logLines.value = withContext(io) { tail(log, LOG_LINES) } }
+
+    fun hideLog() {
+        _logLines.value = null
+    }
+
+    fun clearLog() = act {
+        withContext(io) { if (log.exists()) log.writeText("") }
+        _logLines.value = emptyList()
+    }
+}
+
+/** The last lines, without reading a large file as a whole. */
+internal fun tail(file: File, lines: Int): List<String> {
+    if (!file.exists()) return emptyList()
+    val bytes = RandomAccessFile(file, "r").use { source ->
+        val size = minOf(source.length(), lines * MAX_LINE_BYTES)
+        source.seek(source.length() - size)
+        ByteArray(size.toInt()).also(source::readFully)
+    }
+    return bytes.decodeToString().lines().dropLastWhile(String::isEmpty).takeLast(lines)
+}
+
+private const val MAX_LINE_BYTES = 1024L

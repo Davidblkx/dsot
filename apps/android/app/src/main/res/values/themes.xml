@@ -1,0 +1,10 @@
+<resources>
+    <!-- Until Compose draws: the `bg` and `accent` of docs/design/tokens.json. -->
+    <color name="background">#171412</color>
+    <color name="accent">#E0A13A</color>
+
+    <style name="Theme.Dsot" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+</resources>

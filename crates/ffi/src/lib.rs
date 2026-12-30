@@ -1,0 +1,30 @@
+//! DSOT for apps that are not written in Rust, like the one for Android.
+//!
+//! [`DsotApp`] wraps [`dsot_core::app::App`]. Its methods block, so call them
+//! from a background thread. See `scripts/build-android-ffi.sh`.
+
+uniffi::setup_scaffolding!();
+
+#[cfg(target_os = "android")]
+mod android;
+mod app;
+mod catalog;
+mod config;
+mod devices;
+mod error;
+mod import;
+mod inbox;
+mod library;
+mod logging;
+mod records;
+mod storage;
+
+pub use app::DsotApp;
+pub use catalog::*;
+pub use devices::*;
+pub use error::FfiError;
+pub use import::*;
+pub use inbox::*;
+pub use logging::init_logging;
+pub use records::*;
+pub use storage::*;

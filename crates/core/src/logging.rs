@@ -32,11 +32,16 @@ pub struct LoggingOptions<'a> {
 /// Install the logger of this process. `RUST_LOG` takes precedence over the
 /// level. Does nothing if there is a logger already.
 pub fn init(options: LoggingOptions<'_>) -> Result<()> {
-    let (max_level, logger) = build_dispatch(options)?.into_log();
+    install(build_dispatch(options)?);
+    Ok(())
+}
+
+/// Install a logger that was extended by the application.
+pub fn install(dispatch: Dispatch) {
+    let (max_level, logger) = dispatch.into_log();
     if log::set_boxed_logger(logger).is_ok() {
         log::set_max_level(max_level);
     }
-    Ok(())
 }
 
 pub fn build_dispatch(options: LoggingOptions<'_>) -> Result<Dispatch> {

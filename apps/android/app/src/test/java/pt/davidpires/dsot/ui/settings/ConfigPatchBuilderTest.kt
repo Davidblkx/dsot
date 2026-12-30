@@ -1,0 +1,103 @@
+package pt.davidpires.dsot.ui.settings
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import pt.davidpires.dsot.data.with
+
+val CONFIG: JsonObject = Json.parseToJsonElement(
+    """{
+        "data_dir": "/data",
+        "device": {"name": "Fold"},
+        "log": {"level": "info", "file": null},
+        "network": {"enabled": true, "relay_urls": [], "peer_priority": 50},
+        "musicbrainz": {"contact": "me@example.org"},
+        "catalog": {"providers": ["deezer"], "discogs": {"enabled": true, "token": "***"}},
+        "storage": {
+            "cache_max_bytes": 10,
+            "local": {"default": {"path": "/music", "priority": 0}},
+            "s3": {"b2": {"bucket": "b", "prefix": "p", "secret_access_key": "[REDACTED]"}}
+        }
+    }""",
+).jsonObject
+
+class ConfigPatchBuilderTest {
+    private fun patch(vararg changes: Pair<String, Any?>): JsonObject {
+        val edited = changes.fold(CONFIG) { config, (path, value) ->
+            val json = when (value) {
+                null -> null
+                is JsonObject -> value
+                is JsonNull -> value
+                is Number -> JsonPrimitive(value)
+                else -> JsonPrimitive(value.toString())
+            }
+            config.with(path.split('.'), json)
+        }
+        return ConfigPatchBuilder.build(CONFIG, edited)
+    }
+
+    private fun json(text: String) = Json.parseToJsonElement(text)
+
+    @Test
+    fun `nothing changed means an empty patch without any secret`() {
+        assertEquals(JsonObject(emptyMap()), patch())
+    }
+
+    @Test
+    fun `only what changed is sent`() {
+        val patch = patch("device.name" to "Tab", "network.peer_priority" to 5)
+        assertEquals(json("""{"device":{"name":"Tab"},"network":{"peer_priority":5}}"""), patch)
+        assertEquals("changed back", JsonObject(emptyMap()), patch("device.name" to "Fold"))
+    }
+
+    @Test
+    fun `hidden secrets are never sent, also next to a change`() {
+        for (hidden in HIDDEN) {
+            val patch = patch(
+                "catalog.discogs.token" to hidden,
+                "catalog.discogs.enabled" to "x",
+                "storage.s3.b2.secret_access_key" to hidden,
+                "storage.s3.b2.bucket" to "c",
+            )
+            val expected =
+                """{"catalog":{"discogs":{"enabled":"x"}},"storage":{"s3":{"b2":{"bucket":"c"}}}}"""
+            assertEquals(json(expected), patch)
+        }
+    }
+
+    @Test
+    fun `secrets are replaced and removed`() {
+        val replaced = patch("catalog.discogs.token" to "new")
+        assertEquals(json("""{"catalog":{"discogs":{"token":"new"}}}"""), replaced)
+        val removed = json("""{"catalog":{"discogs":{"token":null}}}""")
+        assertEquals(removed, patch("catalog.discogs.token" to ""))
+        assertEquals(removed, patch("catalog.discogs.token" to JsonNull))
+    }
+
+    @Test
+    fun `empty text only removes settings that may be missing`() {
+        val expected = """{"device":{"name":""},"musicbrainz":{"contact":null},
+            "storage":{"s3":{"b2":{"prefix":null}}}}"""
+        val patch =
+            patch("device.name" to "", "musicbrainz.contact" to " ", "storage.s3.b2.prefix" to "")
+        assertEquals(json(expected), patch)
+        assertEquals("missing already", JsonObject(emptyMap()), patch("log.file" to ""))
+    }
+
+    @Test
+    fun `volumes are added and removed`() {
+        val volume = json("""{"path":"/usb"}""").jsonObject
+        val patch = patch(
+            "storage.local.usb" to volume,
+            "storage.local.empty" to JsonObject(emptyMap()),
+            "storage.s3.b2" to null,
+        )
+        val expected =
+            """{"storage":{"local":{"usb":{"path":"/usb"},"empty":{}},"remove_s3":["b2"]}}"""
+        assertEquals(json(expected), patch)
+    }
+}

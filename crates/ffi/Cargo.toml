@@ -1,0 +1,32 @@
+[package]
+name = "dsot-ffi"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+dsot-core = { workspace = true }
+log = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+uniffi = { workspace = true, features = ["cli"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = { version = "0.15", default-features = false }
+iroh = { workspace = true }
+jni = "0.22"
+rustls-platform-verifier = "0.7"
+
+[dev-dependencies]
+lofty = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

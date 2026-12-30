@@ -1,0 +1,37 @@
+package pt.davidpires.dsot.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/** The icons of the web interface, see `apps/web/src/components/Icon.svelte`. */
+object DsotIcons {
+    val Library = icon("Library", "M4 19V5m5 14V5m4.5.5 4.5 13M4 5h5v14H4z")
+    val Catalog = icon("Catalog", "M12 3v12m0 0-4-4m4 4 4-4M4 19h16")
+    val Inbox = icon("Inbox", "M4 13 7 5h10l3 8v6H4zm0 0h5l1.5 3h3L15 13h5")
+    val Storage = icon("Storage", "M4 6h16v5H4zm0 7h16v5H4zM7.5 8.5h.01m-.01 7h.01")
+    val Devices = icon("Devices", "M3 6h13v9H3zm6 9v3m-3 0h6m4-9h5v10h-5z")
+    val Settings = icon("Settings", "M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5v5m-7 5v5")
+    val Search =
+        icon("Search", "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13m4.8 11.3L20 20")
+    val Add = icon("Add", "M12 5v14M5 12h14")
+    val Back = icon("Back", "M20 12H4m0 0 6-6m-6 6 6 6", autoMirror = true)
+    val Close = icon("Close", "M6 6l12 12M18 6 6 18")
+    val Expand = icon("Expand", "M6 9l6 6 6-6")
+    val Collapse = icon("Collapse", "M6 15l6-6 6 6")
+}
+
+private fun icon(name: String, path: String, autoMirror: Boolean = false): ImageVector =
+    ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = autoMirror)
+        .addPath(
+            pathData = addPathNodes(path),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.7f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+        .build()

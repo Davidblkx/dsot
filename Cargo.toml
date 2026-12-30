@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/core",
+    "crates/ffi",
     "crates/music_brainz",
     "apps/cli",
 ]
@@ -47,6 +48,7 @@ tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread
 toml_edit = "0.25"
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["fs"] }
+uniffi = "0.29"
 url = "2.5"
 urlencoding = "2.1"
 walkdir = "2"

@@ -78,15 +78,18 @@ Every design and implementation choice in DSOT should uphold these invariants:
 ├── AGENTS.md                   # Engineering & workflow instructions for AI agents
 ├── crates/
 │   ├── core/                   # dsot-core: domain model, storage, sync, network, files
+│   ├── ffi/                    # dsot-ffi: dsot-core for Kotlin, used by the Android app
 │   └── music_brainz/           # Standalone, rate-limited MusicBrainz API client
 ├── apps/
 │   ├── cli/                    # dsot-cli (`dsot` binary): primary client, dev driver & HTTP server
+│   ├── android/                # Android app (Kotlin, Compose), with Android Auto
 │   ├── web/                    # Web interface (Svelte), also used by the desktop app
 │   └── desktop/                # Desktop app (Tauri), not part of the Cargo workspace
 ├── docs/
 │   ├── adr/                    # Architecture Decision Records
 │   ├── architecture/           # Lightweight C4 docs (L1, L2, L3)
 │   └── design/                 # Design tokens shared by all apps
+├── scripts/                    # Builds crates/ffi for Android
 └── work/
     ├── thoughts/               # Raw ideas and explorations
     ├── plans/                  # Full feature designs ready to split into tasks
@@ -211,6 +214,25 @@ npm run build                            # installers in src-tauri/target/releas
 ```
 
 Colors, spacing and so on are defined in `docs/design/tokens.json`; run `npm run tokens` in `apps/web` after changing them.
+
+### Android App
+
+The app has DSOT built in as well, through `crates/ffi`. It has two panes on foldables and tablets. Building it needs JDK 17 or later, the Android SDK with platform 36 and NDK 28 or later, and:
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+cargo install cargo-ndk
+cd apps/android
+./gradlew :app:testDebugUnitTest         # needs no device and no NDK
+./gradlew :app:installDebug              # -Pdsot.abis=arm64-v8a builds only one ABI
+./gradlew :app:connectedDebugAndroidTest # with the native library, on a device
+```
+
+Gradle runs `scripts/build-android-ffi.sh` for the native library and its Kotlin code. Set `ANDROID_HOME`, or `sdk.dir` in `apps/android/local.properties`.
+
+Android only lets the app use folders of its own. Storage → Import folder copies music from a folder that you choose. A device can only join a library while its own is empty.
+
+**Android Auto** can browse artists and albums and search, but DSOT cannot play music yet. To try it with the [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu): install the app on a phone, turn on *Unknown sources* in the developer settings of Android Auto, choose *Start head unit server* there, then run `adb forward tcp:5277 tcp:5277` and `desktop-head-unit`.
 
 ### MusicBrainz Examples
 

@@ -17,3 +17,4 @@ INIT.md
 Dockerfile
 .dockerignore
 docker-compose.yml
+apps/android

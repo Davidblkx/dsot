@@ -1,0 +1,213 @@
+//! Uses the library like an app does, from ordinary threads.
+
+#![cfg(test)]
+
+#[allow(dead_code, reason = "shared with the tests of dsot-core")]
+#[path = "../../core/tests/common/audio.rs"]
+mod audio;
+
+use std::path::Path;
+use std::sync::Arc;
+
+use dsot_ffi::{DsotApp, FfiError, ImportRequest, InboxStatus, init_logging};
+use tempfile::TempDir;
+
+struct Phone {
+    dir: TempDir,
+    app: Arc<DsotApp>,
+}
+
+fn open(dir: &Path) -> Result<Arc<DsotApp>, FfiError> {
+    let path = |name: &str| dir.join(name).display().to_string();
+    DsotApp::open(
+        path("data"),
+        Some(path("config.toml")),
+        Some("Pixel".into()),
+    )
+}
+
+fn phone() -> Phone {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join("music")).unwrap();
+    let text = format!(
+        "# mine\n[network]\nrelay_enabled = false\n[storage.local.default]\npath = '{}'\n",
+        dir.path().join("music").display()
+    );
+    std::fs::write(dir.path().join("config.toml"), text).unwrap();
+    let app = open(dir.path()).unwrap();
+    Phone { dir, app }
+}
+
+#[test]
+fn a_library_is_opened_once_and_again() {
+    let phone = phone();
+    assert_eq!(phone.app.device_info().unwrap().name, "Pixel");
+    let locked = open(phone.dir.path()).err().unwrap();
+    assert!(matches!(locked, FfiError::Unavailable { .. }), "{locked}");
+    let id = phone
+        .app
+        .create_artist("Low".into(), None, None)
+        .unwrap()
+        .id;
+    drop(phone.app);
+    let app = open(phone.dir.path()).unwrap();
+    assert_eq!(app.get_artist(id).unwrap().artist.name, "Low");
+}
+
+#[test]
+fn artists_are_managed_and_found() {
+    let Phone { app, dir: _dir } = phone();
+    let artist = app
+        .create_artist("Björk".into(), None, Some("Iceland".into()))
+        .unwrap();
+    app.add_artist_alias(artist.id.clone(), "Bjork G.".into())
+        .unwrap();
+    let id = || artist.id.clone();
+    let updated = app.update_artist(id(), None, Some("Bjork".into()), Some(String::new()));
+    let updated = updated.unwrap();
+    assert_eq!(updated.sort_name.as_deref(), Some("Bjork"));
+    assert_eq!(updated.disambiguation, None);
+    assert_eq!(app.get_artist(id()).unwrap().aliases, ["Bjork G."]);
+    assert_eq!(app.search("bjo".into()).unwrap().artists, [updated]);
+    assert_eq!(app.list_releases(Some(id()), None).unwrap(), []);
+    assert_eq!(app.list_release_groups(Some(id())).unwrap(), []);
+    assert_eq!(app.list_tracks(None).unwrap(), []);
+
+    app.delete_artist(id()).unwrap();
+    assert_eq!(app.list_artists().unwrap(), []);
+    let missing = app.get_artist(id()).unwrap_err();
+    assert!(matches!(missing, FfiError::NotFound { .. }));
+    let invalid = app.get_artist("bogus".into()).unwrap_err();
+    assert!(matches!(invalid, FfiError::InvalidInput { .. }));
+}
+
+#[test]
+fn the_inbox_is_worked_through() {
+    let Phone { app, dir: _dir } = phone();
+    let note = app
+        .create_inbox("note".into(), "Buy tickets".into())
+        .unwrap();
+    assert_eq!((note.status, &note.album), (InboxStatus::Pending, &None));
+    let id = || note.id.clone();
+    let artist = app.create_artist("Low".into(), None, None).unwrap().id;
+    let resolved = app.resolve_inbox(id(), artist.clone()).unwrap();
+    assert_eq!(resolved.resolved_id, Some(artist));
+    assert_eq!(app.fail_inbox(id()).unwrap().status, InboxStatus::Failed);
+    assert_eq!(app.list_inbox(Some(InboxStatus::Pending)).unwrap(), []);
+    assert_eq!(app.reopen_inbox(id()).unwrap().status, InboxStatus::Pending);
+    assert_eq!(app.list_inbox(None).unwrap().len(), 1);
+    app.delete_inbox(id()).unwrap();
+    assert_eq!(app.list_inbox(None).unwrap(), []);
+}
+
+#[test]
+fn files_are_imported_scanned_and_organized() {
+    let phone = phone();
+    let app = &phone.app;
+    let storages = app.storage_status().unwrap();
+    assert_eq!(storages[0].name, "default");
+    assert!(storages[0].managed && storages[0].unavailable.is_none());
+    let source = phone.dir.path().join("in");
+    audio::write_track(&source.join("1.wav"), 1, "1", "Just Like Christmas");
+    let request = ImportRequest {
+        path: source.display().to_string(),
+        volume: None,
+        provider: None,
+        release_ref: None,
+        dry_run: false,
+        write_tags: false,
+        as_is: true,
+        move_files: false,
+    };
+    let report = app.import_directory(request.clone()).unwrap();
+    assert_eq!(report.errors, []);
+    assert_eq!(report.imported.len(), 1, "{report:?}");
+    let again = app.import_directory(request).unwrap();
+    assert_eq!(again.imported[0].already_present, 1);
+
+    let files = app.list_files(Some("default".into()), None).unwrap();
+    assert_eq!(files[0].volumes, ["default"]);
+    let release = report.imported[0].release_id.clone().unwrap();
+    let details = app.get_release(release).unwrap();
+    let track = details.tracks[0].clone();
+    assert!(track.duration_ms.is_some());
+    let recording = app.get_recording(track.recording_id).unwrap();
+    assert_eq!(recording.releases, [details.release]);
+
+    let scan = app.storage_scan(Vec::new(), false).unwrap();
+    assert_eq!((scan.scanned, scan.unchanged), (1, 1));
+    let plan = app.storage_organize("default".into(), true, false).unwrap();
+    assert_eq!(plan.planned, []);
+    let missing = app.storage_organize("usb".into(), true, false).unwrap_err();
+    assert!(matches!(missing, FfiError::NotFound { .. }));
+    assert_eq!(app.cache_stats().unwrap().files, 0);
+    assert_eq!(app.cache_prune().unwrap().evicted, 0);
+}
+
+#[test]
+fn settings_are_changed_as_json() {
+    let phone = phone();
+    let patch = r#"{"device":{"name":"Fold"},"catalog":{"discogs":{"token":"s3cret"}}}"#;
+    let change = phone.app.patch_config_json(patch.into()).unwrap();
+    assert!(change.contains(r#""restart_required":true"#), "{change}");
+    let shown = phone.app.get_config_json().unwrap();
+    assert!(shown.contains("Fold") && !shown.contains("s3cret"));
+    let text = std::fs::read_to_string(phone.dir.path().join("config.toml")).unwrap();
+    assert!(text.starts_with("# mine\n") && text.contains("s3cret"));
+    for patch in ["{", r#"{"devise":{}}"#, r#"{"http":{"bind":"x"}}"#] {
+        let error = phone.app.patch_config_json(patch.into()).unwrap_err();
+        assert!(matches!(error, FfiError::InvalidInput { .. }), "{error}");
+    }
+}
+
+#[test]
+fn catalogs_are_listed_and_checked() {
+    let Phone { app, dir: _dir } = phone();
+    let providers = app.catalog_providers();
+    let discogs = providers.iter().find(|p| p.name == "discogs").unwrap();
+    assert!(!discogs.available && discogs.reason.is_some());
+    let query = || "Trust".to_string();
+    assert!(
+        app.catalog_search(query(), None, Some("x".into()), None)
+            .is_err()
+    );
+    assert!(app.catalog_import("nothing".into()).is_err());
+}
+
+#[test]
+fn two_devices_pair_and_sync() {
+    let (one, two) = (phone(), phone());
+    let offline = one.app.create_pairing_ticket().unwrap_err();
+    assert!(matches!(offline, FfiError::Unavailable { .. }));
+    one.app.create_artist("Low".into(), None, None).unwrap();
+    for _ in 0..2 {
+        // Going to the background and back.
+        one.app.start_network().unwrap();
+        one.app.stop_network().unwrap();
+    }
+    one.app.start_network().unwrap();
+    two.app.start_network().unwrap();
+    assert!(one.app.device_info().unwrap().online);
+
+    let ticket = one.app.create_pairing_ticket().unwrap();
+    let outcome = two.app.pair_device(format!(" {ticket}\n")).unwrap();
+    assert_eq!(outcome.error, None);
+    assert_eq!(two.app.list_artists().unwrap()[0].name, "Low");
+    let device = two.app.list_devices().unwrap().remove(0);
+    let synced = two.app.sync_now(Some(device.endpoint_id.clone())).unwrap();
+    assert!(synced[0].stats.is_some(), "{synced:?}");
+    two.app.unpair_device(device.endpoint_id).unwrap();
+    assert_eq!(two.app.list_devices().unwrap(), []);
+    two.app.stop_network().unwrap();
+    one.app.stop_network().unwrap();
+}
+
+#[test]
+fn logs_go_to_a_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("logs/dsot.log");
+    assert!(init_logging("loud".into(), None).is_err());
+    init_logging("info".into(), Some(path.display().to_string())).unwrap();
+    init_logging("info".into(), None).unwrap();
+    assert!(path.exists());
+}

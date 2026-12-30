@@ -1,0 +1,246 @@
+package pt.davidpires.dsot
+
+import pt.davidpires.dsot.data.DsotBackend
+import pt.davidpires.dsot.ffi.Artist
+import pt.davidpires.dsot.ffi.ArtistDetails
+import pt.davidpires.dsot.ffi.CacheStats
+import pt.davidpires.dsot.ffi.CatalogHit
+import pt.davidpires.dsot.ffi.CatalogProvider
+import pt.davidpires.dsot.ffi.CatalogSearchReport
+import pt.davidpires.dsot.ffi.DeviceInfo
+import pt.davidpires.dsot.ffi.FfiException
+import pt.davidpires.dsot.ffi.FileSummary
+import pt.davidpires.dsot.ffi.ImportReport
+import pt.davidpires.dsot.ffi.ImportRequest
+import pt.davidpires.dsot.ffi.ImportedAlbum
+import pt.davidpires.dsot.ffi.ImportedRelease
+import pt.davidpires.dsot.ffi.InboxItem
+import pt.davidpires.dsot.ffi.InboxStatus
+import pt.davidpires.dsot.ffi.OrganizeReport
+import pt.davidpires.dsot.ffi.PairedDevice
+import pt.davidpires.dsot.ffi.PlannedMove
+import pt.davidpires.dsot.ffi.Problem
+import pt.davidpires.dsot.ffi.PruneReport
+import pt.davidpires.dsot.ffi.Recording
+import pt.davidpires.dsot.ffi.RecordingDetails
+import pt.davidpires.dsot.ffi.Release
+import pt.davidpires.dsot.ffi.ReleaseDetails
+import pt.davidpires.dsot.ffi.ReleaseGroup
+import pt.davidpires.dsot.ffi.ScanReport
+import pt.davidpires.dsot.ffi.SearchResults
+import pt.davidpires.dsot.ffi.StorageStatus
+import pt.davidpires.dsot.ffi.SyncOutcome
+import pt.davidpires.dsot.ffi.SyncStats
+import pt.davidpires.dsot.ffi.Track
+
+/** A small library in memory: "Trust" and "Hey What" by Low, and Björk without releases. */
+class FakeDsotBackend : DsotBackend {
+    /** What was asked for, if a test needs to know. */
+    val calls = mutableListOf<String>()
+
+    /** Thrown by everything while it is set. */
+    var failure: Exception? = null
+    var isClosed = false
+
+    val artists = mutableListOf(
+        Artist("low", "Low", null, "US band"),
+        Artist("bjork", "Björk", "Bjork", null),
+    )
+    val groups = mutableListOf(
+        ReleaseGroup("trust-group", "low", "Trust", "album"),
+        ReleaseGroup("hey-group", "low", "Hey What", "album"),
+    )
+    val releases = mutableListOf(
+        release("trust", "trust-group", "Trust", "2002-09-24"),
+        release("hey", "hey-group", "Hey What", "2021"),
+    )
+    val tracks = mutableListOf(
+        track("t1", "trust", 1u, "Canada", null),
+        track("t2", "trust", 2u, "Candy Girl", "Low & Friends"),
+    )
+    val inbox = mutableListOf(InboxItem("i1", "note", "Buy tickets", InboxStatus.PENDING, null, null))
+    var online = false
+    var paired = listOf(PairedDevice("abc", "Laptop", null))
+    var config = """{"config":{},"warnings":[]}"""
+    var importProblem: Problem? = null
+
+    private fun <T> call(name: String, answer: () -> T): T {
+        failure?.let { throw it }
+        calls += name
+        return answer()
+    }
+
+    private fun <T> T?.found(): T = this ?: throw FfiException.NotFound("not found")
+
+    override fun close() {
+        isClosed = true
+    }
+
+    override fun listArtists() = call("listArtists") { artists.toList() }
+
+    override fun getArtist(id: String) = call("getArtist $id") {
+        val artist = artists.find { it.id == id }.found()
+        ArtistDetails(artist, listOf("Alias of ${artist.name}"), groups.filter { it.artistId == id })
+    }
+
+    override fun createArtist(name: String, sortName: String?, disambiguation: String?) =
+        call("createArtist $name") {
+            Artist("new", name, sortName, disambiguation).also { artists += it }
+        }
+
+    override fun updateArtist(id: String, name: String?, sortName: String?, disambiguation: String?) =
+        call("updateArtist $id $name '$sortName' '$disambiguation'") {
+            artists.find { it.id == id }.found()
+        }
+
+    override fun deleteArtist(id: String) =
+        call("deleteArtist $id") { check(artists.removeIf { it.id == id }) }
+
+    override fun addArtistAlias(id: String, name: String) = call("addArtistAlias $id $name") {}
+
+    override fun listReleaseGroups(artistId: String?) = call("listReleaseGroups") {
+        groups.filter { artistId == null || it.artistId == artistId }
+    }
+
+    override fun listReleases(artistId: String?, releaseGroupId: String?) = call("listReleases") {
+        val own = groups.filter { artistId == null || it.artistId == artistId }.map { it.id }
+        releases.filter {
+            it.releaseGroupId in own && (releaseGroupId ?: it.releaseGroupId) == it.releaseGroupId
+        }
+    }
+
+    override fun getRelease(id: String) = call("getRelease $id") {
+        val release = releases.find { it.id == id }.found()
+        val group = groups.first { it.id == release.releaseGroupId }
+        val artist = artists.find { it.id == group.artistId }
+        ReleaseDetails(release, artist, tracks.filter { it.releaseId == id })
+    }
+
+    override fun deleteRelease(id: String) =
+        call("deleteRelease $id") { check(releases.removeIf { it.id == id }) }
+
+    override fun getRecording(id: String) = call("getRecording $id") {
+        val track = tracks.find { it.recordingId == id }.found()
+        val recording = Recording(id, track.title, track.durationMs)
+        RecordingDetails(recording, artists[0], releases.filter { it.id == track.releaseId })
+    }
+
+    /** Without what is only known for the tracks of a release, like the real one. */
+    override fun listTracks(releaseId: String?) = call("listTracks") {
+        tracks.filter { releaseId == null || it.releaseId == releaseId }
+            .map { it.copy(durationMs = null, artist = null) }
+    }
+
+    override fun search(query: String) = call("search $query") {
+        val matches = { text: String -> text.contains(query, ignoreCase = true) }
+        SearchResults(
+            artists.filter { matches(it.name) },
+            groups.filter { matches(it.title) },
+            releases.filter { matches(it.title) },
+            tracks.filter { matches(it.title) }.map { Recording(it.recordingId, it.title, null) },
+            tracks.filter { matches(it.title) }.map { it.copy(durationMs = null, artist = null) },
+        )
+    }
+
+    override fun catalogProviders() = call("catalogProviders") {
+        listOf(
+            CatalogProvider("deezer", true, null),
+            CatalogProvider("discogs", false, "needs a token"),
+        )
+    }
+
+    override fun catalogSearch(query: String, artist: String?, provider: String?, limit: UInt?) =
+        call("catalogSearch $query $artist $provider") {
+            val hit = CatalogHit("deezer:1", "deezer", "Trust", "Low", "2002-09-24", 13u)
+            CatalogSearchReport(listOf(hit), listOf(Problem("musicbrainz", "timed out")))
+        }
+
+    override fun catalogImport(releaseRef: String) = call("catalogImport $releaseRef") {
+        ImportedRelease(releases[0], artists[0], 13u)
+    }
+
+    override fun listInbox(status: InboxStatus?) =
+        call("listInbox $status") { inbox.filter { status == null || it.status == status } }
+
+    override fun createInbox(kind: String, content: String) = call("createInbox $kind $content") {
+        InboxItem("i2", kind, content, InboxStatus.PENDING, null, null).also { inbox += it }
+    }
+
+    private fun move(id: String, status: InboxStatus, target: String? = null): InboxItem {
+        val index = inbox.indexOfFirst { it.id == id }
+        inbox[index] = inbox[index].copy(status = status, resolvedId = target)
+        return inbox[index]
+    }
+
+    override fun resolveInbox(id: String, targetId: String) =
+        call("resolveInbox $id $targetId") { move(id, InboxStatus.RESOLVED, targetId) }
+
+    override fun failInbox(id: String) = call("failInbox $id") { move(id, InboxStatus.FAILED) }
+
+    override fun reopenInbox(id: String) = call("reopenInbox $id") { move(id, InboxStatus.PENDING) }
+
+    override fun deleteInbox(id: String) =
+        call("deleteInbox $id") { check(inbox.removeIf { it.id == id }) }
+
+    override fun storageStatus() = call("storageStatus") {
+        listOf(
+            StorageStatus("default", "local", 0u, true, false, "/music", null, 2u),
+            StorageStatus("nas", "local", 1u, false, false, "/nas", "not mounted", null),
+        )
+    }
+
+    override fun storageScan(volumes: List<String>, forcePrune: Boolean) =
+        call("storageScan $volumes $forcePrune") {
+            ScanReport(listOf("default"), emptyList(), 2u, 1u, 0u, 1u, 0u, 0u, emptyList())
+        }
+
+    override fun storageOrganize(volume: String, dryRun: Boolean, writeTags: Boolean) =
+        call("storageOrganize $volume $dryRun $writeTags") {
+            val moves = listOf(PlannedMove("a.flac", "Low/Trust/1-01 - Canada.flac"))
+            OrganizeReport(if (dryRun) 0u else 1u, 1u, moves, 0u, emptyList())
+        }
+
+    override fun importDirectory(request: ImportRequest) = call("importDirectory $request") {
+        val album = ImportedAlbum("Trust", "Low", "trust", 2u, 0u)
+        ImportReport(request.dryRun, listOf(album), emptyList(), listOfNotNull(importProblem))
+    }
+
+    override fun listFiles(volume: String?, recordingId: String?): List<FileSummary> =
+        call("listFiles") { emptyList() }
+
+    override fun cacheStats() = call("cacheStats") { CacheStats(3u, 2048u, 0u, 4096u) }
+
+    override fun cachePrune() = call("cachePrune") { PruneReport(1u, 1024u, emptyList()) }
+
+    override fun deviceInfo() =
+        call("deviceInfo") { DeviceInfo("Fold", "xyz", online, emptyList()) }
+
+    override fun listDevices() = call("listDevices") { paired }
+
+    override fun startNetwork() = call("startNetwork") { online = true }
+
+    override fun stopNetwork() = call("stopNetwork") { online = false }
+
+    override fun createPairingTicket() = call("createPairingTicket") { "ticket" }
+
+    override fun pairDevice(ticket: String) = call("pairDevice $ticket") {
+        SyncOutcome(paired[0], SyncStats(1u, 2u), null)
+    }
+
+    override fun unpairDevice(endpointId: String) =
+        call("unpairDevice $endpointId") { paired = paired.filter { it.endpointId != endpointId } }
+
+    override fun syncNow(target: String?) = call("syncNow $target") {
+        listOf(SyncOutcome(paired[0], null, "offline"))
+    }
+
+    override fun getConfigJson() = call("getConfigJson") { config }
+
+    override fun patchConfigJson(patchJson: String) = call("patchConfigJson $patchJson") { config }
+}
+
+private fun release(id: String, group: String, title: String, date: String) =
+    Release(id, group, title, date, null, null, null)
+
+private fun track(id: String, release: String, position: UInt, title: String, artist: String?) =
+    Track(id, release, "$id-recording", 1u, position, title, 200_000u, artist)
