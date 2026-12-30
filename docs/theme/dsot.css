@@ -1,0 +1,36 @@
+/* Subtle DSOT studio palette overrides matching docs/design/tokens.json */
+
+.coal, .navy, .ayu {
+    --bg: #171412;
+    --sidebar-bg: #1f1b18;
+    --sidebar-active: #e0a13a;
+    --sidebar-fg: #f3ece4;
+    --fg: #f3ece4;
+    --links: #e0a13a;
+    --inline-code-color: #efb95f;
+    --quote-bg: #1f1b18;
+    --quote-border: #e0a13a;
+    --table-border-color: #40372f;
+    --table-header-bg: #2b2521;
+    --table-alternate-bg: #1f1b18;
+}
+
+.light, .rust {
+    --bg: #f8f3ec;
+    --sidebar-bg: #f0e8dc;
+    --sidebar-active: #8a5600;
+    --sidebar-fg: #2a231d;
+    --fg: #2a231d;
+    --links: #8a5600;
+    --inline-code-color: #6d4300;
+    --quote-bg: #fffdf9;
+    --quote-border: #8a5600;
+    --table-border-color: #d9ccbb;
+    --table-header-bg: #f0e8dc;
+    --table-alternate-bg: #fffdf9;
+}
+
+.content table {
+    width: 100%;
+    border-collapse: collapse;
+}

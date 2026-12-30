@@ -1,0 +1,56 @@
+# Android & Android Auto
+
+The DSOT Android app is a native Kotlin + Jetpack Compose application with **DSOT (`dsot-core`) embedded directly on the phone** via UniFFI. Your entire library metadata is stored locally in SQLite and syncs peer-to-peer with your other devices over Iroh.
+
+## Download & Install
+
+1. Download `dsot-vX.Y.Z-android.apk` (includes `arm64-v8a` and `armeabi-v7a`) from [GitHub Releases](https://github.com/Davidblkx/dsot/releases).
+2. Verify the checksum against `dsot-vX.Y.Z-android.apk.sha256` if desired.
+3. Open the `.apk` on your Android device (Android 8.0 / API 26 or newer) and allow installation from your browser or file manager.
+
+> **Tip:** Release builds are signed with a persistent release key so future versions update in place without losing data. Debug builds use a different signature and cannot overwrite a release install.
+
+## Foldable & Tablet Layout (Samsung Z Fold)
+
+DSOT adapts automatically to your screen size and hinge posture:
+
+- **Folded / Phone screen (Compact):** Bottom navigation bar and single-pane views for one-handed use.
+- **Unfolded Z Fold / Tablet (≥ 600 dp):** Switches to a left Navigation Rail and a side-by-side **List–Detail** two-pane layout (Artists + Artist details, Inbox + Resolution, Storage + Controls) while avoiding the fold/hinge crease. Your selected item stays open as you fold and unfold.
+
+## Importing Music Folders on Android
+
+Because Android restricts direct filesystem access to shared folders:
+
+1. Go to **Storage → Import folder** and pick a folder using the system folder picker.
+2. DSOT copies the selected audio files into its app-managed music storage, matches albums against your configured catalog providers (Deezer, MusicBrainz, Discogs), and adds them to your library.
+3. Albums that cannot be matched automatically appear in the **Inbox** with suggested releases so you can resolve them in one tap.
+
+## Pairing with Your Other Devices
+
+> **Important:** A device can only join an existing library while its own local library is empty. Pair your phone *before* adding artists or importing files on it.
+
+1. On your Desktop or Server, generate a one-time pairing ticket (**Devices → Generate Pairing Ticket**, or `dsot device invite` / `dsot serve --invite`).
+2. On Android, open **Devices → Pair Device**, paste the `dsot1...` ticket, and tap **Pair**.
+3. Tap **Sync Now** whenever you want to pull/push updates.
+
+## Logs & Troubleshooting on Android
+
+Under **Settings → Device & Logging**, you can enable file logging (`<filesDir>/logs/dsot.log`), inspect recent log lines inside the app, clear the log, or share it via Android's Share Sheet. The shared file provider is strictly restricted to the `logs/` folder and can never expose your database or device keys.
+
+## Android Auto
+
+DSOT registers a Media3 `MediaLibraryService` so your car head unit can **browse Artists and Albums and run full-text Search** directly from your local DSOT library.
+
+- Only DSOT itself, Android Auto, Android Automotive, and trusted system media controllers are allowed to connect.
+- **Playback status:** Browsing and searching work today; selecting a track currently reports that playback is not yet implemented (coming in the Playback milestone).
+
+### Testing with the Android Auto Desktop Head Unit (DHU)
+
+1. Install DSOT on your phone.
+2. Open Android Auto settings on the phone, enable **Developer mode**, turn on **Unknown sources**, and start the **Head unit server**.
+3. Connect the phone over USB and run:
+
+```bash
+adb forward tcp:5277 tcp:5277
+desktop-head-unit
+```

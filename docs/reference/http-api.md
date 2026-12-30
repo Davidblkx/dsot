@@ -1,0 +1,89 @@
+# HTTP API & Authentication
+
+When started with `dsot serve --http` (or `http.enabled = true`), DSOT serves a versioned JSON REST API under `/api/v1` alongside the static Web UI at `/`.
+
+## Authentication Model
+
+All HTTP authentication data is **strictly device-local** and **never stored in `dsot.db` (SQLite)**:
+
+- Passwords (Argon2id PHC hashes) and API tokens (BLAKE3 hashes) live in `<data_dir>/http_auth.json` (`0600` permissions, locked across processes via `http_auth.lock`).
+- Browser sessions (`dsot_session` cookie: `HttpOnly; SameSite=Strict`, plus `Secure` when `http.secure_cookies = true`) are kept in memory only with a 7-day sliding TTL. Changing the password immediately invalidates all sessions.
+- **First-run Setup Mode:** When `http.auth_required = true` and no password or tokens exist yet, `GET /api/v1/health` reports `"setup_required": true`. All private `/api/v1/*` routes return `401` until `POST /api/v1/auth/setup` sets the initial password (min 8 chars). Once set, `/api/v1/auth/setup` permanently returns `409 Conflict`.
+- **Scripts & Automation:** Pass `Authorization: Bearer dsot_tok_<...>` created via `dsot http token create <NAME>` or `POST /api/v1/auth/tokens`.
+
+## Error Format
+
+Every error returns a consistent JSON envelope:
+
+```json
+{
+  "error": {
+    "code": "not_found",
+    "message": "human-readable description"
+  }
+}
+```
+
+## Endpoints (`/api/v1`)
+
+### Health & Authentication
+
+| Method & Path | Auth | Description |
+| --- | :---: | --- |
+| `GET /api/v1/health` | Public | Server status, versions, `device_name`, `auth_required`, `setup_required`, `authenticated` |
+| `POST /api/v1/auth/setup` | Public* | First-run password creation (`{ "password": "..." }`); returns `409` once configured |
+| `POST /api/v1/auth/login` | Public | Password login; sets `dsot_session` cookie |
+| `POST /api/v1/auth/logout` | Required | Revokes current session and clears cookie |
+| `GET /api/v1/auth/me` | Required | Verify current auth state |
+| `GET /api/v1/auth/tokens` | Required | List API tokens (id, name, timestamps — never hashes) |
+| `POST /api/v1/auth/tokens` | Required | Create a new API token (`{ "name": "..." }`); returns raw token once |
+| `DELETE /api/v1/auth/tokens/{id}` | Required | Revoke an API token |
+
+### Library & Search
+
+| Method & Path | Description |
+| --- | --- |
+| `GET /api/v1/search?q=...` | Full-text FTS5 search across the catalog |
+| `GET`, `POST /api/v1/artists` | List / create artists |
+| `GET`, `PATCH`, `DELETE /api/v1/artists/{id}` | Read / update / delete an artist |
+| `POST /api/v1/artists/{id}/aliases` | Add an alias to an artist |
+| `GET`, `POST /api/v1/release-groups` | List / create release groups |
+| `GET`, `DELETE /api/v1/release-groups/{id}` | Read / delete a release group |
+| `GET`, `POST /api/v1/releases` | List / create releases |
+| `GET`, `DELETE /api/v1/releases/{id}` | Read (with tracks) / delete a release |
+| `GET`, `POST /api/v1/recordings` | List / create recordings |
+| `GET`, `DELETE /api/v1/recordings/{id}` | Read / delete a recording |
+| `GET`, `POST /api/v1/tracks` | List / create tracks |
+| `DELETE /api/v1/tracks/{id}` | Delete a track |
+
+### Online Catalogs & Inbox
+
+| Method & Path | Description |
+| --- | --- |
+| `GET /api/v1/catalog/providers` | Configured providers and readiness |
+| `GET /api/v1/catalog/search?q=...&artist=...&provider=...` | Search releases across providers |
+| `POST /api/v1/catalog/import` | Import a release (`{ "release_ref": "deezer:302127" }`) |
+| `GET`, `POST /api/v1/inbox` | List (optional `?status=`) / create inbox items |
+| `POST /api/v1/inbox/{id}/resolve` | Resolve an inbox item |
+| `POST /api/v1/inbox/{id}/fail` | Mark an inbox item failed |
+| `POST /api/v1/inbox/{id}/reopen` | Reopen an inbox item |
+| `DELETE /api/v1/inbox/{id}` | Delete an inbox item |
+
+### Storage, Files, Devices & Configuration
+
+| Method & Path | Description |
+| --- | --- |
+| `GET /api/v1/storage/status` | Storage volumes, health, priorities, and file counts |
+| `POST /api/v1/storage/scan` | Scan local volumes |
+| `POST /api/v1/storage/organize` | Organize a managed volume (`dry_run` supported) |
+| `GET /api/v1/files`, `GET /api/v1/files/{id}` | List / inspect indexed audio files |
+| `POST /api/v1/files/import` | Import an album folder |
+| `POST`, `DELETE /api/v1/files/{id}/pin` | Pin / unpin an asset in local cache |
+| `GET /api/v1/files/cache`, `POST /api/v1/files/cache/prune` | Cache stats and pruning |
+| `GET /api/v1/devices` | Local device info and paired devices |
+| `POST /api/v1/devices/invite` | Generate a one-time pairing ticket |
+| `POST /api/v1/devices/pair` | Pair with a remote device using a ticket |
+| `DELETE /api/v1/devices/{id}` | Unpair a device |
+| `POST /api/v1/sync` | Trigger on-demand sync (`{ "target": null \| "..." }`) |
+| `GET /api/v1/config` | Read redacted `DsotConfig` and active `ConfigWarning`s |
+| `PATCH /api/v1/config` | Apply a comment-preserving `ConfigPatch` to `config.toml` |

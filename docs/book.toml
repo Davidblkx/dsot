@@ -1,0 +1,26 @@
+[book]
+title = "DSOT Documentation"
+authors = ["David Pires"]
+description = "User guide and reference for DSOT — a local-first, peer-to-peer music library manager."
+language = "en"
+src = "."
+
+[build]
+build-dir = "../target/book"
+create-missing = false
+
+[output.html]
+default-theme = "coal"
+preferred-dark-theme = "coal"
+git-repository-url = "https://github.com/Davidblkx/dsot"
+edit-url-template = "https://github.com/Davidblkx/dsot/edit/main/docs/{path}"
+additional-css = ["theme/dsot.css"]
+
+[output.html.search]
+enable = true
+limit-results = 25
+teaser-word-count = 30
+use-boolean-and = true
+boost-title = 2
+boost-hierarchy = 1
+boost-paragraph = 1

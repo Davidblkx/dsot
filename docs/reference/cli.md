@@ -1,0 +1,89 @@
+# CLI Command Reference
+
+Run `dsot <command> --help` at any time for full argument details.
+
+## Global Flags
+
+These flags work with every command:
+
+| Flag | Description |
+| --- | --- |
+| `--config <PATH>` | Layer an extra TOML config file on top of the OS config file |
+| `--data-dir <PATH>` | Override the data directory (`dsot.db`, `device.key`, `http_auth.json`, caches) |
+| `--json` | Emit machine-readable JSON output for scripts |
+
+---
+
+## Setup & Configuration
+
+| Command | Description |
+| --- | --- |
+| `dsot info` | Print `dsot-cli` and `dsot-core` versions |
+| `dsot init [--name <NAME>]` | Initialize data directory, device identity key, SQLite database, and optional config file |
+| `dsot config init` | Write a commented default `config.toml` |
+| `dsot config show` | Print the resolved effective configuration (secrets redacted as `***`) |
+| `dsot config check` | Validate configuration strictly, exiting non-zero on any warning or error |
+
+---
+
+## Library & Search
+
+| Command | Subcommands / Usage |
+| --- | --- |
+| `dsot search <QUERY>...` | Full-text FTS5 search across artists, release groups, releases, and recordings |
+| `dsot artist` | `add`, `list`, `show`, `update`, `delete`, `alias-add` |
+| `dsot release-group` | `add`, `list`, `show`, `delete` |
+| `dsot release` | `add`, `list`, `show`, `delete` |
+| `dsot recording` | `add`, `list`, `show`, `delete` |
+| `dsot track` | `add`, `list`, `delete` |
+| `dsot inbox` | `add`, `list`, `resolve`, `fail`, `reopen`, `delete` |
+
+---
+
+## Online Catalogs
+
+| Command | Description |
+| --- | --- |
+| `dsot catalog providers` | Show configured catalog providers (`deezer`, `musicbrainz`, `discogs`), priority order, and readiness |
+| `dsot catalog search <QUERY> [--artist <NAME>] [--provider <NAME>]` | Search releases across the provider chain or a single provider |
+| `dsot catalog import <PROVIDER:ID>` | Import a release (e.g. `deezer:302127`, `discogs:249504`, `musicbrainz:<UUID>`) into the library |
+| `dsot mb search` / `dsot mb import` | Direct MusicBrainz search and import shortcuts |
+
+---
+
+## Storage & Audio Files
+
+| Command | Description |
+| --- | --- |
+| `dsot storage status` | List all storages (local, cache, peers, S3) in priority order with health status |
+| `dsot storage remap <VOLUME> <NEW_PATH>` | Update a moved local volume's path in `config.toml` without re-indexing |
+| `dsot file scan` | Index local volumes read-only (reads tags via `lofty`, hashes with BLAKE3) |
+| `dsot file import <DIR> [--dry-run] [--move] [--provider <P>] [--release-id <P:ID>] [--mbid <UUID>] [--as-is]` | Match album folders against online catalogs and copy/move into a managed volume |
+| `dsot file organize [--volume <NAME>] [--dry-run]` | Rename/move files in a managed volume to match its `layout` template |
+| `dsot file write-tags [--volume <NAME>] [--dry-run]` | Write catalog metadata into local audio files (skips `no_metadata` assets) |
+| `dsot file list` | List indexed audio assets |
+| `dsot file show <ASSET_ID>` | Show an asset's metadata and all known copies/locations |
+| `dsot file fetch <ASSET_ID>` | Download an asset from the highest-priority available peer or S3 bucket |
+| `dsot file pin <ASSET_ID>` / `unpin <ASSET_ID>` | Keep an asset in local cache across prunes / allow eviction again |
+| `dsot file cache status` / `prune` | Inspect or shrink the local download cache to `storage.cache_max_bytes` |
+| `dsot file upload <ASSET_ID> <STORAGE>` | Copy a single asset to a managed local volume or S3 bucket |
+| `dsot file sync-to <STORAGE> [--pinned \| --artist <ID> \| --release <ID>]` | Bulk-copy matching assets to a managed volume or S3 bucket |
+| `dsot file remove-copy <ASSET_ID> <STORAGE>` | Delete an asset's copy from a managed storage |
+
+---
+
+## Devices, Sync & Server
+
+| Command | Description |
+| --- | --- |
+| `dsot device info` | Show this device's name and Iroh `EndpointId` |
+| `dsot device list` | List paired devices |
+| `dsot device invite` | Print a one-time `dsot1...` pairing ticket and wait for the peer |
+| `dsot device pair <TICKET>` | Join an existing library using a pairing ticket |
+| `dsot device remove <TARGET>` | Revoke a paired device's access |
+| `dsot sync [TARGET] [--addr <IP:PORT>]` | Sync with one paired device or all online paired devices |
+| `dsot serve [--invite] [--http] [--bind <ADDR>] [--allow-insecure-no-auth]` | Stay online for P2P sync and optionally serve the HTTP API + Web UI (`--bind` implies `--http`) |
+| `dsot http set-password` | Set or replace the Web UI password (invalidates existing sessions) |
+| `dsot http token create <NAME>` / `list` / `revoke <ID_OR_NAME>` | Manage Bearer API tokens (`dsot_tok_...`) |
+| `dsot web install [--file <ZIP> \| --url <URL>] [--version <VER>] [--sha256 <HEX>] [--no-verify]` | Download, verify, and atomically install the static Web UI bundle |
+| `dsot web status` | Show whether the Web UI bundle is installed and where |
