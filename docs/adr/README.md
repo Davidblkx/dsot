@@ -21,3 +21,4 @@ Each ADR should include:
 - [ADR 005: Automatic Album Import, Structured File Organization, and Opt-In Tag Writing](./005-local-file-import-organization-and-tagging.md)
 - [ADR 006: Multi-Provider Catalog Orchestration (Deezer, Discogs, MusicBrainz) and Synced External IDs](./006-multi-provider-catalog-and-external-ids.md)
 - [ADR 007: Multi-Binary Architecture (CLI/HTTP Server, Svelte Web, Tauri Desktop, Android/UniFFI, and Docker)](./007-multi-binary-architecture-http-api-and-auth.md)
+- [ADR 008: Audio Playback Architecture](./008-audio-playback.md)
