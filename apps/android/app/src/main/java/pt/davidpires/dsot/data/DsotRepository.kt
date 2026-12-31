@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import pt.davidpires.dsot.ffi.FfiPreparedTrack
 
 /**
  * Runs everything on [io] threads. The library is opened by the first call, and again by the next
@@ -41,11 +42,26 @@ class DsotRepository(
             _changes.update { it + 1 }
         }
 
+    /** The best file of a recording that is available. Downloads it if needed. */
+    suspend fun prepareRecordingPlayback(id: String): FfiPreparedTrack =
+        read { prepareRecordingPlayback(id) }
+
+    /** Like [prepareRecordingPlayback] for one file. */
+    suspend fun preparePlayback(assetId: String): FfiPreparedTrack = read { preparePlayback(assetId) }
+
+    /** Give up the download of a track. Does not wait. */
+    fun cancelPlaybackPreparation() {
+        lock.read { backend }?.cancelPlaybackPreparation()
+    }
+
     /** Use the current settings. Waits for everything that is running. */
     suspend fun restart() {
         withContext(io) {
-            // Ends a mirror run, which could take hours.
-            lock.read { backend }?.stopNetwork()
+            // Ends downloads and a mirror run, which could take hours.
+            lock.read { backend }?.run {
+                cancelPlaybackPreparation()
+                stopNetwork()
+            }
             lock.write {
                 backend?.close()
                 backend = null

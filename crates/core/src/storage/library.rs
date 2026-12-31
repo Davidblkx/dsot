@@ -1,5 +1,7 @@
 //! Typed library operations shared by every frontend.
 
+use std::collections::BTreeSet;
+
 use rusqlite::{OptionalExtension, ToSql};
 use serde::Serialize;
 
@@ -25,6 +27,8 @@ pub struct SearchResults {
     pub recordings: Vec<Recording>,
     pub tracks: Vec<Track>,
     pub inbox_items: Vec<InboxItem>,
+    /// The recordings among these, or on these tracks, that have a file.
+    pub playable_recordings: Vec<EntityId>,
 }
 
 /// CRUD and search over the library. Reads never return deleted entities
@@ -135,14 +139,33 @@ impl<'a> LibraryService<'a> {
         let Some(query) = fts_query(query) else {
             return Ok(SearchResults::default());
         };
+        let recordings: Vec<Recording> = self.search_in(&query)?;
+        let tracks: Vec<Track> = self.search_in(&query)?;
+        let ids = recordings.iter().map(|recording| recording.id);
+        let ids = ids.chain(tracks.iter().map(|track| track.recording_id));
         Ok(SearchResults {
+            playable_recordings: self.with_files(ids.collect())?,
             artists: self.search_in(&query)?,
             release_groups: self.search_in(&query)?,
             releases: self.search_in(&query)?,
-            recordings: self.search_in(&query)?,
-            tracks: self.search_in(&query)?,
+            recordings,
+            tracks,
             inbox_items: self.search_in(&query)?,
         })
+    }
+
+    /// Those of the recordings that have a file.
+    fn with_files(&self, recordings: BTreeSet<EntityId>) -> Result<Vec<EntityId>> {
+        let sql = "SELECT EXISTS (
+                       SELECT 1 FROM audio_assets WHERE recording_id = ?1 AND deleted = 0)";
+        let mut statement = self.store.conn.prepare_cached(sql)?;
+        let mut found = Vec::new();
+        for id in recordings {
+            if statement.query_row([id], |row| row.get(0))? {
+                found.push(id);
+            }
+        }
+        Ok(found)
     }
 
     fn search_in<E: SearchableEntity>(&self, query: &str) -> Result<Vec<E>> {

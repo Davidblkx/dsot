@@ -12,10 +12,10 @@ It lets you organize your artists, albums, tracks, and digital audio files acros
 - **Automatic album import & organization:** Point DSOT at a downloads folder to group albums, match them against **Deezer**, **MusicBrainz**, and **Discogs** in fallback order, organize filenames with custom templates, and optionally write tags back to local files (protecting cloud copies with `no_metadata`).
 - **Apps for every device:**
   - **Desktop app** (Linux, macOS Apple Silicon, Windows) with DSOT built in—no server required.
-  - **Native Android app** with adaptive two-pane layouts for foldables (such as Samsung Z Fold) and tablets, plus **Android Auto** library browsing and search.
+  - **Native Android app** with adaptive two-pane layouts for foldables (such as Samsung Z Fold) and tablets, plus **Android Auto** browsing, search and playback.
   - **Self-hosted Server & Docker** exposing a Web UI and `/api/v1` REST API with local Argon2id password authentication and Bearer API tokens.
 
-> **Note on playback:** DSOT currently focuses on library organization, storage management, multi-provider catalog importing, and cross-device sync. Built-in audio playback, streaming, and playlists are the next major area of development.
+> **Note on playback:** DSOT [plays single tracks](./guide/playback.md) on every device. Queues and playlists are the next major area of development.
 
 ## Where to Start
 

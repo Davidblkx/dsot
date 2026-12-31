@@ -8,8 +8,8 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 use commands::{
-    artist, catalog, config, device, file, http as http_auth, inbox, init, mb, recording, release,
-    release_group, search, serve, storage, sync, track, web,
+    artist, catalog, config, device, file, http as http_auth, inbox, init, mb, play, recording,
+    release, release_group, search, serve, storage, sync, track, web,
 };
 use context::{ConfigSources, Context, Output};
 
@@ -74,6 +74,8 @@ enum Command {
     /// Index, fetch and copy audio files.
     #[command(subcommand)]
     File(file::FileCommand),
+    /// Play a recording or audio file on this computer.
+    Play(play::PlayArgs),
     /// Inspect the places where audio files are stored.
     #[command(subcommand)]
     Storage(storage::StorageCommand),
@@ -134,6 +136,7 @@ async fn run(command: Command, sources: &ConfigSources, context: &Context) -> Re
         Command::Catalog(command) => catalog::run(command, context).await,
         Command::Mb(command) => mb::run(command, context).await,
         Command::File(command) => file::run(command, context).await,
+        Command::Play(args) => play::run(&args, context).await,
         Command::Storage(command) => storage::run(command, sources, context).await,
         Command::Device(command) => device::run(command, context).await,
         Command::Sync(args) => sync::run(args, context).await,

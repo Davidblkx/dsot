@@ -26,6 +26,9 @@ object DsotIcons {
     val Add = icon("Add", "M12 5v14M5 12h14")
     val Back = icon("Back", "M20 12H4m0 0 6-6m-6 6 6 6", autoMirror = true)
     val Close = icon("Close", "M6 6l12 12M18 6 6 18")
+    val Play = icon("Play", "M7 4.5v15l12-7.5z")
+    val Pause = icon("Pause", "M8.5 5v14m7-14v14")
+    val Stop = icon("Stop", "M6 6h12v12H6z")
     val Expand = icon("Expand", "M6 9l6 6 6-6")
     val Collapse = icon("Collapse", "M6 15l6-6 6 6")
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +36,8 @@ import pt.davidpires.dsot.ui.common.Section
 import pt.davidpires.dsot.ui.common.Wrapping
 import pt.davidpires.dsot.ui.common.duration
 import pt.davidpires.dsot.ui.common.valueOrNull
+import pt.davidpires.dsot.ui.player.LocalPlayer
+import pt.davidpires.dsot.ui.player.TrackInfo
 import pt.davidpires.dsot.ui.theme.DsotIcons
 
 @Composable
@@ -132,7 +135,7 @@ private fun ReleaseEntry(model: LibraryViewModel, release: Release, details: Rel
         if (details == null) return@Column
         if (details.tracks.isEmpty()) Muted("No tracks.")
         val hasDiscs = details.tracks.any { it.discNumber > 1u }
-        for (track in details.tracks) TrackRow(track, hasDiscs)
+        for (track in details.tracks) TrackRow(track, details, hasDiscs)
         ConfirmButton(
             label = "Delete release",
             title = "Delete ${release.title}?",
@@ -143,14 +146,27 @@ private fun ReleaseEntry(model: LibraryViewModel, release: Release, details: Rel
 }
 
 @Composable
-private fun TrackRow(track: Track, hasDiscs: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(12.dp)) {
+private fun TrackRow(track: Track, release: ReleaseDetails, hasDiscs: Boolean) {
+    val player = LocalPlayer.current
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
         Muted(if (hasDiscs) "${track.discNumber}.${track.position}" else "${track.position}")
         Column(Modifier.weight(1f)) {
             Text(track.title, style = MaterialTheme.typography.bodyMedium)
             track.artist?.let { Muted(it) }
         }
         Muted(duration(track.durationMs))
+        val asset = track.playableAssetId
+        if (player != null && asset != null) {
+            val artist = track.artist ?: release.artist?.name
+            val info = TrackInfo(track.title, artist, release.release.title)
+            IconButton({ player.playAsset(asset, info) }) {
+                Icon(DsotIcons.Play, "Play ${track.title}")
+            }
+        }
     }
 }
 

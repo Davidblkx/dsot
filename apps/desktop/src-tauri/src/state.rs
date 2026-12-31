@@ -4,11 +4,14 @@ use dsot_core::config::{ConfigLoadOptions, load};
 use dsot_core::logging::{self, LoggingOptions};
 use tokio::sync::Mutex;
 
+use crate::playback::DesktopPlayback;
+
 /// Opens the library with the first command that needs it. If that fails, the
 /// window can say why, and try again.
 pub struct DesktopState {
     sources: ConfigLoadOptions,
     app: Mutex<Option<App>>,
+    pub playback: DesktopPlayback,
 }
 
 impl DesktopState {
@@ -16,6 +19,7 @@ impl DesktopState {
         Self {
             sources,
             app: Mutex::default(),
+            playback: DesktopPlayback::default(),
         }
     }
 
@@ -42,6 +46,9 @@ impl DesktopState {
     }
 
     pub async fn close(&self) {
+        if let Err(error) = self.playback.stop().await {
+            log::warn!("cannot stop the music: {error}");
+        }
         let app = self.app.lock().await.take();
         if let Some(app) = app
             && let Err(error) = app.stop_network().await

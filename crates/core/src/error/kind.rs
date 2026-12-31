@@ -75,9 +75,10 @@ impl DsotError {
             | Self::LibraryNotEmpty { .. }
             | Self::PairingRejected(_)
             | Self::UnauthorizedPeer(_) => ErrorKind::Conflict,
-            Self::Import(_) | Self::ValueTooLarge { .. } | Self::InvalidAudio(_) => {
-                ErrorKind::Unprocessable
-            }
+            Self::Import(_)
+            | Self::ValueTooLarge { .. }
+            | Self::InvalidAudio(_)
+            | Self::Playback(_) => ErrorKind::Unprocessable,
             Self::Catalog { .. }
             | Self::GitHub(_)
             | Self::MusicBrainz(_)

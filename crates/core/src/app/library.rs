@@ -195,6 +195,7 @@ impl App {
             let artist = recording.artist_id.map(|id| library.get(id)).transpose()?;
             Ok(RecordingDetails {
                 artist: artist.flatten(),
+                playable_asset_id: library.playable_asset_of(id)?,
                 recording,
                 releases,
             })
@@ -258,6 +259,7 @@ fn describe_track(
     };
     Ok(TrackDetails {
         duration_ms: recording.and_then(|recording| recording.duration_ms),
+        playable_asset_id: library.playable_asset_of(track.recording_id)?,
         artist,
         track,
     })

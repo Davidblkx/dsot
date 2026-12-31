@@ -29,12 +29,14 @@ COPY apps/cli apps/cli
 # The caches keep dependencies between builds. They are not part of the image,
 # so the program has to be copied out. `sharing=locked` prevents parallel
 # multi-arch builds from racing while unpacking crates into the shared registry.
+# A server has no speakers: `--no-default-features` leaves out `dsot play`, which
+# would need ALSA.
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/target,id=dsot-target-${TARGETARCH},sharing=locked \
     case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; esac \
     && export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
         CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
-    && cargo build --release --locked -p dsot-cli --target "$arch-unknown-linux-gnu" \
+    && cargo build --release --locked -p dsot-cli --no-default-features --target "$arch-unknown-linux-gnu" \
     && cp "target/$arch-unknown-linux-gnu/release/dsot" /usr/local/bin/dsot
 
 FROM docker.io/library/debian:bookworm-slim

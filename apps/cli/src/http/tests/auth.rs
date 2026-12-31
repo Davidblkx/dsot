@@ -52,6 +52,7 @@ async fn every_route_but_the_login_is_private() {
         "/storage/mirror/status",
         "/files",
         "/files/cache",
+        "/files/0193c8a0-0000-7000-8000-000000000000/stream",
         "/devices",
         "/config",
         "/github/status",

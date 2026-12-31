@@ -122,6 +122,8 @@ pub struct TrackDetails {
     pub duration_ms: Option<u64>,
     /// Name of the artist if it is not the one of the release.
     pub artist: Option<String>,
+    /// The best file of it, if there is any.
+    pub playable_asset_id: Option<EntityId>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -131,4 +133,6 @@ pub struct RecordingDetails {
     pub artist: Option<Artist>,
     /// Where it can be found.
     pub releases: Vec<Release>,
+    /// The best file of it, if there is any.
+    pub playable_asset_id: Option<EntityId>,
 }

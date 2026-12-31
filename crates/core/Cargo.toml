@@ -22,10 +22,13 @@ music_brainz = { workspace = true }
 n0-future = { workspace = true }
 regex = { workspace = true }
 reqwest = { workspace = true, features = ["stream"] }
+rodio = { workspace = true, optional = true }
+ropus = { workspace = true, optional = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
+symphonia = { workspace = true, optional = true }
 sysdirs = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
@@ -34,6 +37,11 @@ url = { workspace = true }
 urlencoding = { workspace = true }
 uuid = { workspace = true }
 walkdir = { workspace = true }
+
+[features]
+# Play audio on this computer. Off by default, as it needs ALSA on Linux and
+# must not get into the app for Android or the Docker image.
+audio = ["dep:rodio", "dep:ropus", "dep:symphonia"]
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["net", "test-util"] }

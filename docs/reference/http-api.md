@@ -43,7 +43,7 @@ Every error returns a consistent JSON envelope:
 
 | Method & Path | Description |
 | --- | --- |
-| `GET /api/v1/search?q=...` | Full-text FTS5 search across the catalog |
+| `GET /api/v1/search?q=...` | Full-text FTS5 search across the catalog; `playable_recordings` are the ids of the recordings, found or on a found track, that have an audio file |
 | `GET`, `POST /api/v1/artists` | List (each with its `release_count`) / create artists |
 | `GET /api/v1/artists/duplicates` | Groups of artists that may be the same: `[{ "key": "...", "artists": [...] }]`, the most likely one to stay first |
 | `POST /api/v1/artists/merge` | Turn artists into one (`{ "target_id": "...", "source_ids": ["..."] }`); audio files are not modified |
@@ -53,9 +53,9 @@ Every error returns a consistent JSON envelope:
 | `GET`, `POST /api/v1/release-groups` | List / create release groups |
 | `GET`, `DELETE /api/v1/release-groups/{id}` | Read / delete a release group |
 | `GET`, `POST /api/v1/releases` | List / create releases |
-| `GET`, `DELETE /api/v1/releases/{id}` | Read (with tracks) / delete a release |
+| `GET`, `DELETE /api/v1/releases/{id}` | Read (with tracks) / delete a release. `playable_asset_id` of a track is its best audio file, or `null` |
 | `GET`, `POST /api/v1/recordings` | List / create recordings |
-| `GET`, `DELETE /api/v1/recordings/{id}` | Read / delete a recording |
+| `GET`, `DELETE /api/v1/recordings/{id}` | Read / delete a recording. `playable_asset_id` is its best audio file, or `null` |
 | `GET`, `POST /api/v1/tracks` | List / create tracks |
 | `DELETE /api/v1/tracks/{id}` | Delete a track |
 
@@ -86,6 +86,7 @@ Every error returns a consistent JSON envelope:
 | `GET /api/v1/storage/dangling?volume=` | Audio files in managed local volumes that are not in the library (`volume` is optional) |
 | `POST /api/v1/storage/dangling/delete` | Delete such files (`{ "files": [{ "volume": "...", "relative_path": "..." }] }`) |
 | `GET /api/v1/files`, `GET /api/v1/files/{id}` | List / inspect indexed audio files |
+| `GET /api/v1/files/{id}/stream` | The audio itself, for players. Downloads it from another device or the cloud first if needed. Supports one `Range` (`206`, or `416` outside of the file) and `HEAD`; the session cookie is enough, so an `<audio>` element can use it |
 | `POST /api/v1/files/import` | Import an album folder |
 | `POST`, `DELETE /api/v1/files/{id}/pin` | Pin / unpin an asset in local cache |
 | `GET /api/v1/files/cache`, `POST /api/v1/files/cache/prune` | Cache stats and pruning |

@@ -15,7 +15,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.media3.common.Player
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -25,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import pt.davidpires.dsot.FakeDsotBackend
+import pt.davidpires.dsot.FakePlayer
 import pt.davidpires.dsot.Services
 import pt.davidpires.dsot.data.AppearanceStore
 import pt.davidpires.dsot.data.DsotRepository
@@ -45,6 +49,7 @@ class DsotAppScaffoldTest {
     val compose = createComposeRule()
 
     private val backend = FakeDsotBackend()
+    private lateinit var player: FakePlayer
     private val repository = DsotRepository { backend }
 
     @Before
@@ -57,6 +62,7 @@ class DsotAppScaffoldTest {
             copier = { null },
             imports = app.filesDir,
             log = app.filesDir.resolve("dsot.log"),
+            connectPlayer = { FakePlayer().also { player = it } },
         )
         compose.setContent { DsotTheme { DsotAppScaffold(services) } }
     }
@@ -147,6 +153,43 @@ class DsotAppScaffoldTest {
         assertTrue(AppearanceStore(preferences).appearance.value.libraryGrid)
         compose.onNodeWithContentDescription("Show as list").performClick()
         compose.onNodeWithText("2 releases").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = CLOSED)
+    fun `a track is played from its album, and the player stays on every screen`() {
+        awaitText("Low")
+        compose.onNodeWithContentDescription("Stop").assertDoesNotExist()
+        row("Low").performClick()
+        awaitText("Trust")
+        compose.onAllNodes(hasClickAction() and hasText("Trust"))[0].performScrollTo().performClick()
+        awaitText("Time Is the Diamond")
+        compose.onNodeWithContentDescription("Play Time Is the Diamond").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Play Candy Girl").performScrollTo().performClick()
+        awaitText("Fetching the file…")
+        compose.runOnIdle { player.become(Player.STATE_READY) }
+        awaitText("Low & Friends · Trust")
+        assertEquals("asset:t2-asset", player.currentMediaItem?.mediaId)
+        destination("Devices").performClick()
+        compose.onNodeWithContentDescription("Pause").performClick()
+        compose.waitUntil(5_000) { !player.playWhenReady }
+        compose.onNodeWithContentDescription("Position").assertIsDisplayed()
+        compose.runOnIdle { player.fail("no device has this file") }
+        awaitText("no device has this file")
+        compose.onNodeWithContentDescription("Stop").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasContentDescription("Stop")).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = CLOSED)
+    fun `recordings that were found can be played`() {
+        awaitText("Low")
+        compose.onNode(hasSetTextAction()).performTextInput("canada")
+        awaitText("Recordings")
+        compose.onNodeWithContentDescription("Play Canada").performClick()
+        compose.waitUntil(5_000) { player.currentMediaItem?.mediaId == "recording:t1-recording" }
     }
 
     @Test

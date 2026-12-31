@@ -39,7 +39,10 @@ export function fakeClient(
     mirrorStatus: mirrorStatus(),
     ...answers,
   }
-  const methods = new Map<string, unknown>([['capabilities', { ...WEB, ...capabilities }]])
+  const methods = new Map<string, unknown>([
+    ['capabilities', { ...WEB, ...capabilities }],
+    ['streamUrl', vi.fn((id: string) => `/stream/${id}`)],
+  ])
   return new Proxy({} as Fake, {
     get(_, name) {
       if (typeof name !== 'string' || name === 'then') return undefined

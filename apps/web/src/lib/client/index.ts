@@ -65,6 +65,22 @@ export interface DsotClient {
   ): Promise<T.CatalogArtistSearchReport>
   lookupCatalogArtist(provider: string, externalId: string): Promise<T.CatalogArtistDetails>
 
+  /** Where an audio element of a browser finds a file. */
+  streamUrl(assetId: T.Id): string
+  // The desktop app plays by itself; browsers cannot call these.
+  /** Ends when it plays, failed, or something else is wanted by now. */
+  playbackPlay(assetId: T.Id): Promise<T.PlaybackSnapshot>
+  /** Play the best file of a recording that is available. */
+  playbackPlayRecording(recordingId: T.Id): Promise<T.PlaybackSnapshot>
+  playbackPause(): Promise<T.PlaybackSnapshot>
+  playbackResume(): Promise<T.PlaybackSnapshot>
+  playbackStop(): Promise<T.PlaybackSnapshot>
+  playbackSeek(positionMs: number): Promise<T.PlaybackSnapshot>
+  /** From 0 to 1. */
+  playbackSetVolume(volume: number): Promise<T.PlaybackSnapshot>
+  playbackSetMuted(muted: boolean): Promise<T.PlaybackSnapshot>
+  playbackState(): Promise<T.PlaybackSnapshot>
+
   /** Running tasks, then finished ones, the latest first. */
   listTasks(): Promise<T.TaskInfo[]>
   /** `false` if it is not running (any more). */

@@ -7,6 +7,7 @@ use dsot_core::model::EntityId;
 use tokio::runtime::{Builder, Runtime};
 
 use crate::error::{FfiError, Result};
+use crate::playback::Preparing;
 
 /// Enough for a phone; long work runs on threads of its own.
 const WORKER_THREADS: usize = 2;
@@ -21,6 +22,7 @@ pub fn core_version() -> String {
 #[derive(uniffi::Object)]
 pub struct DsotApp {
     pub(crate) app: App,
+    pub(crate) preparing: Preparing,
     runtime: Runtime,
 }
 
@@ -56,7 +58,11 @@ impl DsotApp {
             hostname: device_name,
             ..ConfigLoadOptions::default()
         })?;
-        Ok(Arc::new(Self { app, runtime }))
+        Ok(Arc::new(Self {
+            app,
+            preparing: Preparing::default(),
+            runtime,
+        }))
     }
 
     /// Connect to paired devices, unless connected already. Fails if the

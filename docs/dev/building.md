@@ -4,7 +4,12 @@ This page is for developers and contributors building DSOT locally.
 
 ## Prerequisites
 
-- **Core & CLI:** Rust toolchain (2024 edition)
+- **Core & CLI:** Rust toolchain (2024 edition). On Linux, also `pkg-config` and the ALSA headers for `dsot play` and the desktop app:
+  ```bash
+  sudo apt install pkg-config libasound2-dev      # Debian, Ubuntu
+  sudo dnf install pkgconf-pkg-config alsa-lib-devel   # Fedora
+  ```
+  Without them, build the CLI with `cargo build -p dsot-cli --no-default-features`, as the Docker image does. `dsot-core` only has the audio engine with its `audio` feature.
 - **Web UI (`apps/web`):** Node.js 22+
 - **Desktop (`apps/desktop`):** Node.js 22+ and [Tauri v2 system prerequisites](https://v2.tauri.app/start/prerequisites/)
 - **Android (`apps/android`):** JDK 17+, Android SDK (platform 36), Android NDK 28+, `cargo-ndk`, and Android Rust targets:
@@ -32,6 +37,7 @@ nu scripts/build-debug.nu all
 # Rust workspace (dsot-core, dsot-cli, dsot-ffi, music_brainz)
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+cargo check -p dsot-cli --no-default-features   # without audio, like Docker
 cargo test --workspace
 
 # Web UI (Svelte 5 + TypeScript + Vitest)

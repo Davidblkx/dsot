@@ -15,6 +15,7 @@ mod inbox;
 mod library;
 mod library_types;
 mod mirror;
+mod playback;
 mod storage;
 mod tasks;
 

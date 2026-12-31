@@ -91,7 +91,7 @@
       <button class="button small" onclick={() => openForm(shown.tracks)}>Add track</button>
     </div>
     {#if removal.error}<p class="notice error" role="alert">{removal.error}</p>{/if}
-    <TrackList tracks={shown.tracks} onremove={removeTrack} />
+    <TrackList release={shown} onremove={removeTrack} />
   {/snippet}
 </Loading>
 {#if adding}

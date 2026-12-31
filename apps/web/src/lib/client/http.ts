@@ -13,6 +13,9 @@ interface Options {
 const notInTheBrowser = () =>
   Promise.reject(new ApiClientError(404, 'not_found', 'Only the desktop app updates itself.'))
 
+const playsByItself = () =>
+  Promise.reject(new ApiClientError(404, 'not_found', 'The browser plays files by itself.'))
+
 export class HttpDsotClient implements DsotClient {
   readonly capabilities: Capabilities = {
     mode: 'web',
@@ -119,6 +122,18 @@ export class HttpDsotClient implements DsotClient {
     this.get<T.CatalogArtistSearchReport>('/catalog/artists/search', { q, provider, limit })
   lookupCatalogArtist = (provider: string, externalId: string) =>
     this.get<T.CatalogArtistDetails>(at(at('/catalog/artists', provider), externalId))
+
+  streamUrl = (assetId: T.Id) =>
+    `${this.options.baseUrl ?? ''}/api/v1${at('/files', assetId)}/stream`
+  playbackPlay = playsByItself
+  playbackPlayRecording = playsByItself
+  playbackPause = playsByItself
+  playbackResume = playsByItself
+  playbackStop = playsByItself
+  playbackSeek = playsByItself
+  playbackSetVolume = playsByItself
+  playbackSetMuted = playsByItself
+  playbackState = playsByItself
 
   listTasks = () => this.get<T.TaskInfo[]>('/tasks')
   cancelTask = async (id: number) =>

@@ -4,6 +4,7 @@
 mod commands;
 mod error;
 mod links;
+mod playback;
 mod state;
 
 use dsot_core::config::ConfigLoadOptions;
@@ -74,6 +75,15 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         commands::artists::enrich_artist,
         commands::artists::search_catalog_artists,
         commands::artists::lookup_catalog_artist,
+        commands::playback::playback_play,
+        commands::playback::playback_play_recording,
+        commands::playback::playback_pause,
+        commands::playback::playback_resume,
+        commands::playback::playback_stop,
+        commands::playback::playback_seek,
+        commands::playback::playback_set_volume,
+        commands::playback::playback_set_muted,
+        commands::playback::playback_state,
         commands::tasks::list_tasks,
         commands::tasks::cancel_task,
         commands::tasks::clear_finished_tasks,

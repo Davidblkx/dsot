@@ -16,10 +16,10 @@ DSOT is built for people who own their music—physical media and digital librar
 - **Smart Album Import & Organization:** Group downloads into albums, match against **Deezer**, **MusicBrainz**, and **Discogs** in fallback order, organize filenames with custom templates, and optionally write tags back to local files while protecting cloud copies (`no_metadata`).
 - **One Core, Every Platform:**
   - **Desktop App (Tauri v2):** Linux, macOS (Apple Silicon), and Windows with DSOT built in—no daemon required.
-  - **Native Android App:** Kotlin + Jetpack Compose with adaptive two-pane layouts for foldables (Samsung Z Fold) and tablets, plus **Android Auto** library browsing & search.
+  - **Native Android App:** Kotlin + Jetpack Compose with adaptive two-pane layouts for foldables (Samsung Z Fold) and tablets, plus **Android Auto** browsing, search & playback.
   - **Self-Hosted Server & Web UI:** `dsot serve --http` and multi-arch Docker (`linux/amd64`, `linux/arm64`) with device-local Argon2id password auth, first-run Web UI setup, and Bearer API tokens.
 
-> **Current focus:** Catalog management, multi-provider importing, storage/file organization, and cross-device sync are live today. Built-in audio playback, streaming, and playlists are up next.
+> **Current focus:** Catalog management, multi-provider importing, storage/file organization, cross-device sync, and playback of single tracks are live today. Queues and playlists are up next.
 
 ---
 

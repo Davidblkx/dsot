@@ -5,10 +5,12 @@
   import type { AuthStore } from '../lib/stores/auth.svelte'
   import { activity } from '../lib/stores/activity.svelte'
   import { inboxCount } from '../lib/stores/inbox.svelte'
+  import { player } from '../lib/stores/player.svelte'
   import { router } from '../lib/stores/router.svelte'
   import { updater } from '../lib/stores/updater.svelte'
   import ActivityModal from './ActivityModal.svelte'
   import Icon, { type IconName } from './Icon.svelte'
+  import PlayerBar from './PlayerBar.svelte'
   import ReportIssueModal from './ReportIssueModal.svelte'
   import SearchBar from './SearchBar.svelte'
   import UpdateBanner from './UpdateBanner.svelte'
@@ -42,6 +44,7 @@
 
   $effect(() => void inboxCount.refresh(client))
   onMount(() => activity.watch(client))
+  onMount(() => player.connect(client))
   onMount(() => void updater.checkOnStartup(client))
 </script>
 
@@ -119,6 +122,7 @@
     <main id="content" tabindex="-1" class={['stack', { wide: router.path === '/' }]}>
       {@render children()}
     </main>
+    {#if player.snapshot.status !== 'idle'}<PlayerBar />{/if}
   </div>
 </div>
 {#if showsActivity}<ActivityModal onclose={() => (showsActivity = false)} />{/if}
@@ -149,6 +153,12 @@
     padding: var(--space-3);
     background: var(--color-surface);
     border-right: 1px solid var(--color-border);
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
 
   .brand {
@@ -246,6 +256,7 @@
   }
 
   main {
+    flex: 1;
     width: 100%;
     max-width: 1120px;
     margin-inline: auto;
@@ -335,8 +346,15 @@
       padding: var(--space-2) var(--space-4);
     }
 
+    /* As high as the navigation, which covers the end of the page. */
+    .page {
+      --bottom: calc(57px + max(var(--space-1), env(safe-area-inset-bottom)));
+      min-height: 100dvh;
+      padding-bottom: var(--bottom);
+    }
+
     main {
-      padding: var(--space-4) var(--space-4) 88px;
+      padding: var(--space-4) var(--space-4) var(--space-6);
     }
   }
 </style>

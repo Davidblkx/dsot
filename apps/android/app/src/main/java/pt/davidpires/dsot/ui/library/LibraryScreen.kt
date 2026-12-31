@@ -2,6 +2,7 @@ package pt.davidpires.dsot.ui.library
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,8 @@ import pt.davidpires.dsot.ui.common.Loaded
 import pt.davidpires.dsot.ui.common.Muted
 import pt.davidpires.dsot.ui.common.Screen
 import pt.davidpires.dsot.ui.common.plural
+import pt.davidpires.dsot.ui.player.LocalPlayer
+import pt.davidpires.dsot.ui.player.TrackInfo
 import pt.davidpires.dsot.ui.theme.DsotIcons
 
 @Composable
@@ -236,7 +239,17 @@ private fun LazyListScope.hits(
         EntryRow(release.title, release.releaseDate) { model.openRelease(release.id) }
     }
     group("Recordings", found.recordings) { recording ->
-        EntryRow(recording.title, null) { model.openRecording(recording.id) }
+        val player = LocalPlayer.current
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                EntryRow(recording.title, null) { model.openRecording(recording.id) }
+            }
+            if (player != null && recording.id in found.playableRecordings) {
+                IconButton({ player.playRecording(recording.id, TrackInfo(recording.title)) }) {
+                    Icon(DsotIcons.Play, "Play ${recording.title}")
+                }
+            }
+        }
     }
     val sizes = with(found) { listOf(artists, releaseGroups, releases, recordings) }
     if (sizes.all { it.isEmpty() }) item { Muted("Nothing found.", Modifier.padding(16.dp)) }

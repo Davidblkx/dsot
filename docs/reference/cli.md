@@ -67,6 +67,7 @@ These flags work with every command:
 | `dsot file write-tags [--volume <NAME>] [--dry-run]` | Write catalog metadata into local audio files (skips `no_metadata` assets) |
 | `dsot file list` | List indexed audio assets |
 | `dsot file show <ASSET_ID>` | Show an asset's metadata and all known copies/locations |
+| `dsot play <ID> [--volume <0-100>]` | Play a recording (its best file) or an audio file until it ends or you press Ctrl-C. Downloads it first if needed. Not in the Docker image. See [Playing Music](../guide/playback.md) |
 | `dsot file fetch <ASSET_ID>` | Download an asset from the highest-priority available peer or S3 bucket |
 | `dsot file pin <ASSET_ID>` / `unpin <ASSET_ID>` | Keep an asset in local cache across prunes / allow eviction again |
 | `dsot file dangling [--volume <NAME>] [--delete]` | List audio files in `managed` local volumes that are not in the library, or delete them |

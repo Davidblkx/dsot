@@ -10,6 +10,11 @@ repository.workspace = true
 name = "dsot"
 path = "src/main.rs"
 
+[features]
+default = ["audio"]
+# `dsot play`. Needs ALSA on Linux, so the Docker image goes without it.
+audio = ["dsot-core/audio"]
+
 [dependencies]
 anyhow = { workspace = true }
 argon2 = { workspace = true }

@@ -12,6 +12,11 @@
     activity: 'M3 12h4l3-8 4 16 3-8h4',
     list: 'M4 6h16M4 12h16M4 18h16',
     grid: 'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z',
+    play: 'M7 4.5v15l12-7.5z',
+    pause: 'M8.5 5v14m7-14v14',
+    stop: 'M6 6h12v12H6z',
+    volume: 'M4 9.5v5h4l5 4v-13l-5 4zm12.5-1a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
+    muted: 'M4 9.5v5h4l5 4v-13l-5 4zm12.5 0 5 5m0-5-5 5',
     menu: 'M4 6h16M4 12h16M4 18h16',
   }
   export type IconName = keyof typeof PATHS

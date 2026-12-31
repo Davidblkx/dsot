@@ -24,7 +24,7 @@
   {#if open}
     <Loading of={details}>
       {#snippet children(loaded)}
-        {#if loaded}<TrackList tracks={loaded.tracks} />{/if}
+        {#if loaded}<TrackList release={loaded} />{/if}
       {/snippet}
     </Loading>
   {/if}

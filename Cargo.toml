@@ -8,7 +8,7 @@ members = [
 resolver = "2"
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 authors = ["David Pires <dev@davidpires.pt>"]
 license = "MIT"
@@ -36,12 +36,16 @@ n0-future = "0.3"
 paste = "1"
 regex = "1"
 reqwest = "0.13"
+rodio = { version = "0.23", default-features = false, features = ["playback", "symphonia-all"] }
+ropus = "0.14"
 rpassword = "7"
 rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0", features = ["raw_value"] }
 sha2 = "0.11"
 subtle = "2"
+# The version that `rodio` uses, to read Opus files, which it cannot.
+symphonia = { version = "0.5", default-features = false, features = ["ogg"] }
 sysdirs = "0.9"
 tempfile = "3"
 thiserror = "2"

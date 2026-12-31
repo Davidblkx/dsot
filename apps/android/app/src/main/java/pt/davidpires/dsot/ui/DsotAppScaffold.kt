@@ -1,6 +1,13 @@
 package pt.davidpires.dsot.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
@@ -15,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -32,6 +40,10 @@ import pt.davidpires.dsot.ui.common.LocalOpenSettings
 import pt.davidpires.dsot.ui.devices.DevicesScreen
 import pt.davidpires.dsot.ui.inbox.InboxScreen
 import pt.davidpires.dsot.ui.library.LibraryScreen
+import pt.davidpires.dsot.ui.player.LocalPlayer
+import pt.davidpires.dsot.ui.player.PlayerBar
+import pt.davidpires.dsot.ui.player.PlayerController
+import pt.davidpires.dsot.ui.player.PlayerStatus
 import pt.davidpires.dsot.ui.report.ReportIssueDialog
 import pt.davidpires.dsot.ui.settings.SettingsScreen
 import pt.davidpires.dsot.ui.storage.StorageScreen
@@ -63,6 +75,7 @@ fun DsotAppScaffold(
     val activity = viewModel { ActivityViewModel(services.repository) }
     val tasks by activity.tasks.collectAsStateWithLifecycle()
     WatchActivity(activity, showsActivity)
+    val player = viewModel { PlayerController(services.connectPlayer) }
     val states = rememberSaveableStateHolder()
     val type = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(windowInfo)
     val hasBar = isBar(type)
@@ -86,10 +99,13 @@ fun DsotAppScaffold(
         CompositionLocalProvider(
             LocalActivityButton provides
                 ActivityButton(tasks.count(TaskInfo::isRunning)) { showsActivity = true },
+            LocalPlayer provides player,
             LocalOpenReport provides { reporting = true },
             LocalOpenSettings provides openSettings.takeIf { hasBar && current != Destination.Settings },
         ) {
-            states.SaveableStateProvider(current.name) { Content(current, services) }
+            AbovePlayer(player) {
+                states.SaveableStateProvider(current.name) { Content(current, services) }
+            }
         }
     }
     if (showsActivity) ActivitySheet(activity) { showsActivity = false }
@@ -100,6 +116,20 @@ fun DsotAppScaffold(
             openSettings = { current = Destination.Settings },
             onDismiss = { reporting = false },
         )
+    }
+}
+
+/** Makes room for the player as long as there is a track. */
+@Composable
+private fun AbovePlayer(player: PlayerController, content: @Composable () -> Unit) {
+    val state by player.state.collectAsStateWithLifecycle()
+    val isShown = state.status != PlayerStatus.Idle
+    val covered = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+    Column {
+        Box(Modifier.weight(1f).consumeWindowInsets(if (isShown) covered else WindowInsets())) {
+            content()
+        }
+        if (isShown) PlayerBar(state, player)
     }
 }
 

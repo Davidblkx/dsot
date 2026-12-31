@@ -83,8 +83,8 @@ android {
         applicationId = "pt.davidpires.dsot"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.6.0"
+        versionCode = 8
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += abis }
     }
@@ -168,6 +168,7 @@ dependencies {
     implementation(libs.lifecycle.runtime)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.media3.common)
+    implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.serialization.json)
     implementation(libs.window)

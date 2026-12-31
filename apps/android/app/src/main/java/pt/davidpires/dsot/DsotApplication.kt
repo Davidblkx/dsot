@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import androidx.media3.common.Player
 import java.io.File
 import pt.davidpires.dsot.data.AppFolders
 import pt.davidpires.dsot.data.AppearanceStore
@@ -21,6 +22,7 @@ import pt.davidpires.dsot.data.text
 import pt.davidpires.dsot.ffi.DsotApp
 import pt.davidpires.dsot.ffi.FfiException
 import pt.davidpires.dsot.ffi.initLogging
+import pt.davidpires.dsot.ui.player.PlayerController
 
 /** What the screens and the media service work with. */
 class Services(
@@ -30,6 +32,8 @@ class Services(
     /** Folder of [FolderCopier]. DSOT may delete what is in it once it was imported. */
     val imports: File,
     val log: File,
+    /** Connects to the media service. */
+    val connectPlayer: suspend () -> Player,
 )
 
 class DsotApplication : Application() {
@@ -41,6 +45,7 @@ class DsotApplication : Application() {
             copier = DocumentCopier(this, folders.imports),
             imports = folders.imports,
             log = folders.log,
+            connectPlayer = { PlayerController.connect(this) },
         )
     }
 

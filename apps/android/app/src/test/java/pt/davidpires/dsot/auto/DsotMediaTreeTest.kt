@@ -78,6 +78,31 @@ class DsotMediaTreeTest {
             assertEquals(200_000L, durationMs)
         }
         assertEquals("Low", tracks[0].mediaMetadata.artist)
+        assertEquals("dsot://recording/t1-recording", source(tracks[0]))
+        // Without a file, there is nothing that a car could do with it.
+        assertEquals(false, tree.item("track:t3")?.mediaMetadata?.isPlayable)
+        assertEquals(emptyList<String>(), ids(tree.search("diamond")))
+    }
+
+    private fun source(item: MediaItem?) = item?.localConfiguration?.uri?.toString()
+
+    private fun asked(id: String, title: String? = null) = MediaItem.Builder().setMediaId(id)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build()
+
+    @Test
+    fun `the player learns where a track is`() = test { tree ->
+        val track = tree.playable(asked("track:t1"))
+        assertEquals("dsot://recording/t1-recording", source(track))
+        assertEquals("Canada", track?.mediaMetadata?.title)
+        val asset = tree.playable(asked("asset:t1-asset", "Canada"))
+        assertEquals("dsot://asset/t1-asset", source(asset))
+        assertEquals("Canada", asset?.mediaMetadata?.title)
+        assertEquals("dsot://recording/x", source(tree.playable(asked("recording:x", "X"))))
+        val recording = tree.playable(asked("recording:t1-recording"))
+        assertEquals("Trust", recording?.mediaMetadata?.albumTitle)
+        for (id in listOf("", "release:trust", "track:t3", "track:gone")) {
+            assertNull(tree.playable(asked(id)))
+        }
     }
 
     @Test

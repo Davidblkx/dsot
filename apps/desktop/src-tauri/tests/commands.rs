@@ -17,6 +17,10 @@ use tauri::webview::InvokeRequest;
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 use tempfile::TempDir;
 
+#[allow(dead_code, reason = "shared with the tests of the core")]
+#[path = "../../../../crates/core/tests/common/audio.rs"]
+mod audio;
+
 struct Desktop {
     dir: TempDir,
     window: WebviewWindow<MockRuntime>,
@@ -386,4 +390,46 @@ fn work_shows_up_as_a_task() {
     assert_eq!(cancelled, json!(false));
     assert_eq!(desktop.ok("clear_finished_tasks", json!({})), json!(1));
     assert_eq!(desktop.ok("list_tasks", json!({})), json!([]));
+}
+
+/// No sound is made, also on computers that could.
+#[test]
+fn playback_is_controlled_by_commands() {
+    let desktop = Desktop::new();
+    let state = desktop.ok("playback_state", json!({}));
+    assert_eq!(
+        (&state["status"], &state["volume"]),
+        (&json!("idle"), &json!(1.0))
+    );
+    let state = desktop.ok("playback_set_volume", json!({ "volume": 0.5 }));
+    assert_eq!(state["volume"], 0.5);
+    let state = desktop.ok("playback_set_muted", json!({ "muted": true }));
+    assert_eq!(
+        (&state["muted"], &state["volume"]),
+        (&json!(true), &json!(0.5))
+    );
+    for command in ["playback_pause", "playback_resume", "playback_stop"] {
+        assert_eq!(desktop.ok(command, json!({}))["status"], "idle");
+    }
+    let error = desktop.call("playback_seek", json!({ "positionMs": 5 }));
+    assert_eq!(error.unwrap_err()["message"], "nothing is playing");
+
+    // A header without audio.
+    std::fs::write(desktop.dir.path().join("music/a.flac"), audio::flac(1)).unwrap();
+    desktop.ok("storage_scan", json!({ "request": {} }));
+    let id = desktop.ok("list_files", json!({ "filter": {} }))[0]["id"].clone();
+    let state = desktop.ok("playback_play", json!({ "assetId": id }));
+    assert_eq!(state["status"], "error");
+    assert_eq!(state["track"]["title"], "a.flac");
+    let problem = state["error"].as_str().unwrap();
+    assert!(problem.contains("cannot play this flac file"), "{problem}");
+    assert_eq!(desktop.ok("playback_stop", json!({}))["error"], Value::Null);
+
+    let recording = json!({ "input": { "title": "Canada" } });
+    let id = desktop.ok("create_recording", recording)["id"].clone();
+    let state = desktop.ok("playback_play_recording", json!({ "recordingId": id }));
+    assert_eq!(state["status"], "error");
+    let problem = state["error"].as_str().unwrap();
+    assert!(problem.contains("no audio file of \"Canada\""), "{problem}");
+    assert_eq!(state["muted"], true);
 }

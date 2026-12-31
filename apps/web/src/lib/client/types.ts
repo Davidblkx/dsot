@@ -72,6 +72,8 @@ export interface TrackDetails extends Track {
   duration_ms: number | null
   /** Only if it is not the artist of the release. */
   artist: string | null
+  /** The best file of it, if there is any. */
+  playable_asset_id: Id | null
 }
 
 export interface ReleaseDetails extends Release {
@@ -84,6 +86,8 @@ export interface ReleaseDetails extends Release {
 export interface RecordingDetails extends Recording {
   artist: Artist | null
   releases: Release[]
+  /** The best file of it, if there is any. */
+  playable_asset_id: Id | null
 }
 
 export interface ArtistInput {
@@ -134,6 +138,33 @@ export interface SearchResults {
   recordings: Recording[]
   tracks: Track[]
   inbox_items: InboxItem[]
+  /** Recordings among these, or on these tracks, that have a file. */
+  playable_recordings: Id[]
+}
+
+export type PlaybackStatus = 'idle' | 'fetching' | 'playing' | 'paused' | 'stopped' | 'error'
+
+/** What the player shows. The desktop app knows more, but nobody needs it. */
+export interface PlaybackTrack {
+  asset_id: Id
+  recording_id: Id | null
+  title: string
+  artist: string | null
+  release_id: Id | null
+  release_title: string | null
+  duration_ms: number | null
+}
+
+export interface PlaybackSnapshot {
+  status: PlaybackStatus
+  /** Stays after the end, so that it can be played again. */
+  track: PlaybackTrack | null
+  position_ms: number
+  duration_ms: number | null
+  /** From 0 to 1. Keeps its value while muted. */
+  volume: number
+  muted: boolean
+  error: string | null
 }
 
 export interface CatalogProvider {

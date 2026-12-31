@@ -28,6 +28,10 @@ impl AudioCodec {
             other => other.as_str(),
         }
     }
+
+    pub const fn is_lossless(&self) -> bool {
+        matches!(self, Self::Flac | Self::Wav | Self::Alac)
+    }
 }
 
 /// One encoded audio file, identified by its content wherever copies of it are.

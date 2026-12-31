@@ -19,6 +19,7 @@ const NOTHING: SearchResults = {
   recordings: [],
   tracks: [],
   inbox_items: [],
+  playable_recordings: [],
 }
 const track = {
   id: 't1',
@@ -30,6 +31,7 @@ const track = {
   title: 'Canada',
   duration_ms: 223_000,
   artist: null,
+  playable_asset_id: null,
 }
 const group = { id: 'g1', mbid: null, artist_id: 'a1', title: 'Trust', primary_type: 'album' }
 const details = {

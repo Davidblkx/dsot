@@ -1,5 +1,7 @@
 package pt.davidpires.dsot
 
+import java.io.File
+import java.util.concurrent.CountDownLatch
 import pt.davidpires.dsot.data.DsotBackend
 import pt.davidpires.dsot.ffi.Artist
 import pt.davidpires.dsot.ffi.ArtistDetails
@@ -24,6 +26,7 @@ import pt.davidpires.dsot.ffi.FfiException
 import pt.davidpires.dsot.ffi.FfiGitHubStatus
 import pt.davidpires.dsot.ffi.FfiMirrorReport
 import pt.davidpires.dsot.ffi.FfiMirrorStatus
+import pt.davidpires.dsot.ffi.FfiPreparedTrack
 import pt.davidpires.dsot.ffi.FileSummary
 import pt.davidpires.dsot.ffi.ImportReport
 import pt.davidpires.dsot.ffi.ImportRequest
@@ -77,6 +80,7 @@ class FakeDsotBackend : DsotBackend {
     val tracks = mutableListOf(
         track("t1", "trust", 1u, "Canada", null),
         track("t2", "trust", 2u, "Candy Girl", "Low & Friends"),
+        track("t3", "trust", 3u, "Time Is the Diamond", null).copy(playableAssetId = null),
     )
     val inbox = mutableListOf(InboxItem("i1", "note", "Buy tickets", InboxStatus.PENDING, null, null))
     var online = false
@@ -93,6 +97,13 @@ class FakeDsotBackend : DsotBackend {
     val reports = mutableListOf<FfiCreateGitHubIssue>()
     val enriched = mutableListOf<EnrichArtistRequest>()
     val tasks = mutableListOf<TaskInfo>()
+
+    /** What there is to play. */
+    var audio = File("/music/canada.flac")
+
+    /** Lets the next track wait until it is counted down. */
+    @Volatile
+    var download: CountDownLatch? = null
 
     private fun <T> call(name: String, answer: () -> T): T {
         failure?.let { throw it }
@@ -204,13 +215,13 @@ class FakeDsotBackend : DsotBackend {
     override fun getRecording(id: String) = call("getRecording $id") {
         val track = tracks.find { it.recordingId == id }.found()
         val recording = Recording(id, track.title, track.durationMs)
-        RecordingDetails(recording, artists[0], releases.filter { it.id == track.releaseId })
+        RecordingDetails(recording, artists[0], releases.filter { it.id == track.releaseId }, track.playableAssetId)
     }
 
     /** Without what is only known for the tracks of a release, like the real one. */
     override fun listTracks(releaseId: String?) = call("listTracks") {
         tracks.filter { releaseId == null || it.releaseId == releaseId }
-            .map { it.copy(durationMs = null, artist = null) }
+            .map { it.copy(durationMs = null, artist = null, playableAssetId = null) }
     }
 
     override fun search(query: String) = call("search $query") {
@@ -220,7 +231,8 @@ class FakeDsotBackend : DsotBackend {
             groups.filter { matches(it.title) },
             releases.filter { matches(it.title) },
             tracks.filter { matches(it.title) }.map { Recording(it.recordingId, it.title, null) },
-            tracks.filter { matches(it.title) }.map { it.copy(durationMs = null, artist = null) },
+            tracks.filter { matches(it.title) }.map { it.copy(durationMs = null, artist = null, playableAssetId = null) },
+            tracks.filter { it.playableAssetId != null }.map { it.recordingId },
         )
     }
 
@@ -342,6 +354,29 @@ class FakeDsotBackend : DsotBackend {
         FfiCreatedGitHubIssue(42u, "https://github.com/me/music/issues/42")
     }
 
+    private fun prepared(track: Track): FfiPreparedTrack {
+        download?.await()
+        return FfiPreparedTrack(
+            track.playableAssetId ?: throw FfiException.Unavailable("no device has this file"),
+            track.recordingId, track.title, "Low", track.releaseId, "Trust", "flac", "audio/flac",
+            audio.path, track.durationMs, 12u,
+        )
+    }
+
+    override fun preparePlayback(assetId: String) = call("preparePlayback $assetId") {
+        prepared(tracks.find { it.playableAssetId == assetId }.found())
+    }
+
+    override fun prepareRecordingPlayback(recordingId: String) =
+        call("prepareRecordingPlayback $recordingId") {
+            prepared(tracks.find { it.recordingId == recordingId }.found())
+        }
+
+    override fun cancelPlaybackPreparation() {
+        calls += "cancelPlaybackPreparation"
+        download?.countDown()
+    }
+
     override fun getConfigJson() = call("getConfigJson") { config }
 
     override fun patchConfigJson(patchJson: String) = call("patchConfigJson $patchJson") { config }
@@ -368,4 +403,4 @@ private fun release(id: String, group: String, title: String, date: String) =
     Release(id, group, title, date, null, null, null)
 
 private fun track(id: String, release: String, position: UInt, title: String, artist: String?) =
-    Track(id, release, "$id-recording", 1u, position, title, 200_000u, artist)
+    Track(id, release, "$id-recording", 1u, position, title, 200_000u, artist, "$id-asset")

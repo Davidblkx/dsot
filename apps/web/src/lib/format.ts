@@ -6,6 +6,9 @@ export function duration(ms: number | null): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`
 }
 
+/** Unlike `duration`, a second only counts once it is over. */
+export const elapsed = (ms: number) => duration(Math.floor(ms / 1000) * 1000)
+
 const UNITS = ['B', 'KiB', 'MiB', 'GiB', 'TiB']
 
 export function bytes(count: number): string {

@@ -83,6 +83,9 @@ pub struct Track {
     /// Only for the tracks of [`ReleaseDetails`], if it is not the artist of
     /// the release.
     pub artist: Option<String>,
+    /// The best file of it. Only known for the tracks of [`ReleaseDetails`].
+    #[uniffi(default = None)]
+    pub playable_asset_id: Option<String>,
 }
 
 impl From<model::Track> for Track {
@@ -96,6 +99,7 @@ impl From<model::Track> for Track {
             title: track.title,
             duration_ms: None,
             artist: None,
+            playable_asset_id: None,
         }
     }
 }
@@ -105,6 +109,7 @@ impl From<app::TrackDetails> for Track {
         Self {
             duration_ms: details.duration_ms,
             artist: details.artist,
+            playable_asset_id: details.playable_asset_id.map(|id| id.to_string()),
             ..details.track.into()
         }
     }
@@ -168,6 +173,9 @@ pub struct RecordingDetails {
     pub artist: Option<Artist>,
     /// Where it can be found.
     pub releases: Vec<Release>,
+    /// The best file of it, if there is any.
+    #[uniffi(default = None)]
+    pub playable_asset_id: Option<String>,
 }
 
 impl From<app::RecordingDetails> for RecordingDetails {
@@ -176,6 +184,7 @@ impl From<app::RecordingDetails> for RecordingDetails {
             recording: details.recording.into(),
             artist: details.artist.map(Into::into),
             releases: convert(details.releases),
+            playable_asset_id: details.playable_asset_id.map(|id| id.to_string()),
         }
     }
 }
@@ -187,11 +196,16 @@ pub struct SearchResults {
     pub releases: Vec<Release>,
     pub recordings: Vec<Recording>,
     pub tracks: Vec<Track>,
+    /// Recordings among these, or on these tracks, that have a file.
+    #[uniffi(default = [])]
+    pub playable_recordings: Vec<String>,
 }
 
 impl From<storage::SearchResults> for SearchResults {
     fn from(found: storage::SearchResults) -> Self {
+        let playable = found.playable_recordings.iter().map(ToString::to_string);
         Self {
+            playable_recordings: playable.collect(),
             artists: convert(found.artists),
             release_groups: convert(found.release_groups),
             releases: convert(found.releases),

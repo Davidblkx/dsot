@@ -1,9 +1,12 @@
 <script lang="ts">
   import Confirm from '../components/Confirm.svelte'
   import Loading from '../components/Loading.svelte'
+  import PlayButton from '../components/PlayButton.svelte'
+  import type { RecordingDetails } from '../lib/client'
   import { useClient } from '../lib/context'
   import { bytes, duration } from '../lib/format'
   import { Loader } from '../lib/loader.svelte'
+  import { player } from '../lib/stores/player.svelte'
 
   let { id }: { id: string } = $props()
   const client = useClient()
@@ -14,12 +17,32 @@
     ])
     return { recording, files }
   })
+
+  function play(recording: RecordingDetails, asset: string | null, length: number | null) {
+    const release = recording.releases[0]
+    void player.playAsset({
+      asset_id: asset ?? '',
+      recording_id: recording.id,
+      title: recording.title,
+      artist: recording.artist?.name ?? null,
+      release_id: release?.id ?? null,
+      release_title: release?.title ?? null,
+      duration_ms: length,
+    })
+  }
 </script>
 
 <Loading of={page}>
   {#snippet children({ recording, files })}
     <div class="row between">
-      <div>
+      {#if recording.playable_asset_id}
+        <PlayButton
+          recording={recording.id}
+          title={recording.title}
+          onplay={() => play(recording, recording.playable_asset_id, recording.duration_ms)}
+        />
+      {/if}
+      <div class="grow">
         <h1>{recording.title}</h1>
         {#if recording.artist}
           <a href="/artists/{recording.artist.id}">{recording.artist.name}</a>
@@ -53,6 +76,12 @@
     <ul class="list">
       {#each files as file (file.id)}
         <li>
+          <PlayButton
+            recording={recording.id}
+            asset={file.id}
+            title="the {file.codec} file"
+            onplay={() => play(recording, file.id, file.duration_ms)}
+          />
           <span class="badge">{file.codec}</span>
           <span>{bytes(file.byte_size)}</span>
           <span class="muted">

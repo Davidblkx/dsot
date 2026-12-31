@@ -135,6 +135,9 @@ pub enum DsotError {
     #[error("cannot read audio file: {0}")]
     InvalidAudio(String),
 
+    #[error("{0}")]
+    Playback(String),
+
     // --- Sync --------------------------------------------------------------
     #[error(transparent)]
     Sync(#[from] SyncError),

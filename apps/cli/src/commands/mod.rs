@@ -10,6 +10,7 @@ pub mod http;
 pub mod inbox;
 pub mod init;
 pub mod mb;
+pub mod play;
 pub mod recording;
 pub mod release;
 pub mod release_group;

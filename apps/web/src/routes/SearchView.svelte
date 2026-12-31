@@ -1,5 +1,6 @@
 <script lang="ts">
   import Loading from '../components/Loading.svelte'
+  import PlayButton from '../components/PlayButton.svelte'
   import type { SearchResults } from '../lib/client'
   import { useClient } from '../lib/context'
   import { duration } from '../lib/format'
@@ -15,13 +16,17 @@
     href: string
     title: string
     note: string | null
+    /** The recording to play, if it has a file. */
+    recording?: string
   }
 
   function groups(found: SearchResults): { name: string; hits: Hit[] }[] {
     // Tracks often have another title than their recording.
     const known = new Set(found.recordings.map((recording) => recording.id))
     const tracks = found.tracks.filter((track) => !known.has(track.recording_id))
-    const all = [
+    const playable = new Set(found.playable_recordings)
+    const ifPlayable = (id: string) => (playable.has(id) ? id : undefined)
+    const all: { name: string; hits: Hit[] }[] = [
       {
         name: 'Artists',
         hits: found.artists.map((artist) => ({
@@ -57,12 +62,14 @@
             href: `/recordings/${recording.id}`,
             title: recording.title,
             note: recording.duration_ms === null ? null : duration(recording.duration_ms),
+            recording: ifPlayable(recording.id),
           })),
           ...tracks.map((track) => ({
             id: track.id,
             href: `/releases/${track.release_id}`,
             title: track.title,
             note: `track ${track.position}`,
+            recording: ifPlayable(track.recording_id),
           })),
         ],
       },
@@ -92,6 +99,11 @@
           <ul class="list">
             {#each hits as hit (hit.id)}
               <li>
+                {#if hit.recording}
+                  <span class="play">
+                    <PlayButton recording={hit.recording} title={hit.title} />
+                  </span>
+                {/if}
                 <a class="item" href={hit.href}>
                   {hit.title}
                   {#if hit.note}<span class="muted small">{hit.note}</span>{/if}
@@ -109,3 +121,9 @@
     {/if}
   {/snippet}
 </Loading>
+
+<style>
+  .play {
+    padding-left: var(--space-2);
+  }
+</style>

@@ -1,5 +1,7 @@
 //! Synced file metadata: assets and the places they can be fetched from.
 
+use std::cmp::Reverse;
+
 use rusqlite::ToSql;
 
 use super::{LibraryEntity, LibraryService};
@@ -40,6 +42,26 @@ impl LibraryService<'_> {
 
     pub fn assets_of(&self, recording_id: EntityId) -> Result<Vec<AudioAsset>> {
         self.select("recording_id = ?1 AND deleted = 0", &[&recording_id])
+    }
+
+    /// The files of a recording, best first: those on this device, then lossless
+    /// ones, then those with more data per second.
+    pub fn playable_assets_of(&self, recording_id: EntityId) -> Result<Vec<AudioAsset>> {
+        let mut assets = Vec::new();
+        for asset in self.assets_of(recording_id)? {
+            let is_here = !self.local_files_by_blake3(&asset.blake3)?.is_empty();
+            assets.push((is_here, asset));
+        }
+        assets.sort_by_key(|(is_here, asset)| {
+            let quality = (*is_here, asset.codec.is_lossless(), asset.bitrate_kbps);
+            (Reverse(quality), asset.id)
+        });
+        Ok(assets.into_iter().map(|(_, asset)| asset).collect())
+    }
+
+    pub fn playable_asset_of(&self, recording_id: EntityId) -> Result<Option<EntityId>> {
+        let assets = self.playable_assets_of(recording_id)?;
+        Ok(assets.first().map(|asset| asset.id))
     }
 
     /// Assets of the recordings on a release.

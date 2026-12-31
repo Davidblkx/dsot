@@ -5,13 +5,15 @@ import androidx.media3.common.MediaMetadata
 import pt.davidpires.dsot.data.DsotBackend
 import pt.davidpires.dsot.data.DsotRepository
 import pt.davidpires.dsot.ffi.ArtistSummary
+import pt.davidpires.dsot.ffi.RecordingDetails
 import pt.davidpires.dsot.ffi.Release
 import pt.davidpires.dsot.ffi.ReleaseDetails
 import pt.davidpires.dsot.ffi.Track
 
 /**
  * The library as media players and cars browse it: `root` → `artists` → `artist:<id>` →
- * `release:<id>` → `track:<id>`, and `root` → `albums` → `release:<id>`.
+ * `release:<id>` → `track:<id>`, and `root` → `albums` → `release:<id>`. Only tracks with a file
+ * are listed. The app itself plays `asset:<id>` and `recording:<id>`.
  */
 class DsotMediaTree(private val repository: DsotRepository) {
     val root: MediaItem = folder(ROOT, "DSOT", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
@@ -29,9 +31,18 @@ class DsotMediaTree(private val repository: DsotRepository) {
                 ARTIST -> repository.read { getArtist(id).artist }.let { artistItem(it.id, it.name) }
                 RELEASE -> repository.read { getRelease(id) }.toItem()
                 TRACK -> repository.read { track(id) }
+                RECORDING -> repository.read { getRecording(id) }.toItem()
                 else -> null
             }
         }
+    }
+
+    /** What the player needs to play an item that a controller asks for. `null` if it cannot be. */
+    suspend fun playable(item: MediaItem): MediaItem? {
+        val (kind, id) = split(item.mediaId)
+        val isKnown = kind == ASSET || (kind == RECORDING && item.mediaMetadata.title != null)
+        if (isKnown) return item.from(kind, id)
+        return item(item.mediaId)?.takeIf { it.mediaMetadata.isPlayable == true }
     }
 
     /** `null` if there is no folder with this id. */
@@ -62,6 +73,7 @@ class DsotMediaTree(private val repository: DsotRepository) {
         found.artists.map { artistItem(it.id, it.name) } +
             found.releases.map { releases.getValue(it.id).toItem() } +
             found.tracks.mapNotNull { releases.getValue(it.releaseId).trackItem(it.id) }
+                .filter { it.mediaMetadata.isPlayable == true }
     }
 
     private fun DsotBackend.albums(): List<MediaItem> {
@@ -127,7 +139,20 @@ private fun Release.year(): Int? = releaseDate?.take(4)?.toIntOrNull()
 
 private fun ReleaseDetails.toItem(): MediaItem = release.toItem(artist?.name)
 
-private fun ReleaseDetails.trackItems(): List<MediaItem> = tracks.map { trackItem(it) }
+private fun ReleaseDetails.trackItems(): List<MediaItem> =
+    tracks.filter { it.playableAssetId != null }.map { trackItem(it) }
+
+private fun RecordingDetails.toItem(): MediaItem = mediaItem(
+    "$RECORDING:${recording.id}",
+    MediaMetadata.Builder()
+        .setTitle(recording.title)
+        .setArtist(artist?.name)
+        .setAlbumTitle(releases.firstOrNull()?.title)
+        .setDurationMs(recording.durationMs?.toLong())
+        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        .setIsBrowsable(false)
+        .setIsPlayable(playableAssetId != null),
+).from(RECORDING, recording.id)
 
 private fun ReleaseDetails.trackItem(id: String): MediaItem? =
     tracks.find { it.id == id }?.let { trackItem(it) }
@@ -147,6 +172,6 @@ private fun ReleaseDetails.trackItem(track: Track): MediaItem {
             .setReleaseYear(release.year())
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
             .setIsBrowsable(false)
-            .setIsPlayable(true),
-    )
+            .setIsPlayable(track.playableAssetId != null),
+    ).from(RECORDING, track.recordingId)
 }

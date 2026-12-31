@@ -25,7 +25,7 @@ pub struct PeerArgs {
     addr: Vec<SocketAddr>,
 }
 
-#[derive(Debug, Args)]
+#[derive(Debug, Default, Args)]
 pub struct SourceArgs {
     #[command(flatten)]
     peer: PeerArgs,

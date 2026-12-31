@@ -86,6 +86,21 @@ export class TauriDsotClient implements DsotClient {
   lookupCatalogArtist = (provider: string, externalId: string) =>
     call<T.CatalogArtistDetails>('lookup_catalog_artist', { provider, externalId })
 
+  streamUrl = (): string => {
+    throw new ApiClientError(404, 'not_found', 'The desktop app plays files by itself.')
+  }
+  playbackPlay = (assetId: T.Id) => call<T.PlaybackSnapshot>('playback_play', { assetId })
+  playbackPlayRecording = (recordingId: T.Id) =>
+    call<T.PlaybackSnapshot>('playback_play_recording', { recordingId })
+  playbackPause = () => call<T.PlaybackSnapshot>('playback_pause')
+  playbackResume = () => call<T.PlaybackSnapshot>('playback_resume')
+  playbackStop = () => call<T.PlaybackSnapshot>('playback_stop')
+  playbackSeek = (positionMs: number) => call<T.PlaybackSnapshot>('playback_seek', { positionMs })
+  playbackSetVolume = (volume: number) =>
+    call<T.PlaybackSnapshot>('playback_set_volume', { volume })
+  playbackSetMuted = (muted: boolean) => call<T.PlaybackSnapshot>('playback_set_muted', { muted })
+  playbackState = () => call<T.PlaybackSnapshot>('playback_state')
+
   listTasks = () => call<T.TaskInfo[]>('list_tasks')
   cancelTask = (id: number) => call<boolean>('cancel_task', { id })
   clearFinishedTasks = () => call<number>('clear_finished_tasks')

@@ -60,7 +60,7 @@ class LibraryViewModelTest : ViewModelTest() {
         model.toggle("trust")
         advanceUntilIdle()
         assertEquals(listOf("trust", "hey"), model.page.value.valueOrNull?.releases?.map { it.id })
-        assertEquals(2, model.expanded.value.valueOrNull?.get("trust")?.tracks?.size)
+        assertEquals(3, model.expanded.value.valueOrNull?.get("trust")?.tracks?.size)
         model.toggle("trust")
         advanceUntilIdle()
         assertEquals(emptyMap<String, Any>(), model.expanded.value.valueOrNull)

@@ -4,9 +4,13 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Music goes on while the app is not visible and the screen is off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- The library has settings with secrets and is synced by DSOT itself. "Play … on DSOT" has to
-         wait until DSOT can play music, so its intent filter is missing on purpose. -->
+    <!-- The library has settings with secrets and is synced by DSOT itself. "Play … on DSOT" is
+         not supported yet, so its intent filter is missing on purpose. -->
     <application
         android:name=".DsotApplication"
         android:allowBackup="false"
