@@ -1,3 +1,5 @@
+mod curate;
+
 use anyhow::Result;
 use clap::{Args, Subcommand};
 use dsot_core::model::{Artist, ArtistAlias, EntityId, Mbid, ReleaseGroup};
@@ -30,6 +32,19 @@ pub enum ArtistCommand {
     Delete { id: EntityId },
     /// Add an alternative name.
     AliasAdd { artist_id: EntityId, name: String },
+    /// List artists that may be the same.
+    Duplicates,
+    /// Turn artists into one. Files on disk stay as they are.
+    Merge {
+        /// The artist that stays.
+        #[arg(value_name = "TARGET_ID")]
+        target: EntityId,
+        /// Artists that become part of it.
+        #[arg(value_name = "SOURCE_ID", required = true)]
+        sources: Vec<EntityId>,
+    },
+    /// Complete an artist with data from online catalogs.
+    Enrich(curate::EnrichArgs),
 }
 
 #[derive(Debug, Args)]
@@ -71,7 +86,7 @@ pub fn line(artist: &Artist) -> String {
     format!("{}  {}{note}", artist.id, artist.name)
 }
 
-pub fn run(command: ArtistCommand, context: &Context) -> Result<()> {
+pub async fn run(command: ArtistCommand, context: &Context) -> Result<()> {
     match command {
         ArtistCommand::Add { name, details } => {
             let mut artist = Artist::new(name);
@@ -90,6 +105,9 @@ pub fn run(command: ArtistCommand, context: &Context) -> Result<()> {
             save(context, "updated", &artist, line)
         }
         ArtistCommand::Delete { id } => delete::<Artist>(context, id),
+        ArtistCommand::Duplicates => curate::duplicates(context),
+        ArtistCommand::Merge { target, sources } => curate::merge(target, sources, context),
+        ArtistCommand::Enrich(args) => curate::enrich(args, context).await,
         ArtistCommand::AliasAdd { artist_id, name } => {
             context
                 .open_store()?

@@ -162,11 +162,6 @@ impl LibraryService<'_> {
         Ok(())
     }
 
-    /// Artists with this name, ignoring ASCII case.
-    pub fn artists_named(&self, name: &str) -> Result<Vec<Artist>> {
-        self.select("name = ?1 COLLATE NOCASE AND deleted = 0", &[&name])
-    }
-
     /// The oldest recording with this ISRC, written with or without hyphens.
     pub fn find_by_isrc(&self, isrc: &str) -> Result<Option<Recording>> {
         let isrc = isrc.replace('-', "");

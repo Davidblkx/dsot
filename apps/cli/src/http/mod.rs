@@ -2,6 +2,7 @@
 //!
 //! Handlers only translate between HTTP and [`App`].
 
+mod artists;
 pub mod auth;
 mod auth_routes;
 mod catalog;
@@ -16,6 +17,7 @@ mod inbox;
 mod library;
 mod static_web;
 mod storage;
+mod tasks;
 #[cfg(test)]
 mod tests;
 
@@ -69,6 +71,8 @@ pub fn build_router(state: AppState) -> Router {
     let private = Router::new()
         .merge(auth_routes::private())
         .merge(library::routes())
+        .merge(artists::routes())
+        .merge(tasks::routes())
         .merge(catalog::routes())
         .merge(inbox::routes())
         .merge(storage::routes())

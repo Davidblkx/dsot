@@ -73,6 +73,9 @@ pub struct ScanReport {
     pub pruned: u32,
     pub inbox_queued: u32,
     pub errors: Vec<Problem>,
+    /// Ended early, because it was cancelled.
+    #[uniffi(default = false)]
+    pub stopped: bool,
 }
 
 impl From<files::ScanReport> for ScanReport {
@@ -91,6 +94,7 @@ impl From<files::ScanReport> for ScanReport {
             pruned: count(report.pruned),
             inbox_queued: count(report.inbox_queued),
             errors: convert(report.errors),
+            stopped: report.stopped,
         }
     }
 }
@@ -110,6 +114,9 @@ pub struct OrganizeReport {
     /// Files with new tags.
     pub tagged: u32,
     pub errors: Vec<Problem>,
+    /// Ended early, because it was cancelled.
+    #[uniffi(default = false)]
+    pub stopped: bool,
 }
 
 impl From<app::OrganizeOutcome> for OrganizeReport {
@@ -126,6 +133,7 @@ impl From<app::OrganizeOutcome> for OrganizeReport {
             planned: planned.collect(),
             tagged: count(tags.updated),
             errors: convert(errors),
+            stopped: report.stopped,
         }
     }
 }

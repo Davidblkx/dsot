@@ -44,11 +44,20 @@ impl<'a> LibraryService<'a> {
     /// elsewhere to other fields are preserved when devices sync. Deletion is
     /// permanent: saving a deleted entity again fails with `NotFound`.
     pub fn put<E: LibraryEntity>(&mut self, entity: &E) -> Result<()> {
+        let changes = self.changes_of(entity)?;
+        self.store.write_local(E::TABLE, entity.id(), changes)
+    }
+
+    /// Fields that differ from the stored ones.
+    pub(super) fn changes_of<E: LibraryEntity>(
+        &self,
+        entity: &E,
+    ) -> Result<Vec<(&'static str, CellValue)>> {
         let stored = cells::row_cells(&self.store.conn, E::TABLE, entity.id())?;
         if stored.get(DELETED_COLUMN) == Some(&CellValue::Int(1)) {
             return Err(not_found::<E>(entity.id()));
         }
-        let mut changes: Vec<(&str, CellValue)> = E::COLUMNS
+        let mut changes: Vec<(&'static str, CellValue)> = E::COLUMNS
             .iter()
             .map(|column| column.name)
             .zip(entity.to_values())
@@ -57,7 +66,7 @@ impl<'a> LibraryService<'a> {
         if entity.deleted() {
             changes.push((DELETED_COLUMN, CellValue::Int(1)));
         }
-        self.store.write_local(E::TABLE, entity.id(), changes)
+        Ok(changes)
     }
 
     /// Soft-delete an entity. Entities referencing it are left untouched.

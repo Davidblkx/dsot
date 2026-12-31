@@ -7,6 +7,7 @@ use serde::Serialize;
 
 use crate::error::DsotError;
 use crate::files::AssetProblem;
+use crate::progress::Progress;
 
 /// Result of one sweep.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -56,6 +57,25 @@ struct State {
     copied: (usize, u64),
     active: bool,
     last_run_ms: Option<i64>,
+    /// Told about the current sweep as well.
+    progress: Progress,
+}
+
+impl State {
+    fn describe(&self) {
+        let report = &self.report;
+        let mut parts: Vec<String> = report.volumes.last().cloned().into_iter().collect();
+        if report.skipped > 0 {
+            parts.push(format!("{} not available right now", report.skipped));
+        }
+        if !report.failed_peers.is_empty() {
+            parts.push(format!("offline: {}", report.failed_peers.join(", ")));
+        }
+        if !report.errors.is_empty() {
+            parts.push(format!("{} problems", report.errors.len()));
+        }
+        self.progress.set_detail(parts.join(" — "));
+    }
 }
 
 /// Marks the sweep as ended when dropped, however that comes.
@@ -75,6 +95,11 @@ impl MirrorMonitor {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Tell somebody else about the next sweep, too.
+    pub(crate) fn report_to(&self, progress: Progress) {
+        self.state().progress = progress;
+    }
+
     pub(super) fn start(&self) -> Running {
         let mut state = self.state();
         state.active = true;
@@ -82,8 +107,14 @@ impl MirrorMonitor {
         Running(self.clone())
     }
 
+    fn change(&self, change: impl FnOnce(&mut MirrorReport)) {
+        let mut state = self.state();
+        change(&mut state.report);
+        state.describe();
+    }
+
     pub(super) fn enter(&self, volume: &str) {
-        self.state().report.volumes.push(volume.to_string());
+        self.change(|report| report.volumes.push(volume.to_string()));
     }
 
     pub(super) fn completed(&self, bytes: u64) {
@@ -91,10 +122,12 @@ impl MirrorMonitor {
         state.report.completed += 1;
         state.report.bytes_transferred += bytes;
         state.copied = (state.report.completed, state.report.bytes_transferred);
+        state.progress.advance();
+        state.progress.add_bytes(bytes);
     }
 
     pub(super) fn skipped(&self) {
-        self.state().report.skipped += 1;
+        self.change(|report| report.skipped += 1);
     }
 
     pub(super) fn failed(&self, item: &str, error: &DsotError) {
@@ -102,11 +135,11 @@ impl MirrorMonitor {
             item: item.to_string(),
             reason: error.to_string(),
         };
-        self.state().report.errors.push(problem);
+        self.change(|report| report.errors.push(problem));
     }
 
     pub(super) fn lost_peer(&self, name: &str) {
-        self.state().report.failed_peers.push(name.to_string());
+        self.change(|report| report.failed_peers.push(name.to_string()));
     }
 
     /// Of the current sweep, or of the last one.

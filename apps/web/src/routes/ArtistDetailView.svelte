@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArtistEnrichModal from '../components/ArtistEnrichModal.svelte'
   import ArtistForm from '../components/ArtistForm.svelte'
   import Confirm from '../components/Confirm.svelte'
   import FormModal from '../components/FormModal.svelte'
@@ -18,7 +19,7 @@
     ])
     return { artist, releases }
   })
-  let form = $state<'edit' | 'alias' | 'release' | null>(null)
+  let form = $state<'edit' | 'enrich' | 'alias' | 'release' | null>(null)
   let alias = $state('')
   const close = () => (form = null)
 </script>
@@ -31,6 +32,7 @@
         {#if artist.disambiguation}<p class="muted">{artist.disambiguation}</p>{/if}
       </div>
       <div class="row">
+        <button class="button small" onclick={() => (form = 'enrich')}>Enrich from catalog</button>
         <button class="button small" onclick={() => (form = 'edit')}>Edit</button>
         <Confirm
           label="Delete"
@@ -82,6 +84,8 @@
     {/each}
     {#if form === 'edit'}
       <ArtistForm {artist} onclose={close} onsaved={page.reload} />
+    {:else if form === 'enrich'}
+      <ArtistEnrichModal {id} onclose={close} onsaved={page.reload} />
     {:else if form === 'release'}
       <ReleaseForm
         artist={id}

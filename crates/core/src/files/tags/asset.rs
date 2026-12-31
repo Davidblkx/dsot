@@ -13,6 +13,7 @@ use crate::files::health::{StorageHealth, check_volume};
 use crate::files::local::{LocalCopy, LocalStorage, mtime_ms};
 use crate::files::{AssetProblem, naming};
 use crate::model::{AudioAsset, BackendKind, EntityId, LocalFile, LocalFileSource, Release};
+use crate::progress::Progress;
 use crate::storage::LibraryService;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -92,6 +93,16 @@ pub fn write_volume_tags(
     volume: &str,
     force: bool,
 ) -> Result<TagWriteSummary> {
+    write_volume_tags_watched(storage, volume, force, &Progress::default())
+}
+
+/// Like [`write_volume_tags`]. Counts files, and stops in between.
+pub fn write_volume_tags_watched(
+    storage: &LocalStorage,
+    volume: &str,
+    force: bool,
+    progress: &Progress,
+) -> Result<TagWriteSummary> {
     let assets = storage.store().with(|store| {
         let library = store.library();
         let config = storage.volume(volume)?;
@@ -108,7 +119,8 @@ pub fn write_volume_tags(
         release: None,
         force,
     };
-    write_all(storage, &assets, &options)
+    progress.add_total(assets.len());
+    write_all(storage, &assets, &options, progress)
 }
 
 /// Write the tags of the local files of a release.
@@ -124,20 +136,25 @@ pub fn write_release_tags(
         release: Some(release),
         force,
     };
-    write_all(storage, &assets, &options)
+    write_all(storage, &assets, &options, &Progress::default())
 }
 
 fn write_all(
     storage: &LocalStorage,
     assets: &[AudioAsset],
     options: &TagWriteOptions,
+    progress: &Progress,
 ) -> Result<TagWriteSummary> {
     let mut summary = TagWriteSummary::default();
     let mut done = std::collections::HashSet::new();
     for asset in assets {
+        if progress.is_cancelled() {
+            break;
+        }
         if done.insert(&asset.blake3) {
             summary.add(asset.id, write_asset_tags(storage, asset.id, options))?;
         }
+        progress.advance();
     }
     Ok(summary)
 }

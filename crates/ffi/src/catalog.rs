@@ -83,13 +83,9 @@ impl DsotApp {
             limit,
         };
         let report = self.run(self.app.catalog_search(request))?;
-        let problems = report.problems.into_iter().map(|problem| Problem {
-            item: problem.provider,
-            reason: problem.message,
-        });
         Ok(CatalogSearchReport {
             results: convert(report.results),
-            problems: problems.collect(),
+            problems: convert(report.problems),
         })
     }
 

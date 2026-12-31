@@ -8,6 +8,8 @@ pub struct Artist {
     pub name: String,
     pub sort_name: Option<String>,
     pub disambiguation: Option<String>,
+    #[uniffi(default = None)]
+    pub mbid: Option<String>,
 }
 
 impl From<model::Artist> for Artist {
@@ -17,6 +19,7 @@ impl From<model::Artist> for Artist {
             name: artist.name,
             sort_name: artist.sort_name,
             disambiguation: artist.disambiguation,
+            mbid: artist.mbid.map(|mbid| mbid.to_string()),
         }
     }
 }
@@ -213,4 +216,17 @@ pub(crate) fn convert<T, U: From<T>>(items: Vec<T>) -> Vec<U> {
 /// Counts fit into any integer of the other languages.
 pub(crate) fn count(count: usize) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
+}
+
+impl From<app::ProviderProblem> for Problem {
+    fn from(problem: app::ProviderProblem) -> Self {
+        Self {
+            item: problem.provider,
+            reason: problem.message,
+        }
+    }
+}
+
+pub(crate) fn parse_mbid(text: &str) -> crate::error::Result<model::Mbid> {
+    Ok(text.parse::<model::Mbid>()?)
 }

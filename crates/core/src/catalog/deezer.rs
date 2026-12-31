@@ -1,21 +1,24 @@
 //! Deezer as a [`CatalogProvider`]. It needs no account.
 
+mod types;
+
 use std::time::Duration;
 
 use reqwest::header::{ACCEPT_LANGUAGE, HeaderMap, HeaderValue};
-use serde::Deserialize;
 use serde_json::Value;
 
 use super::http::{ApiClient, Reply, RequestPolicy, endpoint, numeric_id};
 use super::text::{known_date, present};
 use super::{
-    CatalogArtist, CatalogProvider, CatalogRecording, CatalogRelease, CatalogReleaseGroup,
-    CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack, DEEZER,
+    CatalogArtist, CatalogArtistDetails, CatalogArtistQuery, CatalogArtistSummary, CatalogProvider,
+    CatalogRecording, CatalogRelease, CatalogReleaseGroup, CatalogReleaseSummary,
+    CatalogSearchQuery, CatalogTrack, DEEZER,
 };
 use crate::config::DeezerConfig;
 use crate::error::{DsotError, Result};
 use crate::files::BoxFuture;
 use crate::model::ReleaseGroupType;
+use types::{Album, Artist, Page, Track};
 
 const BASE_URL: &str = "https://api.deezer.com";
 /// Deezer allows 50 requests in 5 seconds.
@@ -100,6 +103,37 @@ impl DeezerCatalogProvider {
         }
         Ok(convert(album, tracks))
     }
+
+    async fn find_artists(&self, query: &CatalogArtistQuery) -> Result<Vec<CatalogArtistSummary>> {
+        let limit = query.limit.clamp(1, 100).to_string();
+        let query = [("q", query.name.as_str()), ("limit", &limit)];
+        let url = endpoint(&self.base_url, "/search/artist", &query)?;
+        let found: Option<Page<Artist>> = self.api.get(url).await?;
+        let found = found.map_or_else(Vec::new, |page| page.data).into_iter();
+        let summary = |artist: Artist| CatalogArtistSummary {
+            provider: DEEZER.to_string(),
+            external_id: artist.id.to_string(),
+            name: artist.name,
+            ..Default::default()
+        };
+        Ok(found.map(summary).collect())
+    }
+
+    async fn artist(&self, id: &str) -> Result<CatalogArtistDetails> {
+        let id = numeric_id(DEEZER, id)?;
+        let url = endpoint(&self.base_url, &format!("/artist/{id}"), &[])?;
+        let artist: Option<Artist> = self.api.get(url).await?;
+        let artist = artist.ok_or_else(|| DsotError::NotFound {
+            entity: "Deezer artist",
+            id: id.to_string(),
+        })?;
+        Ok(CatalogArtistDetails {
+            provider: DEEZER.to_string(),
+            external_id: artist.id.to_string(),
+            name: artist.name,
+            ..Default::default()
+        })
+    }
 }
 
 impl CatalogProvider for DeezerCatalogProvider {
@@ -124,6 +158,20 @@ impl CatalogProvider for DeezerCatalogProvider {
 
     fn lookup_release<'a>(&'a self, external_id: &'a str) -> BoxFuture<'a, Result<CatalogRelease>> {
         Box::pin(self.lookup(external_id))
+    }
+
+    fn search_artists<'a>(
+        &'a self,
+        query: &'a CatalogArtistQuery,
+    ) -> BoxFuture<'a, Result<Vec<CatalogArtistSummary>>> {
+        Box::pin(self.find_artists(query))
+    }
+
+    fn lookup_artist<'a>(
+        &'a self,
+        external_id: &'a str,
+    ) -> BoxFuture<'a, Result<CatalogArtistDetails>> {
+        Box::pin(self.artist(external_id))
     }
 }
 
@@ -152,43 +200,6 @@ fn queries(query: &CatalogSearchQuery) -> (String, String) {
         }
         None => (format!("album:\"{album}\""), album),
     }
-}
-
-#[derive(Deserialize)]
-struct Page<T> {
-    data: Vec<T>,
-    next: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Artist {
-    id: u64,
-    name: String,
-}
-
-#[derive(Deserialize)]
-struct Album {
-    id: u64,
-    title: String,
-    upc: Option<String>,
-    label: Option<String>,
-    release_date: Option<String>,
-    record_type: Option<String>,
-    nb_tracks: Option<usize>,
-    artist: Artist,
-    tracks: Option<Page<Track>>,
-}
-
-#[derive(Deserialize)]
-struct Track {
-    id: u64,
-    title: String,
-    /// In seconds.
-    duration: Option<u64>,
-    isrc: Option<String>,
-    disk_number: Option<u32>,
-    track_position: Option<u32>,
-    artist: Option<Artist>,
 }
 
 fn summary(album: Album) -> CatalogReleaseSummary {

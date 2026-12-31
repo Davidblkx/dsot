@@ -1,16 +1,20 @@
 //! Online catalogs.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use tokio::task::JoinSet;
 
 use super::{App, aborted, optional, required};
 use crate::catalog::{
-    CatalogReleaseSummary, CatalogSearchQuery, ImportedRelease, ProviderStatus, import_release,
+    CatalogProvider, CatalogReleaseSummary, CatalogSearchQuery, ImportedRelease, ProviderStatus,
+    import_release,
 };
 use crate::error::{DsotError, Result};
+use crate::files::BoxFuture;
 
-const DEFAULT_LIMIT: u32 = 10;
-const MAX_LIMIT: u32 = 100;
+pub(super) const DEFAULT_LIMIT: u32 = 10;
+pub(super) const MAX_LIMIT: u32 = 100;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -61,8 +65,31 @@ impl App {
             artist: optional(request.artist),
             limit: request.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT),
         };
+        let search = self.ask_catalogs(request.provider, query, |provider, query| {
+            provider.search_releases(query)
+        });
+        let answers = search.await?;
+        let results = answers.found.into_iter();
+        let results = results.map(|(provider, release)| CatalogHit { provider, release });
+        Ok(CatalogSearchReport {
+            results: results.collect(),
+            problems: answers.problems,
+        })
+    }
+
+    /// Ask the named catalog, or all that are available at the same time.
+    pub(super) async fn ask_catalogs<Q, T>(
+        &self,
+        provider: Option<String>,
+        query: Q,
+        search: Search<Q, T>,
+    ) -> Result<Answers<T>>
+    where
+        Q: Send + Sync + 'static,
+        T: Send + 'static,
+    {
         let mut chain = self.state().catalogs;
-        if let Some(name) = optional(request.provider) {
+        if let Some(name) = optional(provider) {
             chain = chain.only(&name)?;
         }
         let names: Vec<_> = chain.providers().map(|p| p.name().to_string()).collect();
@@ -70,11 +97,12 @@ impl App {
             let message = "no catalog is available; see the catalog settings";
             return Err(DsotError::InvalidInput(message.to_string()));
         }
+        let query = Arc::new(query);
         let mut searches = JoinSet::new();
         for (index, name) in names.iter().cloned().enumerate() {
             let (chain, query) = (chain.clone(), query.clone());
             searches.spawn(async move {
-                let found = async { chain.get(&name)?.search_releases(&query).await };
+                let found = async { search(chain.get(&name)?, &query).await };
                 (index, found.await)
             });
         }
@@ -95,30 +123,40 @@ impl App {
     }
 }
 
-fn combine(
-    names: &[String],
-    answers: Vec<(usize, Result<Vec<CatalogReleaseSummary>>)>,
-) -> Result<CatalogSearchReport> {
-    let mut report = CatalogSearchReport::default();
+/// One kind of search that every catalog offers.
+type Search<Q, T> = for<'a> fn(&'a dyn CatalogProvider, &'a Q) -> BoxFuture<'a, Result<Vec<T>>>;
+
+pub(super) struct Answers<T> {
+    /// With the names of the catalogs, in the configured order.
+    pub found: Vec<(String, T)>,
+    /// Catalogs that did not answer.
+    pub problems: Vec<ProviderProblem>,
+}
+
+/// Fails only if no catalog answered.
+fn combine<T>(names: &[String], answers: Vec<(usize, Result<Vec<T>>)>) -> Result<Answers<T>> {
+    let (mut found, mut problems) = (Vec::new(), Vec::new());
     let mut last_error = None;
     for (index, answer) in answers {
         let provider = &names[index];
         match answer {
-            Ok(found) => report.results.extend(found.into_iter().map(|release| {
-                let provider = provider.clone();
-                CatalogHit { provider, release }
-            })),
+            Ok(results) => found.extend(results.into_iter().map(|x| (provider.clone(), x))),
             Err(error) => {
-                report.problems.push(ProviderProblem {
+                // The provider is a field of its own.
+                let message = match &error {
+                    DsotError::Catalog { message, .. } => message.clone(),
+                    error => error.to_string(),
+                };
+                problems.push(ProviderProblem {
                     provider: provider.clone(),
-                    message: error.to_string(),
+                    message,
                 });
                 last_error = Some(error);
             }
         }
     }
     match last_error {
-        Some(error) if report.problems.len() == names.len() => Err(error),
-        _ => Ok(report),
+        Some(error) if problems.len() == names.len() => Err(error),
+        _ => Ok(Answers { found, problems }),
     }
 }

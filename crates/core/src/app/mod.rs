@@ -4,6 +4,7 @@
 //! [`App`]. All methods can be called from any task, never block it, and take
 //! and return plain data.
 
+mod artists;
 mod auto_sync;
 mod catalog;
 mod config;
@@ -15,12 +16,14 @@ mod library;
 mod library_types;
 mod mirror;
 mod storage;
+mod tasks;
 
 use std::sync::{Arc, PoisonError, RwLock};
 
 use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
 
+pub use artists::{CatalogArtistSearchReport, CatalogArtistSearchRequest};
 pub use catalog::{CatalogHit, CatalogSearchReport, CatalogSearchRequest, ProviderProblem};
 pub use config::{ConfigChange, ConfigView};
 pub use devices::{DeviceInfo, DeviceList, PairReport};
@@ -31,13 +34,18 @@ pub use library_types::{
     ReleaseFilter, ReleaseGroupDetails, ReleaseGroupInput, ReleaseInput, TrackDetails, TrackInput,
 };
 pub use storage::{ImportRequest, OrganizeOutcome, OrganizeRequest, ScanRequest};
+pub use tasks::{TaskInfo, TaskKind, TaskStatus};
 
 pub use crate::files::{MirrorReport, MirrorStatus};
 pub use crate::network::{NetworkSyncReport, SyncOutcome};
-pub use crate::storage::LocalDataSummary;
+pub use crate::storage::{
+    ArtistSummary, DuplicateArtistGroup, EnrichArtistReport, EnrichArtistRequest, ExternalIdInput,
+    LocalDataSummary, MergeArtistsReport, MergeArtistsRequest,
+};
 
 use auto_sync::AutoSyncSettings;
 use mirror::Mirror;
+use tasks::TaskRegistry;
 
 use crate::catalog::ProviderChain;
 use crate::config::{ConfigLoadOptions, ConfigLoadResult, DsotConfig, load};
@@ -63,6 +71,7 @@ struct Inner {
     syncing: Mutex<()>,
     auto_sync: watch::Sender<AutoSyncSettings>,
     mirror: Mirror,
+    tasks: TaskRegistry,
     online: tokio::sync::RwLock<Option<Online>>,
 }
 
@@ -122,6 +131,7 @@ impl App {
             syncing: Mutex::default(),
             auto_sync: watch::Sender::new(auto_sync),
             mirror: Mirror::default(),
+            tasks: TaskRegistry::default(),
             online: tokio::sync::RwLock::default(),
         })))
     }

@@ -7,6 +7,7 @@
   import type { AuthStore } from './lib/stores/auth.svelte'
   import { router } from './lib/stores/router.svelte'
   import { theme } from './lib/stores/theme.svelte'
+  import ArtistAggregatorView from './routes/ArtistAggregatorView.svelte'
   import ArtistDetailView from './routes/ArtistDetailView.svelte'
   import CatalogView from './routes/CatalogView.svelte'
   import DevicesView from './routes/DevicesView.svelte'
@@ -26,6 +27,7 @@
 
   const pages: Record<string, Component> = {
     '': LibraryView,
+    'artists/aggregate': ArtistAggregatorView,
     search: SearchView,
     catalog: CatalogView,
     inbox: InboxView,
@@ -40,7 +42,7 @@
   }
   let page = $derived(router.segments[0] ?? '')
   let id = $derived(router.segments[1])
-  let Page = $derived(id === undefined ? pages[page] : undefined)
+  let Page = $derived(pages[router.segments.join('/')])
   let Details = $derived(details[page])
 
   $effect(() => {

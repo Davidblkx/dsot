@@ -10,12 +10,18 @@ The DSOT Android app is a native Kotlin + Jetpack Compose application with **DSO
 
 > **Tip:** Release builds are signed with a persistent release key so future versions update in place without losing data. Debug builds use a different signature and cannot overwrite a release install.
 
+### Updates
+
+**Settings → Updates → Check for updates** asks GitHub for the newest release. If there is one, you see its notes and a button that opens its page, where you download the `.apk`. The app does not look by itself and installs nothing.
+
 ## Foldable & Tablet Layout (Samsung Z Fold)
 
 DSOT adapts automatically to your screen size and hinge posture:
 
 - **Folded / Phone screen (Compact):** Bottom navigation bar and single-pane views for one-handed use.
 - **Unfolded Z Fold / Tablet (≥ 600 dp):** Switches to a left Navigation Rail and a side-by-side **List–Detail** two-pane layout (Artists + Artist details, Inbox + Resolution, Storage + Controls) while avoiding the fold/hinge crease. Your selected item stays open as you fold and unfold.
+
+The button next to the search switches the library between a **list** and **cards** with the number of releases. Wide screens get more columns.
 
 ## Importing Music Folders on Android
 

@@ -61,6 +61,9 @@ pub struct ImportReport {
     /// Albums that wait in the inbox, and why.
     pub inbox: Vec<Problem>,
     pub errors: Vec<Problem>,
+    /// Ended early, because it was cancelled.
+    #[uniffi(default = false)]
+    pub stopped: bool,
 }
 
 impl From<importer::ImportReport> for ImportReport {
@@ -72,6 +75,7 @@ impl From<importer::ImportReport> for ImportReport {
         });
         let errors = report.imported.into_iter().flat_map(|album| album.errors);
         Self {
+            stopped: report.stopped,
             dry_run: report.dry_run,
             imported,
             inbox: inbox.collect(),

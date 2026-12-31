@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import pt.davidpires.dsot.data.DsotRepository
-import pt.davidpires.dsot.ffi.Artist
 import pt.davidpires.dsot.ffi.ArtistDetails
+import pt.davidpires.dsot.ffi.ArtistSummary
 import pt.davidpires.dsot.ffi.Release
 import pt.davidpires.dsot.ffi.ReleaseDetails
 import pt.davidpires.dsot.ffi.SearchResults
@@ -33,6 +33,8 @@ data class ArtistForm(
     val disambiguation: String = "",
 )
 
+internal fun sortKey(artist: ArtistSummary) = (artist.sortName ?: artist.name).lowercase()
+
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class LibraryViewModel(repository: DsotRepository) : DsotViewModel(repository) {
     private val _query = MutableStateFlow("")
@@ -45,8 +47,8 @@ class LibraryViewModel(repository: DsotRepository) : DsotViewModel(repository) {
     /** Artists that should be shown, after a search result was chosen. */
     val opened: Flow<String> = _opened.receiveAsFlow()
 
-    val artists: StateFlow<Load<List<Artist>>> = loaded {
-        repository.read { listArtists() }.sortedBy { (it.sortName ?: it.name).lowercase() }
+    val artists: StateFlow<Load<List<ArtistSummary>>> = loaded {
+        repository.read { listArtists() }.sortedBy(::sortKey)
     }
 
     /** `null` without a query. */
@@ -75,6 +77,11 @@ class LibraryViewModel(repository: DsotRepository) : DsotViewModel(repository) {
 
     fun show(artistId: String) {
         selected.value = artistId
+    }
+
+    /** Go on with [targetId] if the artist that is shown was merged into it. */
+    fun merged(targetId: String, sourceIds: List<String>) {
+        if (selected.value in sourceIds) _opened.trySend(targetId)
     }
 
     fun toggle(releaseId: String) =

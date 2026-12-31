@@ -16,8 +16,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import pt.davidpires.dsot.Services
+import pt.davidpires.dsot.ffi.TaskInfo
+import pt.davidpires.dsot.ui.activity.ActivitySheet
+import pt.davidpires.dsot.ui.activity.ActivityViewModel
+import pt.davidpires.dsot.ui.activity.WatchActivity
+import pt.davidpires.dsot.ui.activity.isRunning
 import pt.davidpires.dsot.ui.catalog.CatalogScreen
+import pt.davidpires.dsot.ui.common.ActivityButton
+import pt.davidpires.dsot.ui.common.LocalActivityButton
 import pt.davidpires.dsot.ui.common.LocalOpenReport
 import pt.davidpires.dsot.ui.common.LocalOpenSettings
 import pt.davidpires.dsot.ui.devices.DevicesScreen
@@ -50,6 +59,10 @@ fun DsotAppScaffold(
 ) {
     var current by rememberSaveable { mutableStateOf(Destination.Library) }
     var reporting by rememberSaveable { mutableStateOf(false) }
+    var showsActivity by rememberSaveable { mutableStateOf(false) }
+    val activity = viewModel { ActivityViewModel(services.repository) }
+    val tasks by activity.tasks.collectAsStateWithLifecycle()
+    WatchActivity(activity, showsActivity)
     val states = rememberSaveableStateHolder()
     val type = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(windowInfo)
     val hasBar = isBar(type)
@@ -71,12 +84,15 @@ fun DsotAppScaffold(
     ) {
         val openSettings = { current = Destination.Settings }
         CompositionLocalProvider(
+            LocalActivityButton provides
+                ActivityButton(tasks.count(TaskInfo::isRunning)) { showsActivity = true },
             LocalOpenReport provides { reporting = true },
             LocalOpenSettings provides openSettings.takeIf { hasBar && current != Destination.Settings },
         ) {
             states.SaveableStateProvider(current.name) { Content(current, services) }
         }
     }
+    if (showsActivity) ActivitySheet(activity) { showsActivity = false }
     if (reporting) {
         ReportIssueDialog(
             services,

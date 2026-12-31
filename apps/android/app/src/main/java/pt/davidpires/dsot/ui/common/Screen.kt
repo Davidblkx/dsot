@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +38,21 @@ val LocalOpenSettings = compositionLocalOf<(() -> Unit)?> { null }
 /** Opens the form to report an issue. */
 val LocalOpenReport = compositionLocalOf<(() -> Unit)?> { null }
 
+/** Opens what DSOT is doing. */
+data class ActivityButton(val running: Int, val open: () -> Unit)
+
+val LocalActivityButton = compositionLocalOf<ActivityButton?> { null }
+
+@Composable
+private fun OpenActivity(button: ActivityButton) {
+    val running = button.running
+    IconButton(button.open) {
+        BadgedBox({ if (running > 0) Badge { Text("$running") } }) {
+            Icon(DsotIcons.Activity, if (running > 0) "Activity, $running running" else "Activity")
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Screen(
@@ -53,6 +70,7 @@ fun Screen(
                 title = { Text(title) },
                 actions = {
                     actions()
+                    LocalActivityButton.current?.let { OpenActivity(it) }
                     LocalOpenReport.current?.let { open ->
                         IconButton(open) { Icon(DsotIcons.Report, "Report an issue") }
                     }

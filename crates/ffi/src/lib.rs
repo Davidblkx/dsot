@@ -8,6 +8,7 @@ uniffi::setup_scaffolding!();
 #[cfg(target_os = "android")]
 mod android;
 mod app;
+mod artists;
 mod catalog;
 mod config;
 mod dangling;
@@ -21,8 +22,10 @@ mod logging;
 mod mirror;
 mod records;
 mod storage;
+mod tasks;
 
 pub use app::{DsotApp, core_version};
+pub use artists::*;
 pub use catalog::*;
 pub use dangling::*;
 pub use devices::*;
@@ -34,3 +37,4 @@ pub use logging::init_logging;
 pub use mirror::*;
 pub use records::*;
 pub use storage::*;
+pub use tasks::*;

@@ -39,7 +39,7 @@ use crate::error::{DsotError, Result};
 use crate::files::{FileBackend, LocalStorage};
 use crate::model::{AudioAsset, PairedDevice};
 use crate::storage::SharedStore;
-use crate::sync::SyncStats;
+use crate::sync::{SyncSession, SyncStats};
 use auth::PeerGuard;
 use blobs::BlobProtocolHandler;
 use pairing::DeviceName;
@@ -238,8 +238,13 @@ impl DsotNode {
     /// Sync with a paired device. An `EndpointId` alone relies on address
     /// lookup; an `EndpointAddr` may carry known addresses.
     pub async fn sync_with(&self, peer: impl Into<EndpointAddr>) -> Result<SyncStats> {
-        let connection = self.connect(peer.into(), SYNC_ALPN).await?;
-        sync_transport::initiate(self.store.clone(), &connection).await
+        self.run_session(peer.into(), SyncSession::new(self.store.clone()))
+            .await
+    }
+
+    async fn run_session(&self, peer: EndpointAddr, session: SyncSession) -> Result<SyncStats> {
+        let connection = self.connect(peer, SYNC_ALPN).await?;
+        sync_transport::initiate(session, &connection).await
     }
 
     /// Read-only access to the files of a paired device.

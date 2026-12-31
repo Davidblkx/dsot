@@ -38,7 +38,7 @@ import pt.davidpires.dsot.ui.common.valueOrNull
 import pt.davidpires.dsot.ui.theme.DsotIcons
 
 @Composable
-fun ArtistPane(model: LibraryViewModel, id: String, close: () -> Unit) {
+fun ArtistPane(model: LibraryViewModel, id: String, enrich: () -> Unit, close: () -> Unit) {
     val loaded by model.page.collectAsStateWithLifecycle()
     val expanded by model.expanded.collectAsStateWithLifecycle()
     // Until the artist that was chosen just now is there.
@@ -46,7 +46,7 @@ fun ArtistPane(model: LibraryViewModel, id: String, close: () -> Unit) {
         load is Load.Ready && load.value?.details?.artist?.id != id
     }
     Loaded(current ?: Load.Loading, model::retry) { page ->
-        if (page != null) ArtistContent(model, page, expanded.valueOrNull.orEmpty(), close)
+        if (page != null) ArtistContent(model, page, expanded.valueOrNull.orEmpty(), enrich, close)
     }
 }
 
@@ -55,6 +55,7 @@ private fun ArtistContent(
     model: LibraryViewModel,
     page: ArtistPage,
     expanded: Map<String, ReleaseDetails>,
+    enrich: () -> Unit,
     close: () -> Unit,
 ) {
     val (artist, aliases, groups) = page.details
@@ -62,7 +63,7 @@ private fun ArtistContent(
         Text(artist.name, style = MaterialTheme.typography.headlineMedium)
         artist.disambiguation?.let { Muted(it) }
         if (aliases.isNotEmpty()) Muted("Also known as ${aliases.joinToString()}")
-        ArtistActions(model, artist, close)
+        ArtistActions(model, artist, enrich, close)
         if (groups.isEmpty()) Muted("No releases yet. Import one from the Catalog.")
         for (group in groups) {
             Section(null) {
@@ -79,13 +80,19 @@ private fun ArtistContent(
 }
 
 @Composable
-private fun ArtistActions(model: LibraryViewModel, artist: Artist, close: () -> Unit) {
+private fun ArtistActions(
+    model: LibraryViewModel,
+    artist: Artist,
+    enrich: () -> Unit,
+    close: () -> Unit,
+) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
     val busy by model.busy.collectAsStateWithLifecycle()
     Wrapping {
         TextButton({ editing = true }) { Text("Edit") }
         TextButton({ naming = true }) { Text("Add alias") }
+        TextButton(enrich) { Text("Enrich from catalog") }
         ConfirmButton(
             label = "Delete",
             title = "Delete ${artist.name}?",

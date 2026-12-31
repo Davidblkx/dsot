@@ -1,5 +1,6 @@
 package pt.davidpires.dsot.ui.settings
 
+import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.RandomAccessFile
 import kotlinx.coroutines.CoroutineDispatcher
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -16,6 +18,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import pt.davidpires.dsot.data.ConfigView
 import pt.davidpires.dsot.data.DsotRepository
+import pt.davidpires.dsot.data.Update
+import pt.davidpires.dsot.data.UpdateChecker
 import pt.davidpires.dsot.data.text
 import pt.davidpires.dsot.data.with
 import pt.davidpires.dsot.ffi.DanglingFilesReport
@@ -41,6 +45,7 @@ class SettingsViewModel(
     repository: DsotRepository,
     val log: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val updates: UpdateChecker = UpdateChecker(),
 ) : DsotViewModel(repository) {
     private val _state = MutableStateFlow<Load<SettingsState>>(Load.Loading)
     private val _logLines = MutableStateFlow<List<String>?>(null)
@@ -56,6 +61,11 @@ class SettingsViewModel(
 
     /** Of the native library. */
     val coreVersion: StateFlow<Load<String>> = loaded { repository.read { coreVersion() } }
+
+    private val _update = MutableStateFlow<Load<Update?>?>(null)
+
+    /** `null` until somebody asks. There is no update if the loaded value is `null`. */
+    val update: StateFlow<Load<Update?>?> = _update.asStateFlow()
 
     init {
         load()
@@ -107,6 +117,15 @@ class SettingsViewModel(
         val hasNewLog = listOf("level", "file")
             .any { before.saved.config.text("log", it) != after.config.text("log", it) }
         say(if (hasNewLog) "Saved. Close and open DSOT to change the log." else "Saved")
+    }
+
+    /** Not one of the things done one at a time, as saving must not wait for the internet. */
+    fun checkForUpdates(installed: String) {
+        if (_update.value == Load.Loading) return
+        _update.value = Load.Loading
+        viewModelScope.launch {
+            _update.value = attempt { withContext(io) { updates.check(installed) } }
+        }
     }
 
     fun findDangling() = act {

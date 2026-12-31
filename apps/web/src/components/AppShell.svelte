@@ -3,9 +3,11 @@
 
   import { useClient } from '../lib/context'
   import type { AuthStore } from '../lib/stores/auth.svelte'
+  import { activity } from '../lib/stores/activity.svelte'
   import { inboxCount } from '../lib/stores/inbox.svelte'
   import { router } from '../lib/stores/router.svelte'
   import { updater } from '../lib/stores/updater.svelte'
+  import ActivityModal from './ActivityModal.svelte'
   import Icon, { type IconName } from './Icon.svelte'
   import ReportIssueModal from './ReportIssueModal.svelte'
   import SearchBar from './SearchBar.svelte'
@@ -25,6 +27,7 @@
   let version = $derived(auth.health?.cli_version ?? auth.health?.core_version)
   const LIBRARY = ['artists', 'releases', 'recordings', undefined]
   let reporting = $state(false)
+  let showsActivity = $state(false)
   let collapsed = $state(localStorage.getItem('dsot.sidebar') === 'collapsed')
 
   function toggle() {
@@ -38,6 +41,7 @@
   }
 
   $effect(() => void inboxCount.refresh(client))
+  onMount(() => activity.watch(client))
   onMount(() => void updater.checkOnStartup(client))
 </script>
 
@@ -80,6 +84,19 @@
     <header>
       <SearchBar />
       <button
+        class="button plain activity"
+        onclick={() => (showsActivity = true)}
+        aria-label={activity.running.length > 0
+          ? `Activity, ${activity.running.length} running`
+          : 'Activity'}
+        title="Activity"
+      >
+        <Icon name="activity" />
+        {#if activity.running.length > 0}
+          <span class="count" aria-hidden="true">{activity.running.length}</span>
+        {/if}
+      </button>
+      <button
         class="button plain narrow"
         onclick={() => (reporting = true)}
         aria-label="Report an issue"
@@ -99,9 +116,12 @@
       {/if}
     </header>
     <UpdateBanner />
-    <main id="content" tabindex="-1" class="stack">{@render children()}</main>
+    <main id="content" tabindex="-1" class={['stack', { wide: router.path === '/' }]}>
+      {@render children()}
+    </main>
   </div>
 </div>
+{#if showsActivity}<ActivityModal onclose={() => (showsActivity = false)} />{/if}
 {#if reporting}<ReportIssueModal onclose={() => (reporting = false)} />{/if}
 
 <style>
@@ -214,10 +234,27 @@
     display: none;
   }
 
+  .activity {
+    position: relative;
+    padding: var(--space-2);
+  }
+
+  .activity .count {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
   main {
+    width: 100%;
     max-width: 1120px;
+    margin-inline: auto;
     padding: var(--space-6);
     outline: none;
+  }
+
+  main.wide {
+    max-width: 1800px;
   }
 
   .skip {
@@ -282,7 +319,7 @@
       display: inline;
     }
 
-    .count {
+    nav .count {
       position: absolute;
       top: 2px;
       left: calc(50% + 6px);

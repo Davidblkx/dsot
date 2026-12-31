@@ -10,7 +10,6 @@ use super::auth::{CLOSE_OK, PeerGuard, was_rejected};
 use super::framing::{MAX_FRAME_BYTES, recv_frame, send_frame};
 use super::{NodeEvent, network_error};
 use crate::error::{DsotError, Result};
-use crate::storage::SharedStore;
 use crate::sync::{SyncChannel, SyncMessage, SyncSession, SyncStats};
 
 pub const SYNC_ALPN: &[u8] = b"/dsot/sync/1";
@@ -48,11 +47,11 @@ impl SyncChannel for IrohSyncChannel {
 }
 
 /// Run the initiating side of a session.
-pub(super) async fn initiate(store: SharedStore, connection: &Connection) -> Result<SyncStats> {
+pub(super) async fn initiate(session: SyncSession, connection: &Connection) -> Result<SyncStats> {
     let result = async {
         let (send, recv) = connection.open_bi().await.map_err(network_error)?;
         let mut channel = IrohSyncChannel::new(send, recv);
-        let stats = SyncSession::new(store).initiate(&mut channel).await?;
+        let stats = session.initiate(&mut channel).await?;
         finish(&mut channel, connection).await;
         Ok(stats)
     }

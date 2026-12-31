@@ -124,7 +124,7 @@ async fn run(command: Command, sources: &ConfigSources, context: &Context) -> Re
     match command {
         Command::Info | Command::Config(_) => Ok(()), // handled without a context
         Command::Init(args) => init::run(args, sources, context),
-        Command::Artist(command) => artist::run(command, context),
+        Command::Artist(command) => artist::run(command, context).await,
         Command::ReleaseGroup(command) => release_group::run(command, context),
         Command::Release(command) => release::run(command, context),
         Command::Recording(command) => recording::run(command, context),

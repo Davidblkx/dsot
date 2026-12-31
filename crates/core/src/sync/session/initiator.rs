@@ -108,6 +108,7 @@ impl SyncSession {
                     other => return Err(unexpected(&other)),
                 };
                 stats.cells_received += cells.len() as u64;
+                self.describe(stats);
                 for cell in &cells {
                     received.insert(cell.cell_hash()?);
                 }
@@ -149,6 +150,7 @@ impl SyncSession {
                 let cells = without_known(page.cells, known)?;
                 if !cells.is_empty() {
                     stats.cells_sent += cells.len() as u64;
+                    self.describe(stats);
                     let has_more = page.has_more;
                     channel
                         .send(SyncMessage::CellsBatch { cells, has_more })

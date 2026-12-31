@@ -1,5 +1,7 @@
 //! Compares names the way people do.
 
+use std::collections::HashSet;
+
 /// Lowercase words without diacritics and punctuation, separated by one space.
 /// Names made only of punctuation are kept.
 pub(crate) fn normalize(text: &str) -> String {
@@ -35,6 +37,15 @@ pub(super) fn known_date(date: &str) -> Option<String> {
 /// `None` for text that says nothing.
 pub(super) fn present(text: Option<String>) -> Option<String> {
     text.filter(|text| !text.trim().is_empty())
+}
+
+/// Names that are not the main one, each of them once.
+pub(super) fn other_names(main: &str, names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut seen = HashSet::from([String::new(), main.trim().to_lowercase()]);
+    let names = names.into_iter().map(|name| name.trim().to_string());
+    names
+        .filter(|name| seen.insert(name.to_lowercase()))
+        .collect()
 }
 
 /// The base letters of a lowercase Latin letter with a diacritic.
@@ -130,6 +141,12 @@ mod tests {
         ] {
             assert_eq!(known_date(date).as_deref(), known);
         }
+    }
+
+    #[test]
+    fn other_names_are_listed_once() {
+        let names = ["low", "LOW (band)", " ", "Low (Band)", "Löw"].map(String::from);
+        assert_eq!(other_names("Low", names), ["LOW (band)", "Löw"]);
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! indexes are derived from it. Every write updates all of them in one
 //! transaction.
 
+mod artists;
 mod cells;
 mod devices;
 mod entities;
@@ -19,6 +20,7 @@ mod missing;
 mod projector;
 mod shared;
 mod sql_types;
+mod writes;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -27,6 +29,10 @@ use rusqlite::Connection;
 use tokio::sync::Notify;
 use uuid::Uuid;
 
+pub use artists::{
+    ArtistSummary, DuplicateArtistGroup, EnrichArtistReport, EnrichArtistRequest, ExternalIdInput,
+    MergeArtistsReport, MergeArtistsRequest,
+};
 #[cfg(test)]
 use cells::MAX_VALUE_BYTES;
 pub(crate) use cells::cursor_after;
@@ -43,10 +49,7 @@ pub use projector::{ColumnKind, ColumnProjector, ColumnSpec, ProjectorRegistry, 
 pub use shared::SharedStore;
 
 use crate::error::Result;
-use crate::model::EntityId;
-use crate::sync::{
-    CellValue, Hlc, HlcClock, NodeId, SCHEMA_EPOCH, SyncCell, SystemTimeSource, TimeSource,
-};
+use crate::sync::{Hlc, HlcClock, NodeId, SCHEMA_EPOCH, SyncCell, SystemTimeSource, TimeSource};
 
 const LIBRARY_ID_KEY: &str = "library_id";
 const SCHEMA_EPOCH_KEY: &str = "schema_epoch";
@@ -213,36 +216,6 @@ impl DsotStore {
         let mut next_clock = self.clock.clone();
         next_clock.receive(&newest)?;
         self.commit_with_clock(cells, next_clock)
-    }
-
-    /// Write local changes to one row, all with the same new timestamp.
-    pub fn write_local(
-        &mut self,
-        table: &str,
-        row_id: EntityId,
-        changes: Vec<(&str, CellValue)>,
-    ) -> Result<()> {
-        if changes.is_empty() {
-            return Ok(());
-        }
-        for (column, value) in &changes {
-            cells::check_value_size(table, column, value)?;
-        }
-        let mut next_clock = self.clock.clone();
-        let hlc = next_clock.tick()?;
-        let cells: Vec<_> = changes
-            .into_iter()
-            .map(|(column, value)| SyncCell {
-                table_name: table.to_string(),
-                row_id,
-                col_name: column.to_string(),
-                value,
-                hlc,
-            })
-            .collect();
-        self.commit_with_clock(&cells, next_clock)?;
-        self.local_changes.notify_one();
-        Ok(())
     }
 
     /// Notified after every change made on this device, but not after those

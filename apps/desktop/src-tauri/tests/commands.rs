@@ -339,3 +339,51 @@ fn a_library_in_use_can_be_opened_later() {
     drop(other);
     assert_eq!(desktop.ok("health", json!({}))["status"], "ok");
 }
+
+#[test]
+fn artists_are_merged_and_completed() {
+    let desktop = Desktop::new();
+    let artist = |name: &str| {
+        let artist = desktop.ok("create_artist", json!({ "input": { "name": name } }));
+        artist["id"].clone()
+    };
+    let (target, source) = (artist("AC/DC"), artist("ACDC"));
+    let artists = desktop.ok("list_artists", json!({}));
+    assert_eq!(
+        (&artists[0]["name"], &artists[0]["release_count"]),
+        (&json!("AC/DC"), &json!(0))
+    );
+    let groups = desktop.ok("duplicate_artist_groups", json!({}));
+    assert_eq!(groups[0]["artists"].as_array().unwrap().len(), 2);
+    let request = json!({ "request": { "target_id": target, "source_ids": [source] } });
+    let report = desktop.ok("merge_artists", request);
+    assert_eq!(report["aliases_added"], 1);
+    let request = json!({ "id": target, "request": { "sort_name": "ACDC" } });
+    let report = desktop.ok("enrich_artist", request);
+    assert_eq!(report["artist"]["sort_name"], "ACDC");
+
+    // Both fail before they would ask anybody.
+    let blank = desktop.call(
+        "search_catalog_artists",
+        json!({ "query": { "query": " " } }),
+    );
+    assert_eq!(blank.unwrap_err()["code"], "invalid_input");
+    let blank = json!({ "provider": "deezer", "externalId": "" });
+    let blank = desktop.call("lookup_catalog_artist", blank);
+    assert_eq!(blank.unwrap_err()["code"], "invalid_input");
+}
+
+#[test]
+fn work_shows_up_as_a_task() {
+    let desktop = Desktop::new();
+    desktop.ok("storage_scan", json!({ "request": {} }));
+    let tasks = desktop.ok("list_tasks", json!({}));
+    assert_eq!(
+        (&tasks[0]["kind"], &tasks[0]["status"]),
+        (&json!("scan"), &json!("completed"))
+    );
+    let cancelled = desktop.ok("cancel_task", json!({ "id": tasks[0]["id"] }));
+    assert_eq!(cancelled, json!(false));
+    assert_eq!(desktop.ok("clear_finished_tasks", json!({})), json!(1));
+    assert_eq!(desktop.ok("list_tasks", json!({})), json!([]));
+}

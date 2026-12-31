@@ -3,8 +3,9 @@
 use std::sync::{Arc, Mutex};
 
 use dsot_core::catalog::{
-    CatalogArtist, CatalogProvider, CatalogRecording, CatalogRelease, CatalogReleaseGroup,
-    CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack, ProviderChain,
+    CatalogArtist, CatalogArtistDetails, CatalogArtistQuery, CatalogArtistSummary, CatalogProvider,
+    CatalogRecording, CatalogRelease, CatalogReleaseGroup, CatalogReleaseSummary,
+    CatalogSearchQuery, CatalogTrack, ProviderChain,
 };
 use dsot_core::files::BoxFuture;
 use dsot_core::{DsotError, Result};
@@ -13,8 +14,11 @@ use dsot_core::{DsotError, Result};
 pub struct FakeCatalog {
     pub name: &'static str,
     pub releases: Vec<CatalogRelease>,
+    pub artists: Vec<CatalogArtistDetails>,
     /// Fail every request with this HTTP status.
     pub broken: Option<u16>,
+    /// Time to find releases.
+    pub slow: Option<std::time::Duration>,
     pub requests: Arc<Mutex<Vec<String>>>,
 }
 
@@ -23,7 +27,9 @@ impl Default for FakeCatalog {
         Self {
             name: "musicbrainz",
             releases: Vec::new(),
+            artists: Vec::new(),
             broken: None,
+            slow: None,
             requests: Arc::default(),
         }
     }
@@ -67,6 +73,9 @@ impl CatalogProvider for FakeCatalog {
         query: &'a CatalogSearchQuery,
     ) -> BoxFuture<'a, Result<Vec<CatalogReleaseSummary>>> {
         Box::pin(async move {
+            if let Some(time) = self.slow {
+                tokio::time::sleep(time).await;
+            }
             self.check(format!("search {}", query.album))?;
             let releases = self.releases.iter().map(|release| CatalogReleaseSummary {
                 external_id: release.external_id.clone(),
@@ -86,6 +95,52 @@ impl CatalogProvider for FakeCatalog {
             let missing = || DsotError::Network(format!("no release {external_id}"));
             release.cloned().ok_or_else(missing)
         })
+    }
+
+    /// Finds everyone, like `search_releases`.
+    fn search_artists<'a>(
+        &'a self,
+        query: &'a CatalogArtistQuery,
+    ) -> BoxFuture<'a, Result<Vec<CatalogArtistSummary>>> {
+        Box::pin(async move {
+            self.check(format!("search artist {}", query.name))?;
+            let artists = self.artists.iter().cloned();
+            let artists = artists.map(|artist| CatalogArtistSummary {
+                provider: artist.provider,
+                external_id: artist.external_id,
+                mbid: artist.mbid,
+                name: artist.name,
+                sort_name: artist.sort_name,
+                disambiguation: artist.disambiguation,
+            });
+            Ok(artists.take(query.limit as usize).collect())
+        })
+    }
+
+    fn lookup_artist<'a>(
+        &'a self,
+        external_id: &'a str,
+    ) -> BoxFuture<'a, Result<CatalogArtistDetails>> {
+        Box::pin(async move {
+            self.check(format!("lookup artist {external_id}"))?;
+            let mut artists = self.artists.iter();
+            let artist = artists.find(|artist| artist.external_id == external_id);
+            let missing = || DsotError::Network(format!("no artist {external_id}"));
+            artist.cloned().ok_or_else(missing)
+        })
+    }
+}
+
+/// AC/DC as MusicBrainz knows it, with the id [`id`]`(3)`.
+pub fn acdc() -> CatalogArtistDetails {
+    CatalogArtistDetails {
+        provider: "musicbrainz".into(),
+        external_id: id(3),
+        mbid: Some(id(3).parse().unwrap()),
+        name: "AC/DC".into(),
+        sort_name: Some("AC/DC".into()),
+        disambiguation: Some("Australian hard rock band".into()),
+        aliases: vec!["ACDC".into(), "Acca Dacca".into()],
     }
 }
 

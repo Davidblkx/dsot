@@ -7,13 +7,17 @@ use tokio::sync::{Mutex, Notify, watch};
 use tokio::task::JoinHandle;
 
 use super::auto_sync::next_event;
-use super::{App, Inner, aborted, optional};
+use super::tasks::TaskHandle;
+use super::{App, Inner, TaskKind, aborted, optional};
 use crate::error::{DsotError, Result};
 use crate::files::{
-    MirrorMonitor, MirrorPeer, MirrorReport, MirrorStatus, mirror_storages, mirror_targets,
-    pending_mirror_count,
+    LocalStorage, MirrorMonitor, MirrorPeer, MirrorReport, MirrorStatus, mirror_storages,
+    mirror_targets, pending_mirror_count,
 };
 use crate::network::{DsotNode, NodeEvent};
+
+/// Title of filling all storages with `auto_mirror`.
+const ALL_STORAGES: &str = "Mirror to storages";
 
 #[derive(Default)]
 pub(super) struct Mirror {
@@ -66,7 +70,7 @@ impl AutoMirror {
             if app.state().storage.config().auto_mirrored().is_empty() {
                 continue;
             }
-            match app.sweep(None).await {
+            match app.sweep(None, None).await {
                 Ok(report) if report.completed > 0 => log::info!(
                     "mirrored {} files ({} bytes)",
                     report.completed,
@@ -106,17 +110,8 @@ impl App {
 
     pub async fn mirror_status(&self) -> Result<MirrorStatus> {
         let storage = self.state().storage;
-        let enabled = storage.config().auto_mirrored();
-        let store = storage.store().clone();
-        let count = store.with_async(move |store| {
-            let library = store.library();
-            let mut pending = 0;
-            for name in &enabled {
-                pending += pending_mirror_count(&library, &storage, name)?;
-            }
-            Ok((enabled, pending))
-        });
-        let (enabled_volumes, pending) = count.await?;
+        let enabled_volumes = storage.config().auto_mirrored();
+        let pending = count_pending(storage, enabled_volumes.clone()).await?;
         Ok(MirrorStatus {
             enabled_volumes,
             pending,
@@ -134,35 +129,71 @@ impl App {
             let message = "no storage has `auto_mirror` turned on; turn it on or name a storage";
             return Err(DsotError::InvalidInput(message.to_string()));
         }
+        let title = match &volume {
+            Some(name) => format!("Mirror to {name}"),
+            None => ALL_STORAGES.to_string(),
+        };
+        let task = self.0.tasks.start(TaskKind::Mirror, title);
         let app = self.clone();
-        tokio::spawn(async move { app.sweep(volume).await })
+        tokio::spawn(async move { app.sweep(volume, Some(task)).await })
             .await
             .map_err(aborted)?
     }
 
-    async fn sweep(&self, volume: Option<String>) -> Result<MirrorReport> {
+    /// Without a task, one is started if there is something to do.
+    async fn sweep(
+        &self,
+        volume: Option<String>,
+        task: Option<TaskHandle>,
+    ) -> Result<MirrorReport> {
+        let is_background = task.is_none();
         let mirror = &self.0.mirror;
         let mut stop = mirror.stop.subscribe();
+        let stopped = MirrorReport {
+            stopped: true,
+            ..Default::default()
+        };
+        let waiting = task.as_ref().map(|task| task.progress().clone());
+        let waiting = waiting.unwrap_or_default();
         let _sweeping = tokio::select! {
             guard = mirror.sweeping.lock() => guard,
-            _ = stop.changed() => {
-                return Ok(MirrorReport { stopped: true, ..Default::default() });
-            }
+            _ = stop.changed() => return end(task, Ok(stopped)),
+            () = waiting.cancelled() => return end(task, Ok(stopped)),
         };
+        let storage = self.state().storage;
+        let targets = mirror_targets(storage.config(), volume.as_deref())?;
+        let pending = count_pending(storage.clone(), targets.clone()).await?;
+        let start = || self.0.tasks.start(TaskKind::Mirror, ALL_STORAGES);
+        let task = task.or_else(|| (pending > 0).then(start));
+        let progress = task.as_ref().map(|task| task.progress().clone());
+        let progress = progress.unwrap_or_default();
+        progress.set_total(pending);
+        mirror.monitor.report_to(progress.clone());
         let work = async {
-            let storage = self.state().storage;
-            let targets = mirror_targets(storage.config(), volume.as_deref())?;
             let peers = self.peer_files().await?;
             mirror_storages(&storage, peers, &targets, &mirror.monitor).await
         };
+        // Whatever is incomplete gets discarded and starts over next time.
         tokio::select! {
-            report = work => report,
-            // Whatever is incomplete gets discarded and starts over next time.
-            _ = stop.changed() => Ok(MirrorReport {
-                stopped: true,
-                ..mirror.monitor.report()
-            }),
+            report = work => {
+                // Devices can be offline for long, which is no news each time.
+                let is_news = |r: &MirrorReport| r.completed > 0 || !r.errors.is_empty();
+                if is_background && report.as_ref().is_ok_and(|report| !is_news(report)) {
+                    if let Some(task) = task {
+                        task.forget();
+                    }
+                    return report;
+                }
+                return end(task, report);
+            }
+            _ = stop.changed() => {}
+            () = progress.cancelled() => {}
         }
+        let report = MirrorReport {
+            stopped: true,
+            ..mirror.monitor.report()
+        };
+        end(task, Ok(report))
     }
 
     /// The files of all paired devices, while connected to the network.
@@ -179,4 +210,37 @@ impl App {
         });
         peers.collect()
     }
+}
+
+/// Files that these storages lack.
+async fn count_pending(storage: LocalStorage, targets: Vec<String>) -> Result<usize> {
+    let store = storage.store().clone();
+    let count = store.with_async(move |store| {
+        let library = store.library();
+        let counts = targets.iter();
+        let counts = counts.map(|name| pending_mirror_count(&library, &storage, name));
+        counts.sum()
+    });
+    count.await
+}
+
+/// Settle the task of a sweep. One that was stopped was not cancelled by the
+/// user, but still is incomplete.
+fn end(task: Option<TaskHandle>, result: Result<MirrorReport>) -> Result<MirrorReport> {
+    match (task, &result) {
+        (Some(task), Ok(report)) if report.stopped => task.cancelled(),
+        (
+            Some(task),
+            Ok(MirrorReport {
+                completed: 0,
+                errors,
+                ..
+            }),
+        ) if !errors.is_empty() => {
+            task.fail(errors[0].reason.clone());
+        }
+        (Some(task), _) => task.settle(&result),
+        (None, _) => {}
+    }
+    result
 }

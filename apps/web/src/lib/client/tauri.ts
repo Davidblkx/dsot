@@ -46,13 +46,18 @@ export class TauriDsotClient implements DsotClient {
   revokeToken = notNeeded
 
   search = (q: string) => call<T.SearchResults>('search', { q })
-  listArtists = () => call<T.Artist[]>('list_artists')
+  listArtists = () => call<T.ArtistSummary[]>('list_artists')
   getArtist = (id: T.Id) => call<T.ArtistDetails>('get_artist', { id })
   createArtist = (input: T.ArtistInput) => call<T.Artist>('create_artist', { input })
   updateArtist = (id: T.Id, patch: Partial<T.ArtistInput>) =>
     call<T.Artist>('update_artist', { id, patch })
   addArtistAlias = (id: T.Id, name: string) => call<T.ArtistAlias>('add_artist_alias', { id, name })
   deleteArtist = (id: T.Id) => call<void>('delete_artist', { id })
+  duplicateArtistGroups = () => call<T.DuplicateArtistGroup[]>('duplicate_artist_groups')
+  mergeArtists = (request: T.MergeArtistsRequest) =>
+    call<T.MergeArtistsReport>('merge_artists', { request })
+  enrichArtist = (id: T.Id, request: T.EnrichArtistRequest) =>
+    call<T.EnrichArtistReport>('enrich_artist', { id, request })
   listReleaseGroups = (artist?: T.Id) => call<T.ReleaseGroup[]>('list_release_groups', { artist })
   getReleaseGroup = (id: T.Id) => call<T.ReleaseGroupDetails>('get_release_group', { id })
   createReleaseGroup = (input: T.ReleaseGroupInput) =>
@@ -74,6 +79,16 @@ export class TauriDsotClient implements DsotClient {
   catalogSearch = (query: T.CatalogQuery) =>
     call<T.CatalogSearchReport>('catalog_search', { query })
   catalogImport = (releaseRef: string) => call<T.ImportedRelease>('catalog_import', { releaseRef })
+  searchCatalogArtists = (query: string, provider?: string, limit?: number) =>
+    call<T.CatalogArtistSearchReport>('search_catalog_artists', {
+      query: { query, provider, limit },
+    })
+  lookupCatalogArtist = (provider: string, externalId: string) =>
+    call<T.CatalogArtistDetails>('lookup_catalog_artist', { provider, externalId })
+
+  listTasks = () => call<T.TaskInfo[]>('list_tasks')
+  cancelTask = (id: number) => call<boolean>('cancel_task', { id })
+  clearFinishedTasks = () => call<number>('clear_finished_tasks')
 
   listInbox = (status?: T.InboxStatus) => call<T.InboxEntry[]>('list_inbox', { status })
   createInboxItem = (kind: T.InboxKind, content: string) =>

@@ -16,6 +16,7 @@
 - [Storage Volumes & Cloud Backends](./guide/storage.md)
 - [Importing, Organizing & Tagging Music](./guide/importing-and-organizing.md)
 - [Catalog Providers & Inbox Triage](./guide/catalogs-and-inbox.md)
+- [Cleaning Up Artists & Watching Activity](./guide/artists-and-activity.md)
 
 # Reference
 

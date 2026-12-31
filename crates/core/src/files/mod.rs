@@ -44,11 +44,15 @@ pub use mirror::{
     MirrorMonitor, MirrorPeer, MirrorReport, MirrorStatus, mirror_storages, mirror_targets,
     missing_assets_for_volume, pending_mirror_count,
 };
-pub use organize::{OrganizeOptions, OrganizeReport, PlannedMove, organize_volume};
+pub use organize::{
+    OrganizeOptions, OrganizeReport, PlannedMove, organize_volume, organize_volume_watched,
+};
 pub use probe::{AudioProbe, AudioTags};
 pub use remap::remap_local_volume;
 pub use s3::{S3Backend, build_s3_backends};
-pub use scanner::{ScanError, ScanOptions, ScanReport, SkippedVolume, scan_volumes};
+pub use scanner::{
+    ScanError, ScanOptions, ScanReport, SkippedVolume, scan_volumes, scan_volumes_watched,
+};
 pub use status::{StorageStatus, storage_status};
 pub use sync_to::{
     AssetProblem, AssetSelector, SyncToOptions, SyncToReport, remove_copy, sync_to_storage,
@@ -57,6 +61,7 @@ pub use sync_to::{
 pub use tags::{
     CanonicalTags, TagWriteOptions, TagWriteReport, TagWriteStatus, TagWriteSummary,
     write_asset_tags, write_release_tags, write_tags_to_file, write_volume_tags,
+    write_volume_tags_watched,
 };
 pub use throttle::BandwidthLimiter;
 pub use volume::LocalVolumeBackend;

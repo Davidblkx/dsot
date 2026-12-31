@@ -21,7 +21,10 @@ pub use commit::{ImportStatus, ImportedAlbum, ImportedFile};
 pub use fallback::match_album_group_in_chain;
 pub use group::{AlbumGroup, GroupingReport, ProbedFile, group_directory};
 pub use inbox::WaitingAlbum;
-pub use pipeline::{ImportMode, ImportOptions, ImportReport, InboxRoutedAlbum, import_directory};
+pub use pipeline::{
+    ImportMode, ImportOptions, ImportReport, InboxRoutedAlbum, import_directory,
+    import_directory_watched,
+};
 pub use score::{
     DEFAULT_MIN_CONFIDENCE, MIN_RUNNER_UP_MARGIN, MatchDecision, ScoredCandidate,
     match_album_group, score_release,

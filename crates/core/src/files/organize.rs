@@ -16,6 +16,7 @@ use super::{AssetProblem, naming};
 use crate::config::LocalVolumeConfig;
 use crate::error::{DsotError, Result};
 use crate::model::{EntityId, LocalFile};
+use crate::progress::Progress;
 use crate::storage::LibraryService;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -44,6 +45,8 @@ pub struct OrganizeReport {
     pub planned: Vec<PlannedMove>,
     /// Files that were left alone, by relative path.
     pub errors: Vec<AssetProblem>,
+    /// Ended early, because it was cancelled.
+    pub stopped: bool,
 }
 
 impl OrganizeReport {
@@ -62,6 +65,16 @@ pub fn organize_volume(
     volume_name: &str,
     options: OrganizeOptions,
 ) -> Result<OrganizeReport> {
+    organize_volume_watched(storage, volume_name, options, &Progress::default())
+}
+
+/// Like [`organize_volume`]. Counts files that are to be moved.
+pub fn organize_volume_watched(
+    storage: &LocalStorage,
+    volume_name: &str,
+    options: OrganizeOptions,
+    progress: &Progress,
+) -> Result<OrganizeReport> {
     let config = storage.volume(volume_name)?;
     require_managed(volume_name, config.mode)?;
     let mut report = OrganizeReport::default();
@@ -75,7 +88,8 @@ pub fn organize_volume(
         plan(&library, volume_name, config, &mut report)
     })?;
     if !options.dry_run {
-        execute(storage, volume_name, &config.path, &mut report)?;
+        progress.add_total(report.planned.len());
+        execute(storage, volume_name, &mut report, progress)?;
     }
     Ok(report)
 }
@@ -189,14 +203,19 @@ fn find_misplaced(
 fn execute(
     storage: &LocalStorage,
     volume: &str,
-    root: &Path,
     report: &mut OrganizeReport,
+    progress: &Progress,
 ) -> Result<()> {
+    let root = &storage.volume(volume)?.path;
     let mut waiting: Vec<usize> = (0..report.planned.len()).collect();
     while !waiting.is_empty() {
         let before = waiting.len();
         let mut blocked = Vec::new();
         for index in waiting {
+            if progress.is_cancelled() {
+                report.stopped = true;
+                return Ok(());
+            }
             let PlannedMove { from, to, .. } = &report.planned[index];
             let (source, target) = (join_rel(root, from), join_rel(root, to));
             if is_taken(&target) && !is_same_file(&source, &target) {
@@ -205,6 +224,7 @@ fn execute(
             }
             match move_file(storage, volume, root, &report.planned[index]) {
                 Ok(()) => {
+                    progress.advance();
                     report.moved += 1;
                     report.removed_dirs += prune_empty_folders(root, &source);
                 }

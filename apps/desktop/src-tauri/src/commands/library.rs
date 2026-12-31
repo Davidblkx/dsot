@@ -1,6 +1,7 @@
 use dsot_core::app::{
-    ArtistDetails, ArtistInput, ArtistPatch, RecordingDetails, RecordingInput, ReleaseDetails,
-    ReleaseFilter, ReleaseGroupDetails, ReleaseGroupInput, ReleaseInput, TrackInput,
+    ArtistDetails, ArtistInput, ArtistPatch, ArtistSummary, RecordingDetails, RecordingInput,
+    ReleaseDetails, ReleaseFilter, ReleaseGroupDetails, ReleaseGroupInput, ReleaseInput,
+    TrackInput,
 };
 use dsot_core::model::{Artist, ArtistAlias, EntityId, Recording, Release, ReleaseGroup, Track};
 use dsot_core::storage::SearchResults;
@@ -13,8 +14,8 @@ pub async fn search(state: Desktop<'_>, q: String) -> CommandResult<SearchResult
 }
 
 #[tauri::command]
-pub async fn list_artists(state: Desktop<'_>) -> CommandResult<Vec<Artist>> {
-    Ok(state.app().await?.list().await?)
+pub async fn list_artists(state: Desktop<'_>) -> CommandResult<Vec<ArtistSummary>> {
+    Ok(state.app().await?.list_artist_summaries().await?)
 }
 
 #[tauri::command]

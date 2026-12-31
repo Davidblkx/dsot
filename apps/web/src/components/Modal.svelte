@@ -32,6 +32,10 @@
 
 <style>
   dialog {
+    /* WebKitGTK would otherwise fill the height of the window. */
+    height: fit-content;
+    margin: auto;
+    align-content: start;
     width: min(640px, calc(100vw - 2 * var(--space-4)));
     max-height: calc(100dvh - 2 * var(--space-4));
     padding: var(--space-6);

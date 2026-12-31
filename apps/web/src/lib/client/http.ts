@@ -80,7 +80,7 @@ export class HttpDsotClient implements DsotClient {
   revokeToken = (id: string) => this.delete('/auth/tokens', id)
 
   search = (q: string) => this.get<T.SearchResults>('/search', { q })
-  listArtists = () => this.get<T.Artist[]>('/artists')
+  listArtists = () => this.get<T.ArtistSummary[]>('/artists')
   getArtist = (id: T.Id) => this.get<T.ArtistDetails>(at('/artists', id))
   createArtist = (input: T.ArtistInput) => this.post<T.Artist>('/artists', input)
   updateArtist = (id: T.Id, patch: Partial<T.ArtistInput>) =>
@@ -88,6 +88,11 @@ export class HttpDsotClient implements DsotClient {
   addArtistAlias = (id: T.Id, name: string) =>
     this.post<T.ArtistAlias>(`${at('/artists', id)}/aliases`, { name })
   deleteArtist = (id: T.Id) => this.delete('/artists', id)
+  duplicateArtistGroups = () => this.get<T.DuplicateArtistGroup[]>('/artists/duplicates')
+  mergeArtists = (request: T.MergeArtistsRequest) =>
+    this.post<T.MergeArtistsReport>('/artists/merge', request)
+  enrichArtist = (id: T.Id, request: T.EnrichArtistRequest) =>
+    this.post<T.EnrichArtistReport>(`${at('/artists', id)}/enrich`, request)
   listReleaseGroups = (artist?: T.Id) => this.get<T.ReleaseGroup[]>('/release-groups', { artist })
   getReleaseGroup = (id: T.Id) => this.get<T.ReleaseGroupDetails>(at('/release-groups', id))
   createReleaseGroup = (input: T.ReleaseGroupInput) =>
@@ -110,6 +115,15 @@ export class HttpDsotClient implements DsotClient {
     this.get<T.CatalogSearchReport>('/catalog/search', { ...query })
   catalogImport = (release_ref: string) =>
     this.post<T.ImportedRelease>('/catalog/import', { release_ref })
+  searchCatalogArtists = (q: string, provider?: string, limit?: number) =>
+    this.get<T.CatalogArtistSearchReport>('/catalog/artists/search', { q, provider, limit })
+  lookupCatalogArtist = (provider: string, externalId: string) =>
+    this.get<T.CatalogArtistDetails>(at(at('/catalog/artists', provider), externalId))
+
+  listTasks = () => this.get<T.TaskInfo[]>('/tasks')
+  cancelTask = async (id: number) =>
+    (await this.post<{ cancelled: boolean }>(`/tasks/${id}/cancel`)).cancelled
+  clearFinishedTasks = async () => (await this.post<{ cleared: number }>('/tasks/clear')).cleared
 
   listInbox = (status?: T.InboxStatus) => this.get<T.InboxEntry[]>('/inbox', { status })
   createInboxItem = (kind: T.InboxKind, content: string) =>

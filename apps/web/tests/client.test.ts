@@ -14,6 +14,29 @@ function server(status: number, body: unknown) {
 }
 
 describe('HTTP', () => {
+  test('artists are curated and tasks are controlled', async () => {
+    const { client, fetch } = server(200, { cancelled: true, cleared: 2 })
+    await client.duplicateArtistGroups()
+    await client.mergeArtists({ target_id: 'a', source_ids: ['b'] })
+    await client.enrichArtist('a', { name: 'Low' })
+    await client.searchCatalogArtists('AC/DC', 'deezer')
+    await client.lookupCatalogArtist('deezer', '1/2')
+    await client.listTasks()
+    expect(await client.cancelTask(7)).toBe(true)
+    expect(await client.clearFinishedTasks()).toBe(2)
+    const calls = fetch.mock.calls.map(([url, init]) => [init.method, url, init.body])
+    expect(calls).toEqual([
+      ['GET', '/api/v1/artists/duplicates', undefined],
+      ['POST', '/api/v1/artists/merge', '{"target_id":"a","source_ids":["b"]}'],
+      ['POST', '/api/v1/artists/a/enrich', '{"name":"Low"}'],
+      ['GET', '/api/v1/catalog/artists/search?q=AC%2FDC&provider=deezer', undefined],
+      ['GET', '/api/v1/catalog/artists/deezer/1%2F2', undefined],
+      ['GET', '/api/v1/tasks', undefined],
+      ['POST', '/api/v1/tasks/7/cancel', undefined],
+      ['POST', '/api/v1/tasks/clear', undefined],
+    ])
+  })
+
   test('requests have the right method, path and body', async () => {
     const { client, fetch } = server(200, {})
     await client.search('a&b')

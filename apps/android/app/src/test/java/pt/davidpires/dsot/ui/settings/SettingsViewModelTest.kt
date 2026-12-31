@@ -13,6 +13,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import pt.davidpires.dsot.ViewModelTest
+import pt.davidpires.dsot.data.Update
+import pt.davidpires.dsot.data.UpdateChecker
 import pt.davidpires.dsot.data.flag
 import pt.davidpires.dsot.data.section
 import pt.davidpires.dsot.data.text
@@ -51,6 +53,26 @@ class SettingsViewModelTest : ViewModelTest() {
         model.save()
         advanceUntilIdle()
         assertFalse(called("patchConfigJson"))
+    }
+
+    @Test
+    fun `updates are looked for when asked`() {
+        var answer = """{"version":"0.6.0","notes":"News"}"""
+        val updates = UpdateChecker { answer }
+        test({ SettingsViewModel(repository, log, dispatcher, updates) }) { model ->
+            assertNull(model.update.value)
+            model.checkForUpdates("0.5.0")
+            assertEquals(Load.Loading, model.update.value)
+            advanceUntilIdle()
+            assertEquals(Load.Ready(Update("0.6.0", "News")), model.update.value)
+            model.checkForUpdates("0.6.0")
+            advanceUntilIdle()
+            assertEquals(Load.Ready(null), model.update.value)
+            answer = "nothing"
+            model.checkForUpdates("0.6.0")
+            advanceUntilIdle()
+            assertTrue(model.update.value is Load.Failed)
+        }
     }
 
     @Test

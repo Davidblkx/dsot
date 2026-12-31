@@ -63,6 +63,8 @@ Run `dsot sync`, or tap **Sync network** in Desktop, Web, or Android. DSOT start
 - **Always-on peer:** Keep `dsot serve` (or Docker) running on a home server/NAS so any device can sync whenever it comes online.
 - **Offline edits:** Edit artists, albums, or inbox items offline on any device. When devices reconnect, DSOT uses a cell-level LWW-CRDT with Hybrid Logical Clocks and Merkle diffing to exchange only the changed fields and converge deterministically.
 
+The **Activity** button shows [running syncs](./artists-and-activity.md#activity), and lets you cancel them.
+
 ## Managing Paired Devices
 
 ```bash

@@ -38,11 +38,13 @@ pub(super) fn link(
             let release = find_or_create_release(library, tags, album)?;
             let artist = album_artist(library, &release)?;
             // Anyone else, such as a guest, is only known by the file's tag.
-            let artist = artist.filter(|artist| {
-                let is_named = |name: &String| same(name, &artist.name);
-                name.as_ref().is_some_and(is_named) && compatible(artist.mbid, tags.artist_mbid)
-            });
-            (Some(release), artist.map(|artist| artist.id))
+            let artist = match (artist, name) {
+                (Some(artist), Some(name)) => {
+                    is_artist(library, &artist, name, tags.artist_mbid)?.then_some(artist.id)
+                }
+                _ => None,
+            };
+            (Some(release), artist)
         }
         (None, Some(name)) => {
             let artist = find_or_create_artist(library, name, tags.artist_mbid)?;
@@ -78,6 +80,23 @@ pub(super) fn link(
     Ok(Some(recording.id))
 }
 
+/// Whether a tag means this artist. Ids of artists merged into it count too.
+fn is_artist(
+    library: &LibraryService<'_>,
+    artist: &Artist,
+    name: &str,
+    mbid: Option<Mbid>,
+) -> Result<bool> {
+    if !library.is_artist_called(artist, name)? {
+        return Ok(false);
+    }
+    if compatible(artist.mbid, mbid) {
+        return Ok(true);
+    }
+    let merged = mbid.map_or(Ok(None), |mbid| library.find_artist_by_mbid(mbid))?;
+    Ok(merged.is_some_and(|merged| merged.id == artist.id))
+}
+
 fn album_artist(library: &LibraryService<'_>, release: &Release) -> Result<Option<Artist>> {
     match library.get::<ReleaseGroup>(release.release_group_id)? {
         Some(group) => library.get(group.artist_id),
@@ -111,7 +130,7 @@ fn find_or_create_artist(
     mbid: Option<Mbid>,
 ) -> Result<Artist> {
     if let Some(mbid) = mbid
-        && let Some(artist) = library.find_by_mbid(mbid)?
+        && let Some(artist) = library.find_artist_by_mbid(mbid)?
     {
         return Ok(artist);
     }

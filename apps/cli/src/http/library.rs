@@ -23,7 +23,7 @@ type Created<T> = Result<(StatusCode, Json<T>), ApiError>;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/search", get(search))
-        .route("/artists", get(list::<Artist>).post(create_artist))
+        .route("/artists", post(create_artist))
         .route(
             "/artists/{id}",
             get(artist).patch(update_artist).delete(remove::<Artist>),

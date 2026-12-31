@@ -9,15 +9,16 @@ use serde_json::Value;
 
 use super::discogs_pos::{duration_ms, places};
 use super::http::{ApiClient, Reply, RequestPolicy, endpoint, numeric_id};
-use super::text::{known_date, present};
+use super::text::{known_date, other_names, present};
 use super::{
-    CatalogArtist, CatalogProvider, CatalogRecording, CatalogRelease, CatalogReleaseGroup,
-    CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack, DISCOGS,
+    CatalogArtist, CatalogArtistDetails, CatalogArtistQuery, CatalogArtistSummary, CatalogProvider,
+    CatalogRecording, CatalogRelease, CatalogReleaseGroup, CatalogReleaseSummary,
+    CatalogSearchQuery, CatalogTrack, DISCOGS,
 };
 use crate::config::DiscogsConfig;
 use crate::error::{DsotError, Result};
 use crate::files::BoxFuture;
-use types::{Credit, Found, Release, SearchPage, listed_tracks};
+use types::{Artist, Credit, Found, Release, SearchPage, listed_tracks};
 
 const BASE_URL: &str = "https://api.discogs.com";
 const AGENT: &str = concat!(
@@ -114,6 +115,45 @@ impl DiscogsCatalogProvider {
         let release: Release = self.api.get(url).await?.ok_or_else(missing)?;
         Ok(convert(release))
     }
+
+    async fn find_artists(&self, query: &CatalogArtistQuery) -> Result<Vec<CatalogArtistSummary>> {
+        self.require_token()?;
+        let limit = query.limit.clamp(1, 100).to_string();
+        let params = [
+            ("type", "artist"),
+            ("q", query.name.as_str()),
+            ("per_page", &limit),
+        ];
+        let url = endpoint(&self.base_url, "/database/search", &params)?;
+        let found: Option<SearchPage> = self.api.get(url).await?;
+        let found = found.map_or_else(Vec::new, |page| page.results).into_iter();
+        let summary = |found: Found| CatalogArtistSummary {
+            provider: DISCOGS.to_string(),
+            external_id: found.id.to_string(),
+            name: artist_name(&found.title),
+            ..Default::default()
+        };
+        Ok(found.map(summary).collect())
+    }
+
+    async fn artist(&self, id: &str) -> Result<CatalogArtistDetails> {
+        self.require_token()?;
+        let id = numeric_id(DISCOGS, id)?;
+        let url = endpoint(&self.base_url, &format!("/artists/{id}"), &[])?;
+        let artist: Option<Artist> = self.api.get(url).await?;
+        let artist = artist.ok_or_else(|| DsotError::NotFound {
+            entity: "Discogs artist",
+            id: id.to_string(),
+        })?;
+        let name = artist_name(&artist.name);
+        Ok(CatalogArtistDetails {
+            provider: DISCOGS.to_string(),
+            external_id: artist.id.to_string(),
+            aliases: other_names(&name, artist.namevariations),
+            name,
+            ..Default::default()
+        })
+    }
 }
 
 impl CatalogProvider for DiscogsCatalogProvider {
@@ -130,6 +170,20 @@ impl CatalogProvider for DiscogsCatalogProvider {
 
     fn lookup_release<'a>(&'a self, external_id: &'a str) -> BoxFuture<'a, Result<CatalogRelease>> {
         Box::pin(self.lookup(external_id))
+    }
+
+    fn search_artists<'a>(
+        &'a self,
+        query: &'a CatalogArtistQuery,
+    ) -> BoxFuture<'a, Result<Vec<CatalogArtistSummary>>> {
+        Box::pin(self.find_artists(query))
+    }
+
+    fn lookup_artist<'a>(
+        &'a self,
+        external_id: &'a str,
+    ) -> BoxFuture<'a, Result<CatalogArtistDetails>> {
+        Box::pin(self.artist(external_id))
     }
 }
 

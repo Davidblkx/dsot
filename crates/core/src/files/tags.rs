@@ -16,13 +16,14 @@ use lofty::tag::{ItemKey, Tag, TagExt, TagType};
 
 pub use asset::{
     TagWriteOptions, TagWriteReport, TagWriteStatus, TagWriteSummary, write_asset_tags,
-    write_release_tags, write_volume_tags,
+    write_release_tags, write_volume_tags, write_volume_tags_watched,
 };
 
 use super::placing::Staged;
 use super::{hash, probe};
 use crate::error::{DsotError, Result};
 use crate::model::{Artist, Mbid, Recording};
+use crate::permissions::allow_permission_refusal;
 use crate::storage::{LibraryService, Placement};
 
 /// Everything DSOT writes into a file. Missing values leave what is there.
@@ -176,7 +177,8 @@ fn write_verified(
         return Ok(None);
     };
     let permissions = fs::metadata(path).map_err(DsotError::io(path))?;
-    fs::set_permissions(staged.path(), permissions.permissions()).map_err(DsotError::io(path))?;
+    let copied = fs::set_permissions(staged.path(), permissions.permissions());
+    allow_permission_refusal(path, copied).map_err(DsotError::io(path))?;
     staged.replace(path)?;
     Ok(Some(after))
 }

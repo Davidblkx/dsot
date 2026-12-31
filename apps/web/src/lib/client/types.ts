@@ -10,6 +10,10 @@ export interface Artist {
   disambiguation: string | null
 }
 
+export interface ArtistSummary extends Artist {
+  release_count: number
+}
+
 export interface ArtistAlias {
   id: Id
   artist_id: Id
@@ -155,9 +159,93 @@ export interface CatalogHit {
   track_count: number | null
 }
 
+interface ProviderProblem {
+  provider: string
+  message: string
+}
+
 export interface CatalogSearchReport {
   results: CatalogHit[]
-  problems: { provider: string; message: string }[]
+  problems: ProviderProblem[]
+}
+
+/** Artists that may be the same, the most likely primary one first. */
+export interface DuplicateArtistGroup {
+  key: string
+  artists: ArtistSummary[]
+}
+
+export interface MergeArtistsRequest {
+  /** The artist that stays. */
+  target_id: Id
+  source_ids: Id[]
+}
+
+export interface MergeArtistsReport {
+  target: Artist
+  merged_count: number
+  aliases_added: number
+  release_groups_moved: number
+  recordings_moved: number
+  external_ids_moved: number
+}
+
+export interface CatalogArtistSummary {
+  provider: string
+  external_id: string
+  mbid: string | null
+  name: string
+  sort_name: string | null
+  disambiguation: string | null
+}
+
+export interface CatalogArtistDetails extends CatalogArtistSummary {
+  aliases: string[]
+}
+
+export interface CatalogArtistSearchReport {
+  results: CatalogArtistSummary[]
+  /** Catalogs that did not answer. */
+  errors: ProviderProblem[]
+}
+
+/** Fields left out stay as they are. */
+export interface EnrichArtistRequest {
+  name?: string
+  sort_name?: string
+  disambiguation?: string
+  mbid?: string
+  add_aliases?: string[]
+  external_id?: { provider: string; external_id: string }
+}
+
+export interface EnrichArtistReport {
+  artist: Artist
+  aliases_added: number
+  external_id_added: boolean
+}
+
+export type TaskKind = 'sync' | 'scan' | 'mirror' | 'import' | 'organize'
+export type TaskStatus = 'running' | 'completed' | 'failed' | 'cancelled'
+
+/** Long work that is running, or finished recently. */
+export interface TaskInfo {
+  id: number
+  kind: TaskKind
+  title: string
+  status: TaskStatus
+  completed: number
+  /** `null` if not known (yet). */
+  total: number | null
+  /** What is counted, such as "files". */
+  unit: string
+  detail: string | null
+  bytes_transferred: number | null
+  /** `false` once it is finished, or about to stop. */
+  cancellable: boolean
+  started_at_ms: number
+  finished_at_ms: number | null
+  error: string | null
 }
 
 export interface ImportedRelease {
@@ -226,6 +314,8 @@ export interface ScanReport {
   pruned: number
   inbox_queued: number
   errors: PathProblem[]
+  /** Ended early, because it was cancelled. */
+  stopped?: boolean
 }
 
 export interface MirrorStatus {
@@ -290,6 +380,8 @@ export interface OrganizeReport {
   removed_dirs: number
   planned: { asset_id: Id; from: string; to: string }[]
   errors: ItemProblem[]
+  /** Ended early, because it was cancelled. */
+  stopped?: boolean
   tags: { updated: number; unchanged: number; errors: ItemProblem[] } | null
 }
 
@@ -306,6 +398,8 @@ export interface ImportRequest {
 
 export interface ImportReport {
   target_volume: string
+  /** Ended early, because it was cancelled. */
+  stopped?: boolean
   dry_run: boolean
   imported: {
     source_dir: string
@@ -403,6 +497,8 @@ export interface NetworkSyncReport {
   cells_sent: number
   cells_received: number
   outcomes: SyncOutcome[]
+  /** Ended early, because it was cancelled. */
+  stopped?: boolean
 }
 
 /** What is lost if the library on this device is replaced. */

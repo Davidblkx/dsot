@@ -26,12 +26,17 @@ export interface DsotClient {
   revokeToken(id: string): Promise<void>
 
   search(q: string): Promise<T.SearchResults>
-  listArtists(): Promise<T.Artist[]>
+  listArtists(): Promise<T.ArtistSummary[]>
   getArtist(id: T.Id): Promise<T.ArtistDetails>
   createArtist(input: T.ArtistInput): Promise<T.Artist>
   updateArtist(id: T.Id, patch: Partial<T.ArtistInput>): Promise<T.Artist>
   addArtistAlias(id: T.Id, name: string): Promise<T.ArtistAlias>
   deleteArtist(id: T.Id): Promise<void>
+  /** Artists that may be the same. */
+  duplicateArtistGroups(): Promise<T.DuplicateArtistGroup[]>
+  /** Turn several artists into one. Files on disk stay as they are. */
+  mergeArtists(request: T.MergeArtistsRequest): Promise<T.MergeArtistsReport>
+  enrichArtist(id: T.Id, request: T.EnrichArtistRequest): Promise<T.EnrichArtistReport>
   listReleaseGroups(artist?: T.Id): Promise<T.ReleaseGroup[]>
   getReleaseGroup(id: T.Id): Promise<T.ReleaseGroupDetails>
   createReleaseGroup(input: T.ReleaseGroupInput): Promise<T.ReleaseGroup>
@@ -52,6 +57,20 @@ export interface DsotClient {
   catalogSearch(query: T.CatalogQuery): Promise<T.CatalogSearchReport>
   /** Import a release named like `deezer:302127`. */
   catalogImport(releaseRef: string): Promise<T.ImportedRelease>
+  /** Without a provider, all available catalogs are asked. */
+  searchCatalogArtists(
+    query: string,
+    provider?: string,
+    limit?: number,
+  ): Promise<T.CatalogArtistSearchReport>
+  lookupCatalogArtist(provider: string, externalId: string): Promise<T.CatalogArtistDetails>
+
+  /** Running tasks, then finished ones, the latest first. */
+  listTasks(): Promise<T.TaskInfo[]>
+  /** `false` if it is not running (any more). */
+  cancelTask(id: number): Promise<boolean>
+  /** Returns how many were forgotten. */
+  clearFinishedTasks(): Promise<number>
 
   listInbox(status?: T.InboxStatus): Promise<T.InboxEntry[]>
   createInboxItem(kind: T.InboxKind, content: string): Promise<T.InboxEntry>

@@ -1,6 +1,8 @@
 use super::*;
 use crate::error::DsotError;
 use crate::model::Artist;
+use crate::model::EntityId;
+use crate::sync::CellValue;
 
 fn store() -> DsotStore {
     DsotStore::open_in_memory(Uuid::new_v4(), NodeId::new([1; 8])).unwrap()

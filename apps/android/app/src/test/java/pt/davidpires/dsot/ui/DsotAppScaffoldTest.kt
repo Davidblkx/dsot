@@ -7,12 +7,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -24,6 +28,9 @@ import pt.davidpires.dsot.FakeDsotBackend
 import pt.davidpires.dsot.Services
 import pt.davidpires.dsot.data.AppearanceStore
 import pt.davidpires.dsot.data.DsotRepository
+import pt.davidpires.dsot.ffi.Artist
+import pt.davidpires.dsot.ffi.TaskStatus
+import pt.davidpires.dsot.task
 import pt.davidpires.dsot.ui.settings.CONFIG
 import pt.davidpires.dsot.ui.theme.DsotTheme
 
@@ -38,13 +45,14 @@ class DsotAppScaffoldTest {
     val compose = createComposeRule()
 
     private val backend = FakeDsotBackend()
+    private val repository = DsotRepository { backend }
 
     @Before
     fun setUp() {
         backend.config = """{"config":$CONFIG,"warnings":[]}"""
         val app = RuntimeEnvironment.getApplication()
         val services = Services(
-            repository = DsotRepository { backend },
+            repository = repository,
             appearance = AppearanceStore(app.getSharedPreferences("test", 0)),
             copier = { null },
             imports = app.filesDir,
@@ -124,5 +132,60 @@ class DsotAppScaffoldTest {
         compose.onNodeWithText("Open settings").performClick()
         awaitText("GitHub token")
         destination("Settings").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = OPEN)
+    fun `artists are shown as cards, and it is remembered`() {
+        awaitText("Low")
+        compose.onNodeWithContentDescription("Show as grid").performClick()
+        awaitText("2 releases")
+        row("Low").performClick()
+        awaitText("Also known as Alias of Low")
+        row("Björk").assertIsDisplayed()
+        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("test", 0)
+        assertTrue(AppearanceStore(preferences).appearance.value.libraryGrid)
+        compose.onNodeWithContentDescription("Show as list").performClick()
+        compose.onNodeWithText("2 releases").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = CLOSED)
+    fun `running tasks are counted and shown`() {
+        backend.tasks += listOf(task(2u), task(1u, TaskStatus.FAILED, "disk full"))
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasContentDescription("Activity, 1 running"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Activity, 1 running").performClick()
+        awaitText("Scan 2")
+        awaitText("disk full")
+        compose.onNodeWithText("Cancel").performClick()
+        awaitText("Stopping…")
+        compose.onNodeWithText("Clear finished").performScrollTo().performClick()
+        compose.waitUntil(5_000) { backend.tasks.size == 1 }
+    }
+
+    @Test
+    @Config(qualifiers = OPEN)
+    fun `duplicates are merged, and the library shows the artist that stays`() {
+        runBlocking { repository.write { backend.artists += Artist("low2", "Low!", null, null) } }
+        awaitText("Low!")
+        row("Low!").performClick()
+        awaitText("Also known as Alias of Low!")
+        compose.onNodeWithContentDescription("Merge & enrich").performClick()
+        awaitText("Review & merge")
+        compose.onNodeWithText("Review & merge").performClick()
+        awaitText("New aliases: Low!, Alias of Low!")
+        compose.onNode(hasText("Merge") and hasClickAction()).performClick()
+        awaitText("No artists look like the same one.")
+        compose.onNodeWithContentDescription("Enrich Björk").performScrollTo().performClick()
+        awaitText("MusicBrainz · slowcore band")
+        compose.onNodeWithText("MusicBrainz · slowcore band").performScrollTo().performClick()
+        awaitText("Apply")
+        compose.onNodeWithText("Apply").performClick()
+        compose.waitUntil(5_000) { backend.enriched.size == 1 }
+        compose.onNodeWithContentDescription("Back to the library").performClick()
+        awaitText("Also known as Alias of Low")
     }
 }

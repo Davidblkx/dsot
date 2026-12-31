@@ -37,6 +37,10 @@ async fn every_route_but_the_login_is_private() {
     for path in [
         "/search?q=x",
         "/artists",
+        "/artists/duplicates",
+        "/catalog/artists/search?q=x",
+        "/catalog/artists/deezer/115",
+        "/tasks",
         "/release-groups",
         "/releases",
         "/recordings",
@@ -57,8 +61,16 @@ async fn every_route_but_the_login_is_private() {
         let (status, _) = server.call("GET", path, Value::Null).await;
         assert_eq!(status, 401, "{path}");
     }
-    let mirror = server.call("POST", "/storage/mirror", Value::Null);
-    assert_eq!(mirror.await.0, 401);
+    for path in [
+        "/storage/mirror",
+        "/artists/merge",
+        "/artists/0193c8a0-0000-7000-8000-000000000000/enrich",
+        "/tasks/1/cancel",
+        "/tasks/clear",
+    ] {
+        let (status, _) = server.call("POST", path, Value::Null).await;
+        assert_eq!(status, 401, "{path}");
+    }
     let request = Request::post("/api/v1/auth/setup")
         .header(CONTENT_TYPE, "application/json")
         .body(Body::from(json!({ "password": PASSWORD }).to_string()));

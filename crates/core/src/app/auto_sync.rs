@@ -10,7 +10,8 @@ use tokio::sync::{Notify, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep_until};
 
-use super::{App, Inner};
+use super::devices::ALL_DEVICES;
+use super::{App, Inner, TaskKind};
 use crate::error::Result;
 use crate::network::{DsotNode, NetworkSyncReport, NodeEvent};
 pub use schedule::AutoSyncSettings;
@@ -134,8 +135,7 @@ impl AutoSync {
             return;
         };
         let _syncing = app.syncing.lock().await;
-        report(&node.sync_network(Some(peer)).await);
-        app.mirror.wake();
+        sync_all(&app, &node, Some(peer)).await;
     }
 
     async fn sync(&mut self) {
@@ -146,10 +146,23 @@ impl AutoSync {
             self.schedule.busy(Instant::now());
             return;
         };
-        report(&node.sync_network(None).await);
+        sync_all(&app, &node, None).await;
         self.schedule.synced(Instant::now());
-        app.mirror.wake();
     }
+}
+
+async fn sync_all(app: &Inner, node: &DsotNode, except: Option<&str>) {
+    let task = app.tasks.start(TaskKind::Sync, ALL_DEVICES);
+    let result = node.sync_network_watched(except, task.progress()).await;
+    report(&result);
+    // This happens so often that only news are worth to be remembered.
+    match &result {
+        Ok(report) if !report.stopped && report.cells_sent + report.cells_received == 0 => {
+            task.forget();
+        }
+        _ => task.settle_sync(&result),
+    }
+    app.mirror.wake();
 }
 
 /// `None` once the node is gone.

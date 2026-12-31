@@ -177,7 +177,7 @@ internal fun issueContext(screen: String): FfiIssueContext {
     )
 }
 
-private fun Context.openInBrowser(url: String) {
+internal fun Context.openInBrowser(url: String) {
     try {
         startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     } catch (_: ActivityNotFoundException) {

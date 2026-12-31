@@ -1,11 +1,13 @@
 //! Indexes the audio files of local volumes. Never modifies them.
 
+mod paths;
+mod report;
+
 use std::collections::HashSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use serde::Serialize;
-use walkdir::{DirEntry, WalkDir};
+use walkdir::WalkDir;
 
 use super::health::{VolumeState, check_volume};
 use super::local::{self, LocalStorage};
@@ -15,51 +17,18 @@ use super::probe::AudioProbe;
 use crate::config::{LocalVolumeConfig, StorageMode};
 use crate::error::{DsotError, Result};
 use crate::model::{LocalFile, LocalFileSource};
+use crate::progress::Progress;
 use crate::storage::LibraryService;
+pub(super) use paths::{is_audio, is_hidden, relative_path};
+pub use report::{ScanError, ScanReport, SkippedVolume};
 
-const EXTENSIONS: &[&str] = &["flac", "mp3", "opus", "ogg", "m4a", "aac", "wav"];
+/// Files after which the progress is described again.
+const DESCRIBE_EVERY: usize = 25;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ScanOptions {
     /// Trust a volume that is empty or lost its marker, and forget its files.
     pub force_prune: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct SkippedVolume {
-    pub volume: String,
-    pub reason: String,
-}
-
-/// A file or folder that could not be read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ScanError {
-    pub path: String,
-    pub error: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct ScanReport {
-    pub volumes_scanned: Vec<String>,
-    pub volumes_skipped: Vec<SkippedVolume>,
-    /// Audio files seen.
-    pub scanned: usize,
-    pub unchanged: usize,
-    pub added: usize,
-    pub updated: usize,
-    /// Files no longer there.
-    pub pruned: usize,
-    pub inbox_queued: usize,
-    pub errors: Vec<ScanError>,
-}
-
-impl ScanReport {
-    fn error(&mut self, path: &Path, error: impl ToString) {
-        self.errors.push(ScanError {
-            path: path.display().to_string(),
-            error: error.to_string(),
-        });
-    }
 }
 
 /// Scan the named volumes, or all of them if `volumes` is empty. Volumes that
@@ -68,6 +37,17 @@ pub fn scan_volumes(
     storage: &LocalStorage,
     volumes: &[String],
     options: ScanOptions,
+) -> Result<ScanReport> {
+    scan_volumes_watched(storage, volumes, options, &Progress::default())
+}
+
+/// Like [`scan_volumes`]. Counts files, and volumes only once their turn comes.
+/// Whatever was indexed before it is cancelled is kept.
+pub fn scan_volumes_watched(
+    storage: &LocalStorage,
+    volumes: &[String],
+    options: ScanOptions,
+    progress: &Progress,
 ) -> Result<ScanReport> {
     let all: Vec<String>;
     let names = if volumes.is_empty() {
@@ -108,9 +88,13 @@ pub fn scan_volumes(
             name,
             config,
             report: &mut report,
+            progress,
             seen: HashSet::new(),
         }
         .run()?;
+        if report.stopped {
+            break;
+        }
         report.volumes_scanned.push(name.clone());
     }
     Ok(report)
@@ -121,49 +105,81 @@ struct VolumeScan<'a> {
     name: &'a str,
     config: &'a LocalVolumeConfig,
     report: &'a mut ScanReport,
+    progress: &'a Progress,
     seen: HashSet<String>,
 }
 
 impl VolumeScan<'_> {
     fn run(mut self) -> Result<()> {
-        let root = &self.config.path;
-        let mut complete = true;
-        let walk = WalkDir::new(root).sort_by_file_name().into_iter();
-        for entry in walk.filter_entry(|entry| entry.depth() == 0 || !is_hidden(entry)) {
-            let entry = match entry {
-                Ok(entry) => entry,
-                Err(error) => {
-                    complete = false;
-                    let path = error.path().unwrap_or(root).to_path_buf();
-                    self.report.error(&path, error);
-                    continue;
-                }
-            };
-            if !entry.file_type().is_file() || !is_audio(entry.path()) {
-                continue;
+        let (files, complete) = self.find_files();
+        self.progress.add_total(files.len());
+        for (index, path) in files.iter().enumerate() {
+            if self.progress.is_cancelled() {
+                break;
             }
-            self.report.scanned += 1;
-            let Some(rel_path) = relative_path(root, entry.path()) else {
-                self.report
-                    .error(entry.path(), "the path is not valid UTF-8");
-                continue;
-            };
-            self.seen.insert(rel_path.clone());
-            match self.scan_file(entry.path(), rel_path) {
-                Ok(()) => {}
-                // A problem with this file, not with the library.
-                Err(error @ (DsotError::Io { .. } | DsotError::InvalidAudio(_))) => {
-                    self.report.error(entry.path(), error);
-                }
-                Err(error) => return Err(error),
+            if index % DESCRIBE_EVERY == 0 {
+                self.describe();
             }
+            self.visit(path)?;
+            self.progress.advance();
         }
-        if complete {
+        if self.progress.is_cancelled() {
+            // Files that were not looked at are not gone.
+            self.report.stopped = true;
+        } else if complete {
             self.prune()?;
         } else {
             log::warn!("volume {}: not pruning after read errors", self.name);
         }
+        self.describe();
         Ok(())
+    }
+
+    fn describe(&self) {
+        let summary = self.report.summary();
+        self.progress
+            .set_detail(format!("{} — {summary}", self.name));
+    }
+
+    /// The audio files in this volume, and whether all folders could be read.
+    fn find_files(&mut self) -> (Vec<PathBuf>, bool) {
+        let root = &self.config.path;
+        let (mut files, mut complete) = (Vec::new(), true);
+        let walk = WalkDir::new(root).sort_by_file_name().into_iter();
+        for entry in walk.filter_entry(|entry| entry.depth() == 0 || !is_hidden(entry)) {
+            if self.progress.is_cancelled() {
+                break;
+            }
+            match entry {
+                Ok(entry) if entry.file_type().is_file() && is_audio(entry.path()) => {
+                    files.push(entry.into_path());
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    complete = false;
+                    let path = error.path().unwrap_or(root).to_path_buf();
+                    self.report.error(&path, error);
+                }
+            }
+        }
+        (files, complete)
+    }
+
+    fn visit(&mut self, path: &Path) -> Result<()> {
+        self.report.scanned += 1;
+        let Some(rel_path) = relative_path(&self.config.path, path) else {
+            self.report.error(path, "the path is not valid UTF-8");
+            return Ok(());
+        };
+        self.seen.insert(rel_path.clone());
+        match self.scan_file(path, rel_path) {
+            // A problem with this file, not with the library.
+            Err(error @ (DsotError::Io { .. } | DsotError::InvalidAudio(_))) => {
+                self.report.error(path, error);
+                Ok(())
+            }
+            result => result,
+        }
     }
 
     fn scan_file(&mut self, path: &Path, rel_path: String) -> Result<()> {
@@ -268,28 +284,4 @@ fn index(library: &mut LibraryService<'_>, probe: AudioProbe, path: &Path) -> Re
     }
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     matcher::queue_unknown(library, asset.id, &name)
-}
-
-pub(super) fn is_hidden(entry: &DirEntry) -> bool {
-    entry.file_name().to_string_lossy().starts_with('.')
-}
-
-pub(super) fn is_audio(path: &Path) -> bool {
-    let extension = path.extension().and_then(|ext| ext.to_str());
-    extension.is_some_and(|ext| {
-        EXTENSIONS
-            .iter()
-            .any(|known| ext.eq_ignore_ascii_case(known))
-    })
-}
-
-/// Path below `root` with `/` separators on every platform.
-pub(super) fn relative_path(root: &Path, path: &Path) -> Option<String> {
-    let segments: Option<Vec<_>> = path
-        .strip_prefix(root)
-        .ok()?
-        .iter()
-        .map(|segment| segment.to_str())
-        .collect();
-    Some(segments?.join("/"))
 }

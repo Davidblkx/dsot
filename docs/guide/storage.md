@@ -118,7 +118,7 @@ The same settings are under **Settings → Storage** in the apps. They apply rig
 - Downloads pass through the cache, so there has to be room for the files in transit. They do not stay there, unless they are pinned.
 - If a storage refuses three files in one run, for example because the disk is full, the run ends for that storage and the reason is shown.
 
-**Watching and starting it:** the **Storage** view shows whether a run is active, how many files were copied, how many are pending, and which devices could not be reached. **Mirror now** starts a run. From the command line:
+**Watching and starting it:** the **Storage** view shows whether a run is active, how many files were copied, how many are pending, and which devices could not be reached. **Mirror now** starts a run, and [Activity](./artists-and-activity.md#activity) shows its progress and can cancel it. From the command line:
 
 ```bash
 dsot storage status                  # also shows how many files are pending

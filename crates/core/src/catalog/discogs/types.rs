@@ -17,6 +17,14 @@ pub(super) struct Found {
 }
 
 #[derive(Deserialize)]
+pub(super) struct Artist {
+    pub id: u64,
+    pub name: String,
+    #[serde(default)]
+    pub namevariations: Vec<String>,
+}
+
+#[derive(Deserialize)]
 pub(super) struct Release {
     pub id: u64,
     pub title: String,

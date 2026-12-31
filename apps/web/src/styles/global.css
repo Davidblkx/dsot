@@ -66,7 +66,7 @@ textarea {
   color: inherit;
 }
 
-input:not([type='checkbox']),
+input:not([type='checkbox'], [type='radio']),
 select,
 textarea {
   width: 100%;
@@ -77,7 +77,8 @@ textarea {
   border-radius: var(--radius-md);
 }
 
-input[type='checkbox'] {
+input[type='checkbox'],
+input[type='radio'] {
   width: 18px;
   height: 18px;
   flex: none;

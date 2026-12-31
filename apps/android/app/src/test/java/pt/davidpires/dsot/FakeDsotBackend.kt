@@ -3,7 +3,11 @@ package pt.davidpires.dsot
 import pt.davidpires.dsot.data.DsotBackend
 import pt.davidpires.dsot.ffi.Artist
 import pt.davidpires.dsot.ffi.ArtistDetails
+import pt.davidpires.dsot.ffi.ArtistSummary
 import pt.davidpires.dsot.ffi.CacheStats
+import pt.davidpires.dsot.ffi.CatalogArtist
+import pt.davidpires.dsot.ffi.CatalogArtistDetails
+import pt.davidpires.dsot.ffi.CatalogArtistSearchReport
 import pt.davidpires.dsot.ffi.CatalogHit
 import pt.davidpires.dsot.ffi.CatalogProvider
 import pt.davidpires.dsot.ffi.CatalogSearchReport
@@ -11,6 +15,9 @@ import pt.davidpires.dsot.ffi.DanglingFile
 import pt.davidpires.dsot.ffi.DanglingFilesReport
 import pt.davidpires.dsot.ffi.DeleteDanglingReport
 import pt.davidpires.dsot.ffi.DeviceInfo
+import pt.davidpires.dsot.ffi.DuplicateArtistGroup
+import pt.davidpires.dsot.ffi.EnrichArtistReport
+import pt.davidpires.dsot.ffi.EnrichArtistRequest
 import pt.davidpires.dsot.ffi.FfiCreateGitHubIssue
 import pt.davidpires.dsot.ffi.FfiCreatedGitHubIssue
 import pt.davidpires.dsot.ffi.FfiException
@@ -25,6 +32,7 @@ import pt.davidpires.dsot.ffi.ImportedRelease
 import pt.davidpires.dsot.ffi.InboxItem
 import pt.davidpires.dsot.ffi.InboxStatus
 import pt.davidpires.dsot.ffi.LocalDataSummary
+import pt.davidpires.dsot.ffi.MergeArtistsReport
 import pt.davidpires.dsot.ffi.OrganizeReport
 import pt.davidpires.dsot.ffi.PairedDevice
 import pt.davidpires.dsot.ffi.PlannedMove
@@ -40,6 +48,9 @@ import pt.davidpires.dsot.ffi.SearchResults
 import pt.davidpires.dsot.ffi.StorageStatus
 import pt.davidpires.dsot.ffi.SyncOutcome
 import pt.davidpires.dsot.ffi.SyncStats
+import pt.davidpires.dsot.ffi.TaskInfo
+import pt.davidpires.dsot.ffi.TaskKind
+import pt.davidpires.dsot.ffi.TaskStatus
 import pt.davidpires.dsot.ffi.Track
 
 /** A small library in memory: "Trust" and "Hey What" by Low, and Björk without releases. */
@@ -80,6 +91,8 @@ class FakeDsotBackend : DsotBackend {
     var importProblem: Problem? = null
     var github = FfiGitHubStatus(configured = true, repo = "me/music", logFileAvailable = true)
     val reports = mutableListOf<FfiCreateGitHubIssue>()
+    val enriched = mutableListOf<EnrichArtistRequest>()
+    val tasks = mutableListOf<TaskInfo>()
 
     private fun <T> call(name: String, answer: () -> T): T {
         failure?.let { throw it }
@@ -95,7 +108,57 @@ class FakeDsotBackend : DsotBackend {
         isClosed = true
     }
 
-    override fun listArtists() = call("listArtists") { artists.toList() }
+    override fun listArtists() = call("listArtists") { artists.map(::summary) }
+
+    private fun summary(artist: Artist): ArtistSummary {
+        val own = groups.filter { it.artistId == artist.id }.map { it.id }
+        val count = releases.count { it.releaseGroupId in own }.toUInt()
+        return ArtistSummary(artist.id, artist.name, artist.sortName, artist.disambiguation, count)
+    }
+
+    override fun duplicateArtistGroups() = call("duplicateArtistGroups") {
+        artists.groupBy { it.name.lowercase().filter(Char::isLetter) }.filterValues { it.size > 1 }
+            .map { (key, same) -> DuplicateArtistGroup(key, same.map(::summary)) }
+    }
+
+    override fun mergeArtists(targetId: String, sourceIds: List<String>) =
+        call("mergeArtists $targetId $sourceIds") {
+            val target = artists.find { it.id == targetId }.found()
+            artists.removeIf { it.id in sourceIds }
+            groups.replaceAll { if (it.artistId in sourceIds) it.copy(artistId = targetId) else it }
+            MergeArtistsReport(target, sourceIds.size.toUInt(), 1u, 0u, 0u, 0u)
+        }
+
+    override fun searchCatalogArtists(query: String, provider: String?, limit: UInt?) =
+        call("searchCatalogArtists $query $provider") {
+            val hit = CatalogArtist("musicbrainz", "mb-low", "Low", "slowcore band")
+            CatalogArtistSearchReport(listOf(hit), listOf(Problem("discogs", "timed out")))
+        }
+
+    override fun lookupCatalogArtist(provider: String, externalId: String) =
+        call("lookupCatalogArtist $provider $externalId") {
+            CatalogArtistDetails(
+                provider, externalId, "Low", "Low, The", "slowcore band", "mb-low", listOf("low", "LOW (US)"),
+            )
+        }
+
+    override fun enrichArtist(id: String, request: EnrichArtistRequest) = call("enrichArtist $id") {
+        enriched += request
+        EnrichArtistReport(artists.find { it.id == id }.found(), 0u, false)
+    }
+
+    override fun tasks() = call("tasks") { tasks.toList() }
+
+    override fun cancelTask(id: ULong) = call("cancelTask $id") {
+        tasks.replaceAll { if (it.id == id) it.copy(cancellable = false) else it }
+        true
+    }
+
+    override fun clearFinishedTasks() = call("clearFinishedTasks") {
+        val count = tasks.size
+        tasks.removeIf { it.status != TaskStatus.RUNNING }
+        (count - tasks.size).toUInt()
+    }
 
     override fun getArtist(id: String) = call("getArtist $id") {
         val artist = artists.find { it.id == id }.found()
@@ -283,6 +346,23 @@ class FakeDsotBackend : DsotBackend {
 
     override fun patchConfigJson(patchJson: String) = call("patchConfigJson $patchJson") { config }
 }
+
+/** A scan of 4 files, of which 1 is done. */
+fun task(id: ULong, status: TaskStatus = TaskStatus.RUNNING, error: String? = null) = TaskInfo(
+    id = id,
+    kind = TaskKind.SCAN,
+    title = "Scan $id",
+    status = status,
+    completed = 1u,
+    total = 4u,
+    unit = "files",
+    detail = "a.flac",
+    bytesTransferred = 2048u,
+    cancellable = status == TaskStatus.RUNNING,
+    startedAtMs = 1_000,
+    finishedAtMs = if (status == TaskStatus.RUNNING) null else 66_000,
+    error = error,
+)
 
 private fun release(id: String, group: String, title: String, date: String) =
     Release(id, group, title, date, null, null, null)

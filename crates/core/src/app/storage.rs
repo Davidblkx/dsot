@@ -4,18 +4,19 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{App, optional};
+use super::{App, TaskKind, optional};
 use crate::config::DEFAULT_VOLUME;
 use crate::error::{DsotError, Result};
 use crate::files::importer::{
-    DEFAULT_MIN_CONFIDENCE, ImportMode, ImportOptions, ImportReport, import_directory,
+    DEFAULT_MIN_CONFIDENCE, ImportMode, ImportOptions, ImportReport, import_directory_watched,
 };
 use crate::files::{
     CacheStatus, DanglingFileRef, DanglingFilesReport, DeleteDanglingReport, OrganizeOptions,
     OrganizeReport, PruneReport, ScanOptions, ScanReport, StorageStatus, TagWriteSummary,
-    delete_dangling_files, find_dangling_files, organize_volume, scan_volumes, storage_status,
-    write_volume_tags,
+    delete_dangling_files, find_dangling_files, organize_volume_watched, scan_volumes_watched,
+    storage_status, write_volume_tags_watched,
 };
+use crate::progress::Progress;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -84,21 +85,44 @@ impl App {
         let options = ScanOptions {
             force_prune: request.force_prune,
         };
-        self.blocking_job(move || scan_volumes(&storage, &volumes, options))
-            .await
+        let title = match volumes.as_slice() {
+            [] => "Scan all storages".to_string(),
+            volumes => format!("Scan {}", volumes.join(", ")),
+        };
+        let task = self.0.tasks.start(TaskKind::Scan, title);
+        self.tracked_blocking_job(task, move |progress| {
+            scan_volumes_watched(&storage, &volumes, options, progress)
+        })
+        .await
     }
 
     pub async fn organize(&self, request: OrganizeRequest) -> Result<OrganizeOutcome> {
+        let is_preview = request.dry_run;
         let storage = self.state().storage;
-        self.blocking_job(move || {
-            let (volume, dry_run) = (&request.volume, request.dry_run);
-            let report = organize_volume(&storage, volume, OrganizeOptions { dry_run })?;
-            let tags = (request.write_tags && !dry_run)
-                .then(|| write_volume_tags(&storage, volume, false))
-                .transpose()?;
+        let title = format!("Organize {}", request.volume);
+        let job = move |progress: &Progress| {
+            let (volume, options) = (
+                &request.volume,
+                OrganizeOptions {
+                    dry_run: request.dry_run,
+                },
+            );
+            let mut report = organize_volume_watched(&storage, volume, options, progress)?;
+            let mut tags = None;
+            if request.write_tags && !request.dry_run && !report.stopped {
+                progress.set_detail("writing tags");
+                tags = Some(write_volume_tags_watched(
+                    &storage, volume, false, progress,
+                )?);
+                report.stopped = progress.is_cancelled();
+            }
             Ok(OrganizeOutcome { report, tags })
-        })
-        .await
+        };
+        if is_preview {
+            return self.blocking_job(move || job(&Progress::default())).await;
+        }
+        let task = self.0.tasks.start(TaskKind::Organize, title);
+        self.tracked_blocking_job(task, job).await
     }
 
     pub async fn import_directory(&self, request: ImportRequest) -> Result<ImportReport> {
@@ -121,9 +145,13 @@ impl App {
             explicit_release_id: optional(request.release_id),
             min_confidence: DEFAULT_MIN_CONFIDENCE,
         };
-        self.job(async move {
+        let folder = request.path.file_name().unwrap_or(request.path.as_os_str());
+        let title = format!("Import {}", folder.to_string_lossy());
+        let task = self.0.tasks.start(TaskKind::Import, title);
+        self.tracked_job(task, |progress| async move {
             let catalogs = (!options.as_is).then_some(&state.catalogs);
-            import_directory(&state.storage, &request.path, catalogs, &options).await
+            let (storage, path) = (&state.storage, &request.path);
+            import_directory_watched(storage, path, catalogs, &options, &progress).await
         })
         .await
     }

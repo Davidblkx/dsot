@@ -3,7 +3,7 @@ import type { Component } from 'svelte'
 import { vi, type Mock } from 'vitest'
 
 import type {
-  Artist,
+  ArtistSummary,
   Capabilities,
   Config,
   DsotClient,
@@ -12,6 +12,7 @@ import type {
   MirrorStatus,
   Release,
   StorageStatus,
+  TaskInfo,
 } from '../src/lib/client'
 import Host from './Host.svelte'
 
@@ -34,6 +35,7 @@ export function fakeClient(
 ): Fake {
   const all: Record<string, unknown> = {
     listInbox: [],
+    listTasks: [],
     mirrorStatus: mirrorStatus(),
     ...answers,
   }
@@ -71,12 +73,34 @@ export const health = (changes: Partial<Health> = {}): Health => ({
   ...changes,
 })
 
-export const artist = (id: string, name: string, changes: Partial<Artist> = {}): Artist => ({
+export const artist = (
+  id: string,
+  name: string,
+  changes: Partial<ArtistSummary> = {},
+): ArtistSummary => ({
   id,
   name,
   mbid: null,
   sort_name: null,
   disambiguation: null,
+  release_count: 0,
+  ...changes,
+})
+
+export const task = (changes: Partial<TaskInfo> = {}): TaskInfo => ({
+  id: 1,
+  kind: 'scan',
+  title: 'Scan all storages',
+  status: 'running',
+  completed: 0,
+  total: null,
+  unit: 'files',
+  detail: null,
+  bytes_transferred: null,
+  cancellable: true,
+  started_at_ms: Date.now(),
+  finished_at_ms: null,
+  error: null,
   ...changes,
 })
 

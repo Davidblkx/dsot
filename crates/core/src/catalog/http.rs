@@ -197,6 +197,6 @@ pub(super) fn numeric_id<'a>(provider: &str, id: &'a str) -> Result<&'a str> {
     if !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) {
         return Ok(id);
     }
-    let message = format!("\"{id}\" is not a {provider} release id, which is a number");
+    let message = format!("\"{id}\" is not a {provider} id, which is a number");
     Err(DsotError::InvalidId(message))
 }

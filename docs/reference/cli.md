@@ -32,6 +32,9 @@ These flags work with every command:
 | --- | --- |
 | `dsot search <QUERY>...` | Full-text FTS5 search across artists, release groups, releases, and recordings |
 | `dsot artist` | `add`, `list`, `show`, `update`, `delete`, `alias-add` |
+| `dsot artist duplicates` | List [artists that may be the same](../guide/artists-and-activity.md#merging-duplicate-artists) |
+| `dsot artist merge <TARGET_ID> <SOURCE_ID>...` | Turn artists into one; the first one stays, and audio files are not modified |
+| `dsot artist enrich <ID> [--provider <NAME>] [--from <PROVIDER:ID>] [--overwrite] [--dry-run]` | Complete an artist with data from online catalogs; only fills empty fields unless `--overwrite` is given |
 | `dsot release-group` | `add`, `list`, `show`, `delete` |
 | `dsot release` | `add`, `list`, `show`, `delete` |
 | `dsot recording` | `add`, `list`, `show`, `delete` |

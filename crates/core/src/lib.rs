@@ -16,6 +16,8 @@ pub mod logging;
 pub mod model;
 pub mod musicbrainz;
 pub mod network;
+mod permissions;
+pub mod progress;
 pub mod storage;
 pub mod sync;
 

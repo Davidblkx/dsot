@@ -75,6 +75,7 @@ private fun SettingsContent(
         VolumesSection(editor, state.saved.config)
         DanglingFilesSection(model)
         AboutSection(model)
+        UpdatesSection(model)
     }
 }
 

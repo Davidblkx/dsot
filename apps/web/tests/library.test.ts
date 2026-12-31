@@ -65,6 +65,28 @@ test('artists are filtered, sorted and added', async () => {
   expect(client.createArtist).toHaveBeenCalledWith({ name: 'Mogwai' })
 })
 
+test('the library is shown as a list or as a grid', async () => {
+  const artists = [artist('1', 'Low', { release_count: 1 }), artist('2', 'Mogwai')]
+  const client = fakeClient({ listArtists: artists })
+  const first = show(client, LibraryView)
+  const user = userEvent.setup()
+  expect(await screen.findByRole('button', { name: 'List' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(screen.queryByText('1 release')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Grid' }))
+  const card = screen.getByRole('link', { name: 'Low 1 release' })
+  expect(card).toHaveAttribute('href', '/artists/1')
+  expect(screen.getByText('0 releases')).toBeVisible()
+
+  first.unmount()
+  show(client, LibraryView)
+  expect(await screen.findByText('1 release')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'List' }))
+  expect(localStorage.getItem('dsot.library.view')).toBe('list')
+})
+
 test('an artist is shown, changed and deleted', async () => {
   const low = {
     ...artist('a1', 'Low', { sort_name: 'Low' }),

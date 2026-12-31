@@ -102,6 +102,38 @@ pub struct CatalogReleaseSummary {
     pub track_count: Option<u32>,
 }
 
+/// An artist found by its name.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CatalogArtistSummary {
+    pub provider: String,
+    /// Identifies the artist at its provider.
+    pub external_id: String,
+    pub mbid: Option<Mbid>,
+    pub name: String,
+    pub sort_name: Option<String>,
+    pub disambiguation: Option<String>,
+}
+
+/// Everything a catalog says about an artist that the library can store.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CatalogArtistDetails {
+    pub provider: String,
+    /// Identifies the artist at its provider.
+    pub external_id: String,
+    pub mbid: Option<Mbid>,
+    pub name: String,
+    pub sort_name: Option<String>,
+    pub disambiguation: Option<String>,
+    /// Other names, each of them once.
+    pub aliases: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogArtistQuery {
+    pub name: String,
+    pub limit: u32,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CatalogSearchQuery {
     pub album: String,
@@ -109,7 +141,7 @@ pub struct CatalogSearchQuery {
     pub limit: u32,
 }
 
-/// An online catalog of releases.
+/// An online catalog of releases and artists.
 pub trait CatalogProvider: Send + Sync {
     /// Lowercase identifier, stored with the ids of its entities.
     fn name(&self) -> &str;
@@ -121,4 +153,15 @@ pub trait CatalogProvider: Send + Sync {
     ) -> BoxFuture<'a, Result<Vec<CatalogReleaseSummary>>>;
 
     fn lookup_release<'a>(&'a self, external_id: &'a str) -> BoxFuture<'a, Result<CatalogRelease>>;
+
+    /// Artists with a name like the wanted one, best match first.
+    fn search_artists<'a>(
+        &'a self,
+        query: &'a CatalogArtistQuery,
+    ) -> BoxFuture<'a, Result<Vec<CatalogArtistSummary>>>;
+
+    fn lookup_artist<'a>(
+        &'a self,
+        external_id: &'a str,
+    ) -> BoxFuture<'a, Result<CatalogArtistDetails>>;
 }

@@ -2,6 +2,7 @@ use dsot_core::app::{ArtistInput, ArtistPatch, ReleaseFilter};
 use dsot_core::model;
 
 use crate::app::{DsotApp, parse_id};
+use crate::artists::ArtistSummary;
 use crate::error::Result;
 use crate::records::{
     Artist, ArtistDetails, RecordingDetails, Release, ReleaseDetails, ReleaseGroup, SearchResults,
@@ -14,8 +15,8 @@ impl DsotApp {
         self.run(self.app.search(query)).map(Into::into)
     }
 
-    pub fn list_artists(&self) -> Result<Vec<Artist>> {
-        self.run(self.app.list::<model::Artist>()).map(convert)
+    pub fn list_artists(&self) -> Result<Vec<ArtistSummary>> {
+        self.run(self.app.list_artist_summaries()).map(convert)
     }
 
     pub fn get_artist(&self, id: String) -> Result<ArtistDetails> {

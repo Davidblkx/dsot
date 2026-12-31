@@ -4,10 +4,11 @@ use music_brainz::entities as mb;
 use music_brainz::model::artist::ArtistCredit;
 use music_brainz::model::release::ReleaseMedia;
 
-use super::text::{normalize, present};
+use super::text::{normalize, other_names, present};
 use super::{
-    CatalogArtist, CatalogProvider, CatalogRecording, CatalogRelease, CatalogReleaseGroup,
-    CatalogReleaseSummary, CatalogSearchQuery, CatalogTrack, MUSICBRAINZ,
+    CatalogArtist, CatalogArtistDetails, CatalogArtistQuery, CatalogArtistSummary, CatalogProvider,
+    CatalogRecording, CatalogRelease, CatalogReleaseGroup, CatalogReleaseSummary,
+    CatalogSearchQuery, CatalogTrack, MUSICBRAINZ,
 };
 use crate::error::{DsotError, Result};
 use crate::files::BoxFuture;
@@ -43,25 +44,71 @@ impl CatalogProvider for MusicBrainzCatalogProvider {
     fn lookup_release<'a>(&'a self, external_id: &'a str) -> BoxFuture<'a, Result<CatalogRelease>> {
         Box::pin(async move { convert(self.0.release(external_id.parse()?).await?) })
     }
+
+    fn search_artists<'a>(
+        &'a self,
+        query: &'a CatalogArtistQuery,
+    ) -> BoxFuture<'a, Result<Vec<CatalogArtistSummary>>> {
+        Box::pin(async move {
+            let words = lucene_words(&query.name);
+            let text = format!("artist:{words} OR alias:{words}");
+            let mut search = mb::artist::ArtistSearch::for_query(&text);
+            search.limit = query.limit.clamp(1, 100);
+            let found = search.execute().await?.artists.into_iter();
+            found.map(artist_summary).collect()
+        })
+    }
+
+    fn lookup_artist<'a>(
+        &'a self,
+        external_id: &'a str,
+    ) -> BoxFuture<'a, Result<CatalogArtistDetails>> {
+        Box::pin(async move { artist_details(self.0.artist(external_id.parse()?).await?) })
+    }
 }
 
 /// Matches any of the words, so extra ones such as "(Deluxe Edition)" only
 /// make a result less relevant. Normalized text has no special characters.
 fn lucene_query(query: &CatalogSearchQuery) -> String {
-    let words = |text: &str| {
-        let words = normalize(text);
-        let is_plain = words.chars().all(|c| c.is_alphanumeric() || c == ' ');
-        if is_plain && !words.is_empty() {
-            return format!("({words})");
-        }
-        let quoted: String = words.chars().filter(|c| !matches!(c, '"' | '\\')).collect();
-        format!("\"{quoted}\"")
-    };
-    let album = format!("release:{}", words(&query.album));
+    let album = format!("release:{}", lucene_words(&query.album));
     match &query.artist {
-        Some(artist) => format!("{album} AND artist:{}", words(artist)),
+        Some(artist) => format!("{album} AND artist:{}", lucene_words(artist)),
         None => album,
     }
+}
+
+fn lucene_words(text: &str) -> String {
+    let words = normalize(text);
+    let is_plain = words.chars().all(|c| c.is_alphanumeric() || c == ' ');
+    if is_plain && !words.is_empty() {
+        return format!("({words})");
+    }
+    let quoted: String = words.chars().filter(|c| !matches!(c, '"' | '\\')).collect();
+    format!("\"{quoted}\"")
+}
+
+fn artist_summary(artist: mb::Artist) -> Result<CatalogArtistSummary> {
+    Ok(CatalogArtistSummary {
+        provider: MUSICBRAINZ.to_string(),
+        mbid: Some(artist.id.parse()?),
+        external_id: artist.id,
+        name: artist.name,
+        sort_name: present(artist.sort_name),
+        disambiguation: present(artist.disambiguation),
+    })
+}
+
+fn artist_details(artist: mb::Artist) -> Result<CatalogArtistDetails> {
+    let aliases = artist.aliases.unwrap_or_default().into_iter();
+    Ok(CatalogArtistDetails {
+        provider: MUSICBRAINZ.to_string(),
+        mbid: Some(artist.id.parse()?),
+        external_id: artist.id,
+        aliases: other_names(&artist.name, aliases.map(|alias| alias.name)),
+        name: artist.name,
+        sort_name: present(artist.sort_name),
+        disambiguation: present(artist.disambiguation),
+    })
 }
 
 fn summary(release: mb::Release) -> CatalogReleaseSummary {

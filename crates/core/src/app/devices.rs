@@ -3,10 +3,13 @@
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::{App, optional};
+use super::{App, TaskKind, optional, tasks};
 use crate::error::{DsotError, Result};
 use crate::model::PairedDevice;
-use crate::network::{DsotNode, NetworkSyncReport, PairingTicket, SyncOutcome};
+use crate::network::{DsotNode, EndpointAddr, NetworkSyncReport, PairingTicket, SyncOutcome};
+
+/// Title of a sync with the whole network.
+pub(super) const ALL_DEVICES: &str = "Sync with all devices";
 
 /// This device.
 #[derive(Debug, Clone, Serialize)]
@@ -97,10 +100,11 @@ impl App {
         };
         let _syncing = self.0.syncing.lock().await;
         let device = node.pair(&ticket, replace).await?;
-        let sync = node
-            .sync_device(device.clone(), Some(ticket.endpoint_addr()))
+        let report = self
+            .sync_one(&node, device.clone(), Some(ticket.endpoint_addr()))
             .await?;
-        self.0.mirror.wake();
+        let sync = report.outcomes.into_iter().next();
+        let sync = sync.ok_or_else(tasks::not_started)?;
         Ok(PairReport { device, sync })
     }
 
@@ -125,18 +129,43 @@ impl App {
         let find = self.library(move |library| library.find_peer(&own, &target));
         let device = find.await?;
         let _syncing = self.0.syncing.lock().await;
-        let mut report = NetworkSyncReport::default();
-        report.add(node.sync_device(device, None).await?);
+        self.sync_one(&node, device, None).await
+    }
+
+    async fn sync_one(
+        &self,
+        node: &DsotNode,
+        device: PairedDevice,
+        addr: Option<EndpointAddr>,
+    ) -> Result<NetworkSyncReport> {
+        let title = format!("Sync with {}", device.name);
+        let task = self.0.tasks.start(TaskKind::Sync, title);
+        let progress = task.progress().clone();
+        progress.set_total(1);
+        let outcome = node.sync_device_watched(device, addr, &progress).await;
+        let result = outcome.map(|outcome| {
+            let mut report = NetworkSyncReport::default();
+            report.add(outcome);
+            report.stopped = progress.is_cancelled();
+            report
+        });
+        task.settle_sync(&result);
         self.0.mirror.wake();
-        Ok(report)
+        result
     }
 
     /// Catch up with the device seen last, then exchange news with the others.
     pub async fn sync_network(&self) -> Result<NetworkSyncReport> {
         let node = self.online_node().await?;
-        let _syncing = self.0.syncing.lock().await;
-        let report = node.sync_network(None).await?;
+        let task = self.0.tasks.start(TaskKind::Sync, ALL_DEVICES);
+        let progress = task.progress().clone();
+        let _syncing = tokio::select! {
+            guard = self.0.syncing.lock() => guard,
+            () = progress.cancelled() => return Err(tasks::not_started()),
+        };
+        let result = node.sync_network_watched(None, &progress).await;
+        task.settle_sync(&result);
         self.0.mirror.wake();
-        Ok(report)
+        result
     }
 }

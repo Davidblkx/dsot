@@ -1,6 +1,7 @@
 //! Requests to the router, without a network.
 
 mod api;
+mod artists;
 mod auth;
 #[allow(dead_code, reason = "shared with the tests of the core")]
 #[path = "../../../../crates/core/tests/common/catalog.rs"]
@@ -51,7 +52,11 @@ impl Server {
             ..Default::default()
         };
         let trust = release(1, "Low", "Trust", &[&["Amazing Grace"]]);
-        let catalogs = chain(&[&FakeCatalog::with([trust])]);
+        let catalogs = FakeCatalog {
+            artists: vec![catalog::acdc()],
+            ..FakeCatalog::with([trust])
+        };
+        let catalogs = chain(&[&catalogs]);
         let app = App::open_with_catalogs(sources, catalogs).unwrap();
         let auth = AuthState::new(&dir.path().join("data"));
         let router = build_router(AppState::new(app.clone(), auth));

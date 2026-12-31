@@ -21,6 +21,7 @@ use crate::error::{DsotError, Result};
 use crate::files::ScanError;
 use crate::files::local::LocalStorage;
 use crate::files::volume::blocking;
+use crate::progress::Progress;
 
 /// Releases suggested for an album in the inbox, and how many of them can be
 /// from the same catalog.
@@ -89,6 +90,8 @@ pub struct ImportReport {
     pub inbox: Vec<InboxRoutedAlbum>,
     /// Files that could not be read at all.
     pub errors: Vec<ScanError>,
+    /// Ended early, because it was cancelled.
+    pub stopped: bool,
 }
 
 /// Import every album below `source_dir` into a managed volume. Without any
@@ -98,6 +101,17 @@ pub async fn import_directory(
     source_dir: &Path,
     catalogs: Option<&ProviderChain>,
     options: &ImportOptions,
+) -> Result<ImportReport> {
+    import_directory_watched(storage, source_dir, catalogs, options, &Progress::default()).await
+}
+
+/// Like [`import_directory`]. Counts albums, and stops in between.
+pub async fn import_directory_watched(
+    storage: &LocalStorage,
+    source_dir: &Path,
+    catalogs: Option<&ProviderChain>,
+    options: &ImportOptions,
+    progress: &Progress,
 ) -> Result<ImportReport> {
     let target = prepare_target(storage, source_dir, options)?;
     check_source(&target)?;
@@ -110,21 +124,25 @@ pub async fn import_directory(
         errors: found.errors,
         ..Default::default()
     };
+    progress.set_total(found.groups.len());
     if let Catalogs::Release(provider, id) = &catalogs {
+        progress.set_total(1);
         let (group, origins, source) =
             named_release(&target.source, found.groups, *provider, id).await?;
         let album = commit(&target, group, origins, source).await?;
         report.imported.push(album);
+        progress.advance();
         return Ok(report);
     }
     for group in found.groups {
-        let source = match &catalogs {
-            Catalogs::Chain(chain) => {
-                let decision =
-                    match_album_group_in_chain(&group, chain, options.min_confidence).await;
-                route(&group, decision, options.min_confidence)
+        progress.set_detail(&group.album_hint);
+        let source = tokio::select! {
+            biased;
+            () = progress.cancelled() => {
+                report.stopped = true;
+                break;
             }
-            _ => Ok(Source::Tags),
+            source = choose_source(&group, &catalogs, options.min_confidence) => source,
         };
         match source {
             Ok(source) => {
@@ -139,7 +157,13 @@ pub async fn import_directory(
                 report.inbox.push(routed);
             }
         }
+        progress.advance();
     }
+    progress.set_detail(format!(
+        "{} imported, {} in the inbox",
+        report.imported.len(),
+        report.inbox.len()
+    ));
     Ok(report)
 }
 
@@ -192,6 +216,19 @@ async fn commit(
         Ok(album)
     })
     .await
+}
+
+/// Find out what an album is, without changing anything.
+async fn choose_source(
+    group: &AlbumGroup,
+    catalogs: &Catalogs<'_>,
+    min_confidence: f32,
+) -> std::result::Result<Source, InboxRoutedAlbum> {
+    let Catalogs::Chain(chain) = catalogs else {
+        return Ok(Source::Tags);
+    };
+    let decision = match_album_group_in_chain(group, chain, min_confidence).await;
+    route(group, decision, min_confidence)
 }
 
 /// Turn a decision into an import, or into the reason why there is none.

@@ -11,6 +11,8 @@ If you already have an organized music folder and want DSOT to index it without 
 
 DSOT reads embedded audio tags with `lofty`, hashes each file with BLAKE3, and links it into your catalog.
 
+While it runs, the [Activity](./artists-and-activity.md#activity) button shows how far it is and lets you cancel it. The same goes for imports and organizing.
+
 ## 2. Automatic Album Import (`dsot file import`)
 
 When you download or rip new albums into a staging folder (e.g., `~/Downloads`), DSOT can group files into albums, look them up across your configured catalog providers (**Deezer → MusicBrainz → Discogs**), and import them cleanly into a managed volume:

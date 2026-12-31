@@ -12,6 +12,7 @@ use super::{
     Hello, PROTOCOL_VERSION, SyncChannel, SyncError, SyncMessage, SyncProtocolError, SyncStats,
 };
 use crate::error::Result;
+use crate::progress::Progress;
 use crate::storage::{DsotStore, SharedStore};
 
 const DEFAULT_BATCH_SIZE: u32 = 500;
@@ -24,6 +25,8 @@ pub struct SyncSession {
     batch_size: u32,
     /// The library that both devices agreed on.
     library_id: Option<Uuid>,
+    /// Who wants to know what is exchanged, and the name of the peer.
+    watcher: Option<(String, Progress)>,
 }
 
 impl SyncSession {
@@ -32,6 +35,21 @@ impl SyncSession {
             store,
             batch_size: DEFAULT_BATCH_SIZE,
             library_id: None,
+            watcher: None,
+        }
+    }
+
+    /// Describe the progress of [`Self::initiate`].
+    #[must_use]
+    pub fn watched(mut self, peer: &str, progress: &Progress) -> Self {
+        self.watcher = Some((peer.to_string(), progress.clone()));
+        self
+    }
+
+    fn describe(&self, stats: &SyncStats) {
+        if let Some((peer, progress)) = &self.watcher {
+            let (sent, received) = (stats.cells_sent, stats.cells_received);
+            progress.set_detail(format!("{peer} — {sent} changes sent, {received} received"));
         }
     }
 

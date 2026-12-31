@@ -4,9 +4,10 @@ use n0_future::{BufferedStreamExt, StreamExt};
 use serde::Serialize;
 
 use super::{DsotNode, EndpointAddr};
-use crate::error::Result;
+use crate::error::{DsotError, Result};
 use crate::model::PairedDevice;
-use crate::sync::SyncStats;
+use crate::progress::Progress;
+use crate::sync::{SyncSession, SyncStats};
 
 /// Devices synced with at the same time, once this one is up to date.
 const CONCURRENT_SYNCS: usize = 4;
@@ -27,6 +28,8 @@ pub struct NetworkSyncReport {
     pub cells_sent: u64,
     pub cells_received: u64,
     pub outcomes: Vec<SyncOutcome>,
+    /// Ended early, because it was cancelled.
+    pub stopped: bool,
 }
 
 impl NetworkSyncReport {
@@ -62,11 +65,30 @@ impl DsotNode {
         device: PairedDevice,
         addr: Option<EndpointAddr>,
     ) -> Result<SyncOutcome> {
+        self.sync_device_watched(device, addr, &Progress::default())
+            .await
+    }
+
+    /// Like [`Self::sync_device`]. The session is dropped when cancelled, which
+    /// keeps all changes that were exchanged until then.
+    pub async fn sync_device_watched(
+        &self,
+        device: PairedDevice,
+        addr: Option<EndpointAddr>,
+        progress: &Progress,
+    ) -> Result<SyncOutcome> {
         let synced = async {
             let addr = addr.map_or_else(|| device.endpoint_addr(), Ok)?;
-            self.sync_with(addr).await
+            let session = SyncSession::new(self.store.clone()).watched(&device.name, progress);
+            self.run_session(addr, session).await
         };
-        let (stats, error) = match synced.await {
+        let synced = tokio::select! {
+            biased;
+            () = progress.cancelled() => Err(DsotError::Aborted("it was cancelled".to_string())),
+            result = synced => result,
+        };
+        progress.advance();
+        let (stats, error) = match synced {
             Ok(stats) => {
                 self.mark_seen(&device.endpoint_id).await?;
                 (Some(stats), None)
@@ -83,21 +105,40 @@ impl DsotNode {
     /// Sync with every paired device but `except`: first catch up with the one
     /// seen last that can be reached, then exchange what the others lack.
     pub async fn sync_network(&self, except: Option<&str>) -> Result<NetworkSyncReport> {
+        self.sync_network_watched(except, &Progress::default())
+            .await
+    }
+
+    /// Like [`Self::sync_network`]. Counts devices.
+    pub async fn sync_network_watched(
+        &self,
+        except: Option<&str>,
+        progress: &Progress,
+    ) -> Result<NetworkSyncReport> {
         let mut peers = self.freshest_peers().await?;
         peers.retain(|peer| Some(peer.endpoint_id.as_str()) != except);
+        progress.set_total(peers.len());
         let mut peers = peers.into_iter();
         let mut report = NetworkSyncReport::default();
         for peer in peers.by_ref() {
-            report.add(self.sync_device(peer, None).await?);
-            if report.peers_synced > 0 {
+            report.add(self.sync_device_watched(peer, None, progress).await?);
+            report.stopped = progress.is_cancelled();
+            if report.peers_synced > 0 || report.stopped {
                 break;
             }
         }
+        if report.stopped {
+            return Ok(report);
+        }
         let mut others = n0_future::stream::iter(peers)
-            .map(|peer| self.sync_device(peer, None))
+            .map(|peer| self.sync_device_watched(peer, None, progress))
             .buffered_unordered(CONCURRENT_SYNCS);
         while let Some(outcome) = others.next().await {
             report.add(outcome?);
+            if progress.is_cancelled() {
+                report.stopped = true;
+                break;
+            }
         }
         Ok(report)
     }

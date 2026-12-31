@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use super::{ConfigLoadOptions, ConfigLoadResult, ConfigWarning, DEFAULT_CONFIG_TEMPLATE, load};
 use crate::error::{DsotError, Result};
+use crate::permissions::allow_permission_refusal;
 use document::Document;
 pub use patch::{
     CatalogPatch, ConfigPatch, DeezerPatch, DevicePatch, DiscogsPatch, GitHubPatch, HttpPatch,
@@ -95,7 +96,8 @@ fn problems(path: &Path) -> Result<Vec<ConfigWarning>> {
 }
 
 /// Replace a file atomically if `check` accepts the new one. Permissions are
-/// kept, and new files are private: the file may hold credentials.
+/// kept if the file system allows it, and new files are private: the file may
+/// hold credentials.
 pub(crate) fn replace_file(
     path: &Path,
     content: &str,
@@ -113,7 +115,10 @@ pub(crate) fn replace_file(
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         let mut file = options.open(&temp)?;
         match fs::metadata(path) {
-            Ok(metadata) => file.set_permissions(metadata.permissions())?,
+            Ok(metadata) => {
+                let copied = file.set_permissions(metadata.permissions());
+                allow_permission_refusal(path, copied)?;
+            }
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => return Err(error),
         }

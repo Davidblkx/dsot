@@ -67,21 +67,31 @@ private fun SearchForm(model: CatalogViewModel, providers: List<CatalogProvider>
         keyboardActions = search,
         singleLine = true,
     )
+    ProviderChips(providers, form.provider) { name -> model.edit { it.copy(provider = name) } }
+    for (provider in providers) {
+        provider.reason?.let { Muted("${providerName(provider.name)}: $it") }
+    }
+    Button(model::search, enabled = !busy && form.title.isNotBlank()) { Text("Search") }
+}
+
+/** `null` stands for all of them. */
+@Composable
+internal fun ProviderChips(
+    providers: List<CatalogProvider>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+) {
     Wrapping {
-        FilterChip(form.provider == null, { model.edit { it.copy(provider = null) } }, { Text("All") })
+        FilterChip(selected == null, { onSelect(null) }, { Text("All") })
         for (provider in providers) {
             FilterChip(
-                form.provider == provider.name,
-                { model.edit { it.copy(provider = provider.name) } },
+                selected == provider.name,
+                { onSelect(provider.name) },
                 { Text(providerName(provider.name)) },
                 enabled = provider.available,
             )
         }
     }
-    for (provider in providers) {
-        provider.reason?.let { Muted("${providerName(provider.name)}: $it") }
-    }
-    Button(model::search, enabled = !busy && form.title.isNotBlank()) { Text("Search") }
 }
 
 @Composable

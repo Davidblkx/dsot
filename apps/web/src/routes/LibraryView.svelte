@@ -1,7 +1,8 @@
 <script lang="ts">
   import ArtistForm from '../components/ArtistForm.svelte'
+  import Icon from '../components/Icon.svelte'
   import Loading from '../components/Loading.svelte'
-  import type { Artist } from '../lib/client'
+  import type { ArtistSummary } from '../lib/client'
   import { useClient } from '../lib/context'
   import { plural } from '../lib/format'
   import { Loader } from '../lib/loader.svelte'
@@ -12,10 +13,16 @@
   let filter = $state('')
   let order = $state<'sort' | 'name'>('sort')
   let adding = $state(false)
+  let view = $state(localStorage.getItem('dsot.library.view') === 'grid' ? 'grid' : 'list')
 
-  function shown(all: Artist[]): Artist[] {
+  function show(kind: 'list' | 'grid') {
+    view = kind
+    localStorage.setItem('dsot.library.view', kind)
+  }
+
+  function shown(all: ArtistSummary[]): ArtistSummary[] {
     const wanted = filter.trim().toLowerCase()
-    const key = (artist: Artist) => (order === 'sort' && artist.sort_name) || artist.name
+    const key = (artist: ArtistSummary) => (order === 'sort' && artist.sort_name) || artist.name
     return all
       .filter((artist) => `${artist.name} ${artist.sort_name ?? ''}`.toLowerCase().includes(wanted))
       .sort((a, b) => key(a).localeCompare(key(b)))
@@ -24,7 +31,10 @@
 
 <div class="row between">
   <h1>Library</h1>
-  <button class="button primary" onclick={() => (adding = true)}>Add artist</button>
+  <div class="row">
+    <a class="button" href="/artists/aggregate">Merge & enrich</a>
+    <button class="button primary" onclick={() => (adding = true)}>Add artist</button>
+  </div>
 </div>
 <Loading of={artists}>
   {#snippet children(all)}
@@ -47,15 +57,40 @@
             <option value="name">name</option>
           </select>
         </label>
+        <div class="row" role="group" aria-label="View">
+          <button
+            class="button small"
+            aria-pressed={view === 'list'}
+            onclick={() => show('list')}
+            aria-label="List"
+            title="List"
+          >
+            <Icon name="list" />
+          </button>
+          <button
+            class="button small"
+            aria-pressed={view === 'grid'}
+            onclick={() => show('grid')}
+            aria-label="Grid"
+            title="Grid"
+          >
+            <Icon name="grid" />
+          </button>
+        </div>
         <span class="muted">{plural(all.length, 'artist')}</span>
       </div>
-      <ul class="list">
+      <ul class={view}>
         {#each shown(all) as artist (artist.id)}
           <li>
-            <a class="item" href="/artists/{artist.id}">
-              {artist.name}
-              {#if artist.disambiguation}
-                <span class="muted small">{artist.disambiguation}</span>
+            <a class={view === 'grid' ? 'card' : 'item'} href="/artists/{artist.id}">
+              {#if view === 'grid'}
+                <strong>{artist.name}</strong>
+                <span class="muted small">{plural(artist.release_count, 'release')}</span>
+              {:else}
+                {artist.name}
+                {#if artist.disambiguation}
+                  <span class="muted small">{artist.disambiguation}</span>
+                {/if}
               {/if}
             </a>
           </li>
@@ -72,3 +107,32 @@
     onsaved={(artist) => router.go(`/artists/${artist.id}`)}
   />
 {/if}
+
+<style>
+  /* Goes into a line of its own on phones. */
+  input.grow {
+    min-width: 180px;
+  }
+
+  [aria-pressed='true'] {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+    gap: var(--space-4);
+  }
+
+  .grid .card {
+    height: 100%;
+    gap: var(--space-1);
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .grid .card:hover {
+    border-color: var(--color-accent);
+  }
+</style>

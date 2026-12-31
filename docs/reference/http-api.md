@@ -44,7 +44,10 @@ Every error returns a consistent JSON envelope:
 | Method & Path | Description |
 | --- | --- |
 | `GET /api/v1/search?q=...` | Full-text FTS5 search across the catalog |
-| `GET`, `POST /api/v1/artists` | List / create artists |
+| `GET`, `POST /api/v1/artists` | List (each with its `release_count`) / create artists |
+| `GET /api/v1/artists/duplicates` | Groups of artists that may be the same: `[{ "key": "...", "artists": [...] }]`, the most likely one to stay first |
+| `POST /api/v1/artists/merge` | Turn artists into one (`{ "target_id": "...", "source_ids": ["..."] }`); audio files are not modified |
+| `POST /api/v1/artists/{id}/enrich` | Change an artist and remember where the data is from: `name`, `sort_name`, `disambiguation`, `mbid`, `add_aliases`, `external_id` (`{ "provider": "deezer", "external_id": "115" }`), all optional |
 | `GET`, `PATCH`, `DELETE /api/v1/artists/{id}` | Read / update / delete an artist |
 | `POST /api/v1/artists/{id}/aliases` | Add an alias to an artist |
 | `GET`, `POST /api/v1/release-groups` | List / create release groups |
@@ -62,6 +65,8 @@ Every error returns a consistent JSON envelope:
 | --- | --- |
 | `GET /api/v1/catalog/providers` | Configured providers and readiness |
 | `GET /api/v1/catalog/search?q=...&artist=...&provider=...` | Search releases across providers |
+| `GET /api/v1/catalog/artists/search?q=...&provider=...&limit=...` | Search artists; `results` are what was found, and `errors` the providers that did not answer |
+| `GET /api/v1/catalog/artists/{provider}/{external_id}` | Everything a provider knows about an artist |
 | `POST /api/v1/catalog/import` | Import a release (`{ "release_ref": "deezer:302127" }`) |
 | `GET`, `POST /api/v1/inbox` | List (optional `?status=`) / create inbox items |
 | `POST /api/v1/inbox/{id}/resolve` | Resolve an inbox item |
@@ -106,6 +111,16 @@ If this device already has a library, pairing without `"replace": true` changes 
   }
 }
 ```
+
+### Tasks
+
+| Method & Path | Description |
+| --- | --- |
+| `GET /api/v1/tasks` | Running [tasks](../guide/artists-and-activity.md#activity), then the finished ones since the start: `id`, `kind` (`sync`, `scan`, `mirror`, `import`, `organize`), `title`, `status` (`running`, `completed`, `failed`, `cancelled`), `completed`, `total` (`null` if not known), `unit`, `detail`, `bytes_transferred`, `cancellable`, `started_at_ms`, `finished_at_ms`, `error` |
+| `POST /api/v1/tasks/{id}/cancel` | Stop a task; answers `{ "cancelled": false }` if it is not running any more |
+| `POST /api/v1/tasks/clear` | Forget finished tasks (`{ "cleared": 3 }`) |
+
+The request that started a task still answers when it is done. The report of a cancelled scan, import, organize run, or sync has `"stopped": true`.
 
 ### Issue Reporting
 
