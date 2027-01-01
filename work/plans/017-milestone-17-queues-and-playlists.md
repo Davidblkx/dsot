@@ -7,7 +7,7 @@
   - [ADR 008: Audio Playback Architecture](../../docs/adr/008-audio-playback.md)
   - [ADR 001: Sync and Schema Evolution](../../docs/adr/001-sync-and-schema-evolution.md)
 - **Notes:**
-  - [work/thoughts/queues_and_playlists.md](../thoughts/queues_and_playlists.md) *(delete once implemented)*
+  - `work/thoughts/queues_and_playlists.md` *(deleted, as it is implemented)*
 
 ## Goal
 

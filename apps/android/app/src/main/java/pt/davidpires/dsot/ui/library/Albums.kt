@@ -8,7 +8,7 @@ import pt.davidpires.dsot.ui.common.plural
 
 /** What the library can show: a kind and an id as one text, which survives rotating. */
 enum class LibraryKind {
-    Artist, Album, Release, Composer;
+    Artist, Album, Release, Composer, Playlist;
 
     fun key(id: String) = "$name:$id"
 }

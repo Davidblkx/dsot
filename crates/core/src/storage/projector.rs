@@ -45,6 +45,9 @@ pub enum ColumnKind {
     U32,
     U64,
     I64,
+    Bool,
+    /// Without infinity, which has no place in an order.
+    Real,
 }
 
 impl ColumnKind {
@@ -65,6 +68,8 @@ impl ColumnKind {
             (Self::U32, CellValue::Int(n)) => u32::try_from(*n).ok().map(|_| Value::Integer(*n)),
             (Self::U64, CellValue::Int(n)) => u64::try_from(*n).ok().map(|_| Value::Integer(*n)),
             (Self::I64, CellValue::Int(n)) => Some(Value::Integer(*n)),
+            (Self::Bool, CellValue::Int(n @ 0..=1)) => Some(Value::Integer(*n)),
+            (Self::Real, CellValue::Real(x)) if x.is_finite() => Some(Value::Real(*x)),
             _ => None,
         }
     }

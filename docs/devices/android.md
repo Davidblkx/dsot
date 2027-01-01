@@ -45,11 +45,11 @@ Under **Settings → Device & Logging**, you can enable file logging (`<filesDir
 
 ## Android Auto
 
-DSOT registers a Media3 `MediaLibraryService` so your car head unit can **browse Artists and Albums, run full-text Search, and play tracks** directly from your local DSOT library.
+DSOT registers a Media3 `MediaLibraryService` so your car head unit can **browse Artists and Albums, run full-text Search, and play tracks, Playlists and Queues** directly from your local DSOT library.
 
 - Albums open their [default edition](../guide/albums-and-composers.md#the-default-edition). Without one, each edition is listed.
 - Only DSOT itself, Android Auto, Android Automotive, and trusted system media controllers are allowed to connect.
-- Choosing a track plays it, one at a time. Tracks without an audio file are not listed. See [Playing Music](../guide/playback.md).
+- Choosing a track plays its album from there on. A playlist or a saved queue, also one of another device, plays with one touch. Tracks without an audio file are not listed. See [Playing Music](../guide/playback.md).
 - "Play … on DSOT" by voice is not supported yet.
 
 ### Testing with the Android Auto Desktop Head Unit (DHU)

@@ -10,6 +10,7 @@ mod extract;
 mod github;
 mod http;
 mod loader;
+mod playback;
 mod storage;
 mod template;
 
@@ -25,6 +26,7 @@ pub use edit::{ConfigEditor, ConfigPatch};
 pub use github::{DEFAULT_GITHUB_REPO, GitHubConfig, parse_github_repo};
 pub use http::HttpConfig;
 pub use loader::{ConfigLoadOptions, default_config_path, load};
+pub use playback::PlaybackConfig;
 pub use storage::{
     CACHE_VOLUME, DEFAULT_LAYOUT, DEFAULT_VOLUME, LocalVolumeConfig, MAX_MIRROR_CONCURRENT,
     PEERS_NAME, S3BackendConfig, Secret, StorageConfig, StorageMode, default_volume_path,
@@ -43,6 +45,7 @@ pub struct DsotConfig {
     pub storage: StorageConfig,
     pub http: HttpConfig,
     pub github: GitHubConfig,
+    pub playback: PlaybackConfig,
     #[serde(skip)]
     raw: RawTree,
 }

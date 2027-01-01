@@ -41,3 +41,4 @@
   - [ADR 007: Multi-Binary Architecture & HTTP Auth](./adr/007-multi-binary-architecture-http-api-and-auth.md)
   - [ADR 008: Audio Playback Architecture](./adr/008-audio-playback.md)
   - [ADR 009: Album-First Library Model](./adr/009-album-first-library-model.md)
+  - [ADR 010: Persistent Queues & Playlists](./adr/010-queues-and-playlists.md)

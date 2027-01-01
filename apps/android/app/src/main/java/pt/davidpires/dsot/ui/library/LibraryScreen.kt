@@ -20,7 +20,12 @@ import pt.davidpires.dsot.data.LibraryTab
 import pt.davidpires.dsot.ui.common.ListDetail
 import pt.davidpires.dsot.ui.common.Load
 import pt.davidpires.dsot.ui.common.Loaded
+import pt.davidpires.dsot.ui.common.LocalOpenQueues
 import pt.davidpires.dsot.ui.common.Screen
+import pt.davidpires.dsot.ui.playlist.PlaylistDialog
+import pt.davidpires.dsot.ui.playlist.PlaylistForm
+import pt.davidpires.dsot.ui.playlist.PlaylistPane
+import pt.davidpires.dsot.ui.playlist.PlaylistViewModel
 import pt.davidpires.dsot.ui.theme.DsotIcons
 
 @Composable
@@ -50,27 +55,34 @@ private fun Library(
 ) {
     val albums = viewModel { AlbumViewModel(services.repository) }
     val composers = viewModel { ComposerViewModel(services.repository) }
-    val messages = remember(model, albums, composers) {
-        merge(model.messages, albums.messages, composers.messages)
+    val playlists = viewModel { PlaylistViewModel(services.repository) }
+    val messages = remember(model, albums, composers, playlists) {
+        merge(model.messages, albums.messages, composers.messages, playlists.messages)
     }
     val appearance by services.appearance.appearance.collectAsStateWithLifecycle()
     val tab = appearance.libraryTab
     Screen(
         title = "Library",
         messages = messages,
-        actions = { IconButton(merge) { Icon(DsotIcons.Merge, "Merge & enrich") } },
-        button = { AddButton(model, tab) },
+        actions = {
+            LocalOpenQueues.current?.let { open ->
+                IconButton(open) { Icon(DsotIcons.Queue, "Queues") }
+            }
+            IconButton(merge) { Icon(DsotIcons.Merge, "Merge & enrich") }
+        },
+        button = { AddButton(model, playlists, tab) },
     ) {
         ListDetail(
             nothing = when (tab) {
                 LibraryTab.Artists -> "Choose an artist."
                 LibraryTab.Albums -> "Choose an album."
                 LibraryTab.Composers -> "Choose a composer."
+                LibraryTab.Playlists -> "Choose a playlist."
             },
             hasHistory = true,
             list = { selected, open ->
                 LaunchedEffect(model) { model.opened.collect(open) }
-                LibraryList(model, services.appearance, selected, open)
+                LibraryList(model, playlists, services.appearance, selected, open)
             },
             detail = { key, open, close ->
                 val (kind, id) = parseKey(key) ?: return@ListDetail
@@ -82,6 +94,7 @@ private fun Library(
                     LibraryKind.Album -> AlbumPane(albums, id, open)
                     LibraryKind.Release -> ReleasePane(services, albums, id, open, close)
                     LibraryKind.Composer -> ComposerPane(composers, id, open, close)
+                    LibraryKind.Playlist -> PlaylistPane(playlists, id, open, close)
                 }
             },
         )
@@ -90,20 +103,28 @@ private fun Library(
 
 /** Albums come with their releases, from the catalog or from files. */
 @Composable
-private fun AddButton(model: LibraryViewModel, tab: LibraryTab) {
+private fun AddButton(model: LibraryViewModel, playlists: PlaylistViewModel, tab: LibraryTab) {
     var creating by rememberSaveable { mutableStateOf(false) }
     if (tab == LibraryTab.Albums) return
-    val isArtist = tab == LibraryTab.Artists
-    val label = if (isArtist) "Add artist" else "Add composer"
+    val label = when (tab) {
+        LibraryTab.Artists -> "Add artist"
+        LibraryTab.Playlists -> "New playlist"
+        else -> "Add composer"
+    }
     ExtendedFloatingActionButton(
         text = { Text(label) },
         // The text is hidden from screen readers.
         icon = { Icon(DsotIcons.Add, label) },
         onClick = { creating = true },
     )
-    if (creating) {
-        PersonDialog(label, PersonForm(), { creating = false }) {
-            if (isArtist) model.create(it) else model.createComposer(it)
+    val close = { creating = false }
+    if (creating && tab == LibraryTab.Playlists) {
+        PlaylistDialog(label, PlaylistForm(), close) { form ->
+            playlists.create(form) { model.open(LibraryKind.Playlist.key(it)) }
+        }
+    } else if (creating) {
+        PersonDialog(label, PersonForm(), close) {
+            if (tab == LibraryTab.Artists) model.create(it) else model.createComposer(it)
         }
     }
 }

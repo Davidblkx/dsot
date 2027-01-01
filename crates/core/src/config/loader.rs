@@ -8,8 +8,8 @@ use bakunin_config::{BakuninConfig, BakuninError, Value};
 
 use super::{
     CatalogConfig, ConfigLoadResult, ConfigWarning, DeviceConfig, DsotConfig, GitHubConfig,
-    HttpConfig, LogConfig, MusicBrainzConfig, NetworkConfig, RawTree, StorageConfig, catalog, env,
-    extract, github, http, storage,
+    HttpConfig, LogConfig, MusicBrainzConfig, NetworkConfig, PlaybackConfig, RawTree,
+    StorageConfig, catalog, env, extract, github, http, playback, storage,
 };
 use crate::error::{DsotError, Result};
 
@@ -135,6 +135,7 @@ fn defaults(options: &ConfigLoadOptions) -> DsotConfig {
         storage: StorageConfig::default(),
         http: HttpConfig::default(),
         github: GitHubConfig::default(),
+        playback: PlaybackConfig::default(),
         raw: RawTree(Value::new_map()),
     }
 }
@@ -182,6 +183,7 @@ fn default_tree(config: &DsotConfig) -> Value {
         ("storage", storage::default_tree(&config.storage)),
         ("http", http::default_tree(&config.http)),
         ("github", github::default_tree(&config.github)),
+        ("playback", playback::default_tree(&config.playback)),
     ])
 }
 

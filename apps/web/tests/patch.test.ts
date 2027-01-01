@@ -81,6 +81,14 @@ test('automatic syncs are configured', () => {
   })
 })
 
+test('the limits for queues are configured', () => {
+  const patch = patchAfter((c) => {
+    c.playback.queue_prune_min_duration_secs = 0
+    c.playback.queue_max_saved = 7
+  })
+  expect(patch).toEqual({ playback: { queue_prune_min_duration_secs: 0, queue_max_saved: 7 } })
+})
+
 test('mirroring is configured', () => {
   const patch = patchAfter((c) => {
     c.storage.mirror_max_concurrent = 2

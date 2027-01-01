@@ -7,6 +7,7 @@
   import General from '../components/settings/General.svelte'
   import GitHub from '../components/settings/GitHub.svelte'
   import Network from '../components/settings/Network.svelte'
+  import Playback from '../components/settings/Playback.svelte'
   import RemoteServer from '../components/settings/RemoteServer.svelte'
   import Server from '../components/settings/Server.svelte'
   import Updates from '../components/settings/Updates.svelte'
@@ -22,6 +23,7 @@
     'Network',
     'Catalogs',
     'Storage',
+    'Playback',
     'Server',
     'GitHub',
     'Appearance',
@@ -116,6 +118,8 @@
           <Catalogs bind:config={form} />
         {:else if tab === 'Storage'}
           <Volumes bind:config={form} saved={saved.config} />
+        {:else if tab === 'Playback'}
+          <Playback bind:config={form} />
         {:else if tab === 'GitHub'}
           <GitHub bind:config={form} />
         {:else}

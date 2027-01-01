@@ -3,7 +3,7 @@
 use super::document::{Document, Section};
 use super::patch::{
     CatalogPatch, ConfigPatch, GitHubPatch, HttpPatch, LocalVolumePatch, NetworkPatch,
-    S3BackendPatch, StoragePatch,
+    PlaybackPatch, S3BackendPatch, StoragePatch,
 };
 use crate::error::{DsotError, Result};
 
@@ -40,6 +40,9 @@ pub(super) fn apply(document: &mut Document, patch: &ConfigPatch) -> Result<()> 
     if let Some(github) = &patch.github {
         apply_github(&mut document.section(&["github"])?, github)?;
     }
+    if let Some(playback) = &patch.playback {
+        apply_playback(&mut document.section(&["playback"])?, playback)?;
+    }
     Ok(())
 }
 
@@ -71,6 +74,14 @@ fn apply_github(section: &mut Section<'_>, patch: &GitHubPatch) -> Result<()> {
     section.set("repo", patch.repo.as_ref())?;
     section.set("default_labels", patch.default_labels.as_ref())?;
     section.set_or_clear("base_url", patch.base_url.as_ref())
+}
+
+fn apply_playback(section: &mut Section<'_>, patch: &PlaybackPatch) -> Result<()> {
+    let duration = patch.queue_prune_min_duration_secs.as_ref();
+    section.set("queue_prune_min_duration_secs", duration)?;
+    let tracks = patch.queue_prune_min_tracks.as_ref();
+    section.set("queue_prune_min_tracks", tracks)?;
+    section.set("queue_max_saved", patch.queue_max_saved.as_ref())
 }
 
 fn apply_catalog(document: &mut Document, patch: &CatalogPatch) -> Result<()> {

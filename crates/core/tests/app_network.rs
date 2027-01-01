@@ -226,3 +226,36 @@ async fn renamed_devices_propagate_their_new_name() {
     })
     .await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_added_to_a_shared_queue_arrives_at_once() {
+    // Far too slow for this test, unlike changes to queues.
+    let slow = OFF.replace("debounce_secs = 0", "debounce_secs = 600");
+    let pi = Device::start("pi", &slow).await;
+    let phone = Device::start("phone", &slow).await;
+    let mut ids = Vec::new();
+    for title in ["A", "B"] {
+        let input = RecordingInput {
+            title: title.into(),
+            ..Default::default()
+        };
+        ids.push(pi.app.create_recording(input).await.unwrap().id);
+    }
+    let request = StartQueueRequest {
+        recordings: ids[..1].to_vec(),
+        ..Default::default()
+    };
+    let started = pi.app.start_queue(request).await.unwrap();
+    assert_eq!(started.queue.device_name, "pi");
+    phone.join(&pi).await;
+
+    let listed = phone.app.list_queues().await.unwrap();
+    assert!(listed[0].queue.live && !listed[0].is_active_here);
+    phone.app.resume_queue(listed[0].queue.id).await.unwrap();
+    phone.app.enqueue_end(ids[1..].to_vec()).await.unwrap();
+    eventually("the other device has it", async || {
+        let active = pi.app.active_queue().await.unwrap().unwrap();
+        active.items.len() == 2 && active.queue.active_item_id == started.queue.active_item_id
+    })
+    .await;
+}

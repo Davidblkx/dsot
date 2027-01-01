@@ -12,7 +12,10 @@ import type {
   DsotClient,
   Health,
   InboxEntry,
+  ListItem,
   MirrorStatus,
+  PlaylistDetails,
+  QueueDetails,
   Release,
   ReleaseDetails,
   ReleaseGroup,
@@ -42,6 +45,7 @@ export function fakeClient(
     listInbox: [],
     listTasks: [],
     mirrorStatus: mirrorStatus(),
+    activeQueue: null,
     ...answers,
   }
   const methods = new Map<string, unknown>([
@@ -192,6 +196,54 @@ export const release = (id: string, title: string, changes: Partial<Release> = {
   ...changes,
 })
 
+/** The ids of its recording and file are `c-<id>` and `f-<id>`. */
+export const listItem = (id: string, title: string, changes: Partial<ListItem> = {}): ListItem => ({
+  id,
+  title,
+  recording_id: `c-${id}`,
+  artist: 'Low',
+  release_id: 'r1',
+  release_title: 'Trust',
+  duration_ms: 60_000,
+  playable_asset_id: `f-${id}`,
+  ...changes,
+})
+
+export const queue = (
+  id: string,
+  items: ListItem[],
+  changes: Partial<QueueDetails> = {},
+): QueueDetails => ({
+  id,
+  name: 'Trust',
+  device_id: 'd1',
+  device_name: 'nas',
+  created_at_ms: 1,
+  updated_at_ms: 1,
+  live: true,
+  active_item_id: items[0]?.id ?? null,
+  loop_mode: 'off',
+  source_playlist_id: null,
+  is_active_here: true,
+  items,
+  ...changes,
+})
+
+export const playlist = (
+  id: string,
+  name: string,
+  items: ListItem[] = [],
+  changes: Partial<PlaylistDetails> = {},
+): PlaylistDetails => ({
+  id,
+  name,
+  description: null,
+  created_at_ms: 1,
+  updated_at_ms: 1,
+  items,
+  ...changes,
+})
+
 export const inboxEntry = (changes: Partial<InboxEntry> = {}): InboxEntry => ({
   id: 'i1',
   kind: 'note',
@@ -291,4 +343,5 @@ export const config = (): Config => ({
     web_release_url: null,
   },
   github: { token: '***', repo: 'Davidblkx/dsot', default_labels: [], base_url: null },
+  playback: { queue_prune_min_duration_secs: 1800, queue_prune_min_tracks: 4, queue_max_saved: 50 },
 })

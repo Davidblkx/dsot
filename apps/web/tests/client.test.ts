@@ -37,6 +37,37 @@ describe('HTTP', () => {
     ])
   })
 
+  test('playlists and queues are managed', async () => {
+    const { client, fetch } = server(200, {})
+    await client.createPlaylist({ name: 'Mix' })
+    await client.addToPlaylist('p', ['c'])
+    await client.addReleaseToPlaylist('p', 'r')
+    await client.reorderPlaylistItem('p', 'i', 2)
+    await client.removePlaylistItem('p', 'i')
+    await client.startQueue({ release_id: 'r' })
+    await client.enqueue(['c'], true)
+    await client.nextQueueItem('q', { from: 'i', ended: true })
+    await client.setQueueLoop('q', 'track')
+    await client.setActiveQueueItem('q', 'i')
+    await client.syncQueueToPlaylist('q', 'p')
+    await client.saveQueueAsPlaylist('q', 'Mix')
+    const calls = fetch.mock.calls.map(([url, init]) => [init.method, url, init.body])
+    expect(calls).toEqual([
+      ['POST', '/api/v1/playlists', '{"name":"Mix"}'],
+      ['POST', '/api/v1/playlists/p/items', '{"recording_ids":["c"]}'],
+      ['POST', '/api/v1/playlists/p/items', '{"release_id":"r"}'],
+      ['POST', '/api/v1/playlists/p/reorder', '{"item_id":"i","new_index":2}'],
+      ['DELETE', '/api/v1/playlists/p/items/i', undefined],
+      ['POST', '/api/v1/queues/start', '{"release_id":"r"}'],
+      ['POST', '/api/v1/queues/enqueue', '{"recording_ids":["c"],"next":true}'],
+      ['POST', '/api/v1/queues/q/next', '{"from":"i","ended":true}'],
+      ['PUT', '/api/v1/queues/q/loop', '{"mode":"track"}'],
+      ['PUT', '/api/v1/queues/q/active-item', '{"item_id":"i"}'],
+      ['POST', '/api/v1/queues/q/sync-playlist', '{"playlist_id":"p"}'],
+      ['POST', '/api/v1/queues/q/save-playlist', '{"name":"Mix"}'],
+    ])
+  })
+
   test('albums, composers and editions are managed', async () => {
     const { client, fetch } = server(200, [])
     await client.listAlbums()

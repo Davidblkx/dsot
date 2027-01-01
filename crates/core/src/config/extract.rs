@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use bakunin_config::Value;
 
-use super::{ConfigWarning, DsotConfig, LogLevel, NetworkConfig, catalog, github, http, storage};
+use super::{
+    ConfigWarning, DsotConfig, LogLevel, NetworkConfig, catalog, github, http, playback, storage,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum FieldKind {
@@ -51,6 +53,9 @@ pub(super) const FIELDS: &[(&str, FieldKind)] = &[
     ("github.repo", FieldKind::Text),
     ("github.default_labels", FieldKind::List),
     ("github.base_url", FieldKind::Text),
+    ("playback.queue_prune_min_duration_secs", FieldKind::Integer),
+    ("playback.queue_prune_min_tracks", FieldKind::Integer),
+    ("playback.queue_max_saved", FieldKind::Integer),
 ];
 
 /// Tables with user-chosen entry names, validated by [`storage`].
@@ -85,6 +90,7 @@ pub(super) fn apply(
     storage::apply(config, &raw, env, warnings);
     http::apply(&mut config.http, &raw, warnings);
     github::apply(&mut config.github, &raw, warnings);
+    playback::apply(&mut config.playback, &raw, warnings);
     find_unknown_keys(&raw, "", warnings);
 }
 

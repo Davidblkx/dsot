@@ -2,6 +2,7 @@
   import Confirm from '../components/Confirm.svelte'
   import Loading from '../components/Loading.svelte'
   import PlayButton from '../components/PlayButton.svelte'
+  import QueueActions from '../components/QueueActions.svelte'
   import type { RecordingDetails } from '../lib/client'
   import { useClient } from '../lib/context'
   import { bytes, duration } from '../lib/format'
@@ -18,10 +19,11 @@
     return { recording, files }
   })
 
-  function play(recording: RecordingDetails, asset: string | null, length: number | null) {
+  /** This file, not the best one. */
+  function play(recording: RecordingDetails, asset: string, length: number | null) {
     const release = recording.releases[0]
     void player.playAsset({
-      asset_id: asset ?? '',
+      asset_id: asset,
       recording_id: recording.id,
       title: recording.title,
       artist: recording.artist?.name ?? null,
@@ -36,11 +38,7 @@
   {#snippet children({ recording, files })}
     <div class="row between">
       {#if recording.playable_asset_id}
-        <PlayButton
-          recording={recording.id}
-          title={recording.title}
-          onplay={() => play(recording, recording.playable_asset_id, recording.duration_ms)}
-        />
+        <PlayButton recording={recording.id} title={recording.title} />
       {/if}
       <div class="grow">
         <h1>{recording.title}</h1>
@@ -49,6 +47,7 @@
         {/if}
         <span class="muted">{duration(recording.duration_ms)}</span>
       </div>
+      <QueueActions title={recording.title} recordings={[recording.id]} />
       <Confirm
         label="Delete"
         title="Delete {recording.title}?"

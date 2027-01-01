@@ -60,6 +60,7 @@ impl DsotStore {
             tx.execute(&format!("DELETE FROM {table}"), [])?;
         }
         tx.execute("DELETE FROM file_pins", [])?; // they point to old assets
+        migrations::remove_meta(&tx, super::queues::ACTIVE_QUEUE_KEY)?;
         migrations::remove_meta(&tx, LAST_HLC_KEY)?;
         migrations::set_meta(&tx, LIBRARY_ID_KEY, &library_id.to_string())?;
         tx.commit()?;

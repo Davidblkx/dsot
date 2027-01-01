@@ -10,6 +10,8 @@ use crate::config::NetworkConfig;
 const START_DELAY: Duration = Duration::from_secs(2);
 /// Until the next attempt while another sync is running.
 const BUSY_DELAY: Duration = Duration::from_secs(5);
+/// Queues are shared by devices that are used at the same time.
+const QUEUE_DEBOUNCE: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoSyncSettings {
@@ -29,6 +31,13 @@ impl From<&NetworkConfig> for AutoSyncSettings {
     }
 }
 
+impl AutoSyncSettings {
+    /// Who does not want syncs after changes does not want these either.
+    fn queue_debounce(&self) -> Option<Duration> {
+        self.debounce.map(|debounce| debounce.min(QUEUE_DEBOUNCE))
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Schedule {
     settings: AutoSyncSettings,
@@ -36,6 +45,8 @@ pub(super) struct Schedule {
     regular: Option<Instant>,
     /// Set while there are local changes to send.
     changes: Option<Instant>,
+    /// The same for changes to queues, which cannot wait that long.
+    queues: Option<Instant>,
 }
 
 impl Schedule {
@@ -44,6 +55,7 @@ impl Schedule {
             settings,
             regular: None,
             changes: None,
+            queues: None,
         };
         schedule.configure(settings, now);
         if settings.on_start {
@@ -56,6 +68,9 @@ impl Schedule {
         self.settings = settings;
         self.regular = after(now, settings.interval);
         self.changes = self.changes.and(after(now, settings.debounce));
+        self.queues = self
+            .queues
+            .and(settings.queue_debounce().map(|delay| now + delay));
     }
 
     /// Something changed on this device. Waits until nothing did for a while.
@@ -63,20 +78,30 @@ impl Schedule {
         self.changes = after(now, self.settings.debounce);
     }
 
+    /// A queue changed on this device.
+    pub(super) fn queue_changed(&mut self, now: Instant) {
+        self.queues = self.settings.queue_debounce().map(|delay| now + delay);
+    }
+
     pub(super) fn next(&self) -> Option<Instant> {
-        [self.regular, self.changes].into_iter().flatten().min()
+        [self.regular, self.changes, self.queues]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// A sync with everybody makes all others that are due superfluous.
     pub(super) fn synced(&mut self, now: Instant) {
         self.regular = after(now, self.settings.interval);
         self.changes = None;
+        self.queues = None;
     }
 
     /// Another sync was running, which may have missed the latest changes.
     pub(super) fn busy(&mut self, now: Instant) {
         self.regular = after(now, self.settings.interval);
         self.changes = self.changes.map(|_| now + BUSY_DELAY);
+        self.queues = self.queues.map(|_| now + QUEUE_DEBOUNCE);
     }
 }
 
@@ -123,6 +148,22 @@ mod tests {
         assert_eq!(schedule.next(), Some(now + secs(69)));
         schedule.synced(now + secs(70));
         assert_eq!(schedule.next(), Some(now + secs(970)));
+    }
+
+    #[test]
+    fn queues_do_not_wait_for_other_changes() {
+        let now = Instant::now();
+        let mut schedule = Schedule::new(settings(false, 900, 10), now);
+        schedule.queue_changed(now);
+        schedule.changed(now);
+        assert_eq!(schedule.next(), Some(now + QUEUE_DEBOUNCE));
+        schedule.busy(now + secs(1));
+        assert_eq!(schedule.next(), Some(now + secs(1) + QUEUE_DEBOUNCE));
+        schedule.synced(now + secs(2));
+        assert_eq!(schedule.next(), Some(now + secs(902)));
+        let mut schedule = Schedule::new(settings(false, 0, 0), now);
+        schedule.queue_changed(now);
+        assert_eq!(schedule.next(), None, "syncs after changes are off");
     }
 
     #[test]

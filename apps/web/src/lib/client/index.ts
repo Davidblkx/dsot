@@ -80,6 +80,42 @@ export interface DsotClient {
   createTrack(input: T.TrackInput): Promise<T.Track>
   deleteTrack(id: T.Id): Promise<void>
 
+  listPlaylists(): Promise<T.PlaylistSummary[]>
+  getPlaylist(id: T.Id): Promise<T.PlaylistDetails>
+  createPlaylist(input: T.PlaylistInput): Promise<T.PlaylistDetails>
+  updatePlaylist(id: T.Id, patch: T.PlaylistPatch): Promise<T.Playlist>
+  deletePlaylist(id: T.Id): Promise<void>
+  duplicatePlaylist(id: T.Id, name?: string): Promise<T.PlaylistDetails>
+  addToPlaylist(id: T.Id, recordingIds: T.Id[]): Promise<T.PlaylistDetails>
+  /** Append everything on a release. */
+  addReleaseToPlaylist(id: T.Id, releaseId: T.Id): Promise<T.PlaylistDetails>
+  removePlaylistItem(id: T.Id, itemId: T.Id): Promise<T.PlaylistDetails>
+  reorderPlaylistItem(id: T.Id, itemId: T.Id, newIndex: number): Promise<T.PlaylistDetails>
+
+  /** The queues of all devices, the one changed last first. */
+  listQueues(): Promise<T.QueueSummary[]>
+  /** The queue that this device uses, or the server of this page. */
+  activeQueue(): Promise<T.QueueDetails | null>
+  getQueue(id: T.Id): Promise<T.QueueDetails>
+  startQueue(request: T.StartQueueRequest): Promise<T.QueueDetails>
+  /** Play recordings after the current one if they are `next`, or at the end. */
+  enqueue(recordingIds: T.Id[], next: boolean): Promise<T.QueueDetails>
+  /** Use a queue here, also one of another device. */
+  resumeQueue(id: T.Id): Promise<T.QueueDetails>
+  removeQueueItem(id: T.Id, itemId: T.Id): Promise<T.QueueDetails>
+  reorderQueueItem(id: T.Id, itemId: T.Id, newIndex: number): Promise<T.QueueDetails>
+  /** Put everything after the active item in a random order, for good. */
+  shuffleQueue(id: T.Id): Promise<T.QueueDetails>
+  setQueueLoop(id: T.Id, mode: T.LoopMode): Promise<T.QueueDetails>
+  setActiveQueueItem(id: T.Id, itemId: T.Id): Promise<T.QueueDetails>
+  /** Go to the next item with a file. `null` at the end. */
+  nextQueueItem(id: T.Id, step: T.QueueStep): Promise<T.ListItem | null>
+  previousQueueItem(id: T.Id, step: T.QueueStep): Promise<T.ListItem | null>
+  /** Replace what is in a queue by a playlist, except for the active item. */
+  syncQueueToPlaylist(id: T.Id, playlistId: T.Id): Promise<T.QueueDetails>
+  saveQueueAsPlaylist(id: T.Id, name: string): Promise<T.PlaylistDetails>
+  deleteQueue(id: T.Id): Promise<void>
+
   catalogProviders(): Promise<T.CatalogProvider[]>
   catalogSearch(query: T.CatalogQuery): Promise<T.CatalogSearchReport>
   /** Import a release named like `deezer:302127`. */
@@ -99,6 +135,10 @@ export interface DsotClient {
   playbackPlay(assetId: T.Id): Promise<T.PlaybackSnapshot>
   /** Play the best file of a recording that is available. */
   playbackPlayRecording(recordingId: T.Id): Promise<T.PlaybackSnapshot>
+  /** Play an item of a queue, and then the ones after it. */
+  playbackPlayQueueItem(queueId: T.Id, itemId: T.Id): Promise<T.PlaybackSnapshot>
+  playbackNext(): Promise<T.PlaybackSnapshot>
+  playbackPrevious(): Promise<T.PlaybackSnapshot>
   playbackPause(): Promise<T.PlaybackSnapshot>
   playbackResume(): Promise<T.PlaybackSnapshot>
   playbackStop(): Promise<T.PlaybackSnapshot>

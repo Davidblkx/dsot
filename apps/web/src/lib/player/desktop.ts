@@ -1,4 +1,10 @@
-import { errorMessage, type DsotClient, type PlaybackSnapshot, type PlaybackTrack } from '../client'
+import {
+  errorMessage,
+  type DsotClient,
+  type ListItem,
+  type PlaybackSnapshot,
+  type PlaybackTrack,
+} from '../client'
 import type { Driver, Report } from './driver'
 
 const POLL_MS = 250
@@ -18,7 +24,10 @@ export class DesktopDriver implements Driver {
   ) {}
 
   play = (track: PlaybackTrack) => this.start(() => this.client.playbackPlay(track.asset_id))
-  playRecording = (id: string) => this.start(() => this.client.playbackPlayRecording(id))
+  playItem = (queue: string, item: ListItem) =>
+    this.start(() => this.client.playbackPlayQueueItem(queue, item.id))
+  skip = (forward: boolean) =>
+    this.start(() => (forward ? this.client.playbackNext() : this.client.playbackPrevious()))
   pause = () => this.ask(() => this.client.playbackPause())
   resume = () => this.ask(() => this.client.playbackResume())
   stop = () => this.ask(() => this.client.playbackStop())
@@ -49,8 +58,12 @@ export class DesktopDriver implements Driver {
       this.answered = number
       const isActive = ['playing', 'fetching'].includes(snapshot.status)
       // Until the app knows of the new track, it tells about the old one.
-      if (isActive || this.starting === 0) this.report(snapshot)
-      if (isActive || this.starting > 0) this.watch()
+      if (isActive || this.starting === 0) {
+        const { queue_id = null, queue_item_id = null } = snapshot
+        this.report({ ...snapshot, queue_id, queue_item_id })
+      }
+      const follows = snapshot.continues === true && snapshot.status !== 'paused'
+      if (isActive || follows || this.starting > 0) this.watch()
       else clearTimeout(this.timer)
     } catch (error) {
       this.report({ error: errorMessage(error) })

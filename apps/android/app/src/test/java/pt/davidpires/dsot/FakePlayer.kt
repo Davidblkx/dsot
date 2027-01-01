@@ -19,6 +19,9 @@ class FakePlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     private var position = 0L
     var isReleased = false
 
+    /** Commands to go to another track or place. */
+    val seeks = mutableListOf<Int>()
+
     fun become(state: Int, positionMs: Long = position) {
         playbackState = state
         position = positionMs
@@ -62,9 +65,15 @@ class FakePlayer : SimpleBasePlayer(Looper.getMainLooper()) {
     override fun handleSetPlayWhenReady(playWhenReady: Boolean) = done { wantsToPlay = playWhenReady }
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int) =
-        done { position = positionMs }
+        done {
+            seeks += seekCommand
+            position = maxOf(0, positionMs)
+        }
 
-    override fun handleStop() = done { playbackState = STATE_IDLE }
+    override fun handleStop() = done {
+        playbackState = STATE_IDLE
+        error = null
+    }
 
     override fun handleRelease() = done { isReleased = true }
 }

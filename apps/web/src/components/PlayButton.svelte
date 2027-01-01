@@ -7,14 +7,14 @@
     /** Only this file of the recording. */
     asset?: string
     title: string
-    /** Else the best file of the recording is played. */
+    /** Else a queue with only this recording is started. */
     onplay?: () => void
   }
   let {
     recording,
     asset,
     title,
-    onplay = () => player.playRecording(recording, title),
+    onplay = () => player.start({ recordings: [recording] }, title),
   }: Props = $props()
   let isCurrent = $derived(player.isCurrent(recording, asset))
   let isPlaying = $derived(isCurrent && player.snapshot.status !== 'paused')

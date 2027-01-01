@@ -9,7 +9,8 @@ use clap::{Parser, Subcommand};
 
 use commands::{
     album, artist, catalog, composer, config, device, file, http as http_auth, inbox, init, mb,
-    play, recording, release, release_group, search, serve, storage, sync, track, web,
+    play, playlist, queue, recording, release, release_group, search, serve, storage, sync, track,
+    web,
 };
 use context::{ConfigSources, Context, Output};
 
@@ -80,8 +81,15 @@ enum Command {
     /// Index, fetch and copy audio files.
     #[command(subcommand)]
     File(file::FileCommand),
-    /// Play a recording or audio file on this computer.
+    /// Play a recording, audio file, queue, playlist or release on this
+    /// computer.
     Play(play::PlayArgs),
+    /// Manage playlists.
+    #[command(subcommand)]
+    Playlist(playlist::PlaylistCommand),
+    /// See and change what your devices play.
+    #[command(subcommand)]
+    Queue(queue::QueueCommand),
     /// Inspect the places where audio files are stored.
     #[command(subcommand)]
     Storage(storage::StorageCommand),
@@ -143,13 +151,23 @@ async fn run(command: Command, sources: &ConfigSources, context: &Context) -> Re
         Command::Search(args) => search::run(&args, context),
         Command::Catalog(command) => catalog::run(command, context).await,
         Command::Mb(command) => mb::run(command, context).await,
+        command => run_on_device(command, sources, context).await,
+    }
+}
+
+/// The commands for files, music and other devices.
+async fn run_on_device(command: Command, sources: &ConfigSources, context: &Context) -> Result<()> {
+    match command {
         Command::File(command) => file::run(command, context).await,
         Command::Play(args) => play::run(&args, context).await,
+        Command::Playlist(command) => playlist::run(command, sources, context).await,
+        Command::Queue(command) => queue::run(command, sources, context).await,
         Command::Storage(command) => storage::run(command, sources, context).await,
         Command::Device(command) => device::run(command, context).await,
         Command::Sync(args) => sync::run(args, context).await,
         Command::Http(command) => http_auth::run(command, context),
         Command::Web(command) => web::run(command, context).await,
         Command::Serve(args) => serve::run(args, sources, context).await,
+        _ => anyhow::bail!("`run` has to handle this command"),
     }
 }

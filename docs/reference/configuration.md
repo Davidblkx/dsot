@@ -39,9 +39,21 @@ When edited through the Web, Desktop, or Android Settings UI, DSOT uses a commen
 | `network.peer_priority` | u16 | `50` | `DSOT_NETWORK_PEER_PRIORITY` | Read priority for paired devices (lower = tried first) |
 | `network.auto_sync_on_start` | Bool | `true` | `DSOT_NETWORK_AUTO_SYNC_ON_START` | Sync when networking starts |
 | `network.auto_sync_interval_secs` | u64 | `900` | `DSOT_NETWORK_AUTO_SYNC_INTERVAL_SECS` | Sync every so many seconds (`0` = never) |
-| `network.auto_sync_debounce_secs` | u64 | `10` | `DSOT_NETWORK_AUTO_SYNC_DEBOUNCE_SECS` | Sync once nothing changed on this device for so many seconds (`0` = not after changes) |
+| `network.auto_sync_debounce_secs` | u64 | `10` | `DSOT_NETWORK_AUTO_SYNC_DEBOUNCE_SECS` | Sync once nothing changed on this device for so many seconds (`0` = not after changes). Changes to queues only wait for half a second, unless this is `0` |
 
 Automatic syncs only happen while DSOT stays open (Desktop, Android, `dsot serve`), not in other CLI commands. These three settings are used without a restart.
+
+---
+
+## Playback (`[playback]`)
+
+Which [queues](../guide/playback.md#which-queues-are-kept) are deleted when this device starts a new one. Those that a device is using always stay.
+
+| Key | Type | Default | Env Variable | Description |
+| --- | --- | --- | --- | --- |
+| `playback.queue_prune_min_duration_secs` | u64 | `1800` | `DSOT_PLAYBACK_QUEUE_PRUNE_MIN_DURATION_SECS` | Delete queues that are shorter than this *and* have at most `queue_prune_min_tracks` tracks (`0` = keep them) |
+| `playback.queue_prune_min_tracks` | Number | `4` | `DSOT_PLAYBACK_QUEUE_PRUNE_MIN_TRACKS` | See above (`0` = keep short queues) |
+| `playback.queue_max_saved` | Number | `50` | `DSOT_PLAYBACK_QUEUE_MAX_SAVED` | Delete the oldest queues if there are more (`0` = no limit) |
 
 ---
 

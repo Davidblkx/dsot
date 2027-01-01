@@ -100,6 +100,42 @@ async fn every_route_but_the_login_is_private() {
 }
 
 #[tokio::test]
+async fn playlists_and_queues_are_private() {
+    const ID: &str = "0193c8a0-0000-7000-8000-000000000000";
+    let server = Server::new("");
+    for (method, path) in [
+        ("GET", "/playlists".to_string()),
+        ("POST", "/playlists".to_string()),
+        ("GET", format!("/playlists/{ID}")),
+        ("PATCH", format!("/playlists/{ID}")),
+        ("DELETE", format!("/playlists/{ID}")),
+        ("POST", format!("/playlists/{ID}/duplicate")),
+        ("POST", format!("/playlists/{ID}/items")),
+        ("DELETE", format!("/playlists/{ID}/items/{ID}")),
+        ("POST", format!("/playlists/{ID}/reorder")),
+        ("GET", "/queues".to_string()),
+        ("GET", "/queues/active".to_string()),
+        ("POST", "/queues/start".to_string()),
+        ("POST", "/queues/enqueue".to_string()),
+        ("GET", format!("/queues/{ID}")),
+        ("DELETE", format!("/queues/{ID}")),
+        ("POST", format!("/queues/{ID}/resume")),
+        ("POST", format!("/queues/{ID}/shuffle")),
+        ("POST", format!("/queues/{ID}/sync-playlist")),
+        ("POST", format!("/queues/{ID}/save-playlist")),
+        ("POST", format!("/queues/{ID}/next")),
+        ("POST", format!("/queues/{ID}/previous")),
+        ("POST", format!("/queues/{ID}/reorder")),
+        ("PUT", format!("/queues/{ID}/loop")),
+        ("PUT", format!("/queues/{ID}/active-item")),
+        ("DELETE", format!("/queues/{ID}/items/{ID}")),
+    ] {
+        let (status, _) = server.call(method, &path, Value::Null).await;
+        assert_eq!(status, 401, "{method} {path}");
+    }
+}
+
+#[tokio::test]
 async fn api_tokens_work_until_revoked() {
     let server = Server::new("");
     let cookie = server.login("setup", PASSWORD).await.unwrap();

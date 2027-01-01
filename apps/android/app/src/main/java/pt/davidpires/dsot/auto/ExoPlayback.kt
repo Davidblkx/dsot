@@ -3,6 +3,7 @@ package pt.davidpires.dsot.auto
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
+import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -31,6 +32,9 @@ private const val SCHEME = "dsot"
 const val ASSET = "asset"
 const val RECORDING = "recording"
 
+/** More than enough to ask the library for the next track. */
+private const val NEXT_TRACK_MS = 5_000L
+
 /** This item, played from an [ASSET] or the best file of a [RECORDING]. */
 fun MediaItem.from(kind: String, id: String): MediaItem = buildUpon()
     .setUri(Uri.Builder().scheme(SCHEME).authority(kind).appendPath(id).build())
@@ -41,7 +45,10 @@ fun MediaItem.from(kind: String, id: String): MediaItem = buildUpon()
 class ExoPlayback(
     private val context: Context,
     private val repository: DsotRepository,
+    /** Finds files. */
     private val scope: CoroutineScope,
+    /** On the thread of the player. */
+    private val main: CoroutineScope,
 ) : PlaybackDelegate {
     override fun createPlayer(looper: Looper): Player {
         val files = ResolvingDataSource.Factory(
@@ -60,7 +67,14 @@ class ExoPlayback(
             // Tracks may have to come from another device first.
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        return ExplainingPlayer(player)
+        return QueuePlayer(ExplainingPlayer(player), repository, main, ::stayAwake)
+    }
+
+    /** The player holds its own lock only while it has something to play. */
+    private fun stayAwake() {
+        context.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dsot:next-track")
+            .acquire(NEXT_TRACK_MS)
     }
 }
 

@@ -14,6 +14,8 @@ pub mod inbox;
 pub mod init;
 pub mod mb;
 pub mod play;
+pub mod playlist;
+pub mod queue;
 pub mod recording;
 pub mod release;
 pub mod release_group;

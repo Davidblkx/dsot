@@ -19,12 +19,14 @@ mod library;
 mod library_types;
 mod mirror;
 mod playback;
+mod playlists;
+mod queues;
 mod storage;
 mod tasks;
 
 use std::sync::{Arc, PoisonError, RwLock};
 
-use tokio::sync::{Mutex, watch};
+use tokio::sync::{Mutex, Notify, watch};
 use tokio::task::JoinHandle;
 
 pub use albums::ReleaseGroupPatch;
@@ -43,6 +45,7 @@ pub use library_types::{
     ArtistDetails, ArtistInput, ArtistPatch, RecordingDetails, RecordingInput, ReleaseDetails,
     ReleaseFilter, ReleaseGroupDetails, ReleaseGroupInput, ReleaseInput, TrackDetails, TrackInput,
 };
+pub use playlists::{PlaylistInput, PlaylistPatch};
 pub use storage::{ImportRequest, OrganizeOutcome, OrganizeRequest, ScanRequest};
 pub use tasks::{TaskInfo, TaskKind, TaskStatus};
 
@@ -51,7 +54,9 @@ pub use crate::network::{NetworkSyncReport, SyncOutcome};
 pub use crate::storage::{
     AlbumSummary, ArtistDiscography, ArtistSummary, ComposerSummary, CreateVirtualEditionRequest,
     DuplicateArtistGroup, EnrichArtistReport, EnrichArtistRequest, ExternalIdInput,
-    LocalDataSummary, MergeArtistsReport, MergeArtistsRequest, VirtualTrackInput,
+    LocalDataSummary, MergeArtistsReport, MergeArtistsRequest, PlaylistDetails,
+    PlaylistItemDetails, PlaylistSummary, QueueDetails, QueueItemDetails, QueueStep, QueueSummary,
+    StartQueueRequest, VirtualTrackInput,
 };
 
 use auto_sync::AutoSyncSettings;
@@ -81,6 +86,8 @@ struct Inner {
     /// Held while this device syncs with others by its own initiative.
     syncing: Mutex<()>,
     auto_sync: watch::Sender<AutoSyncSettings>,
+    /// Something in a queue changed, which other devices should know soon.
+    queue_changes: Arc<Notify>,
     mirror: Mirror,
     tasks: TaskRegistry,
     online: tokio::sync::RwLock<Option<Online>>,
@@ -141,6 +148,7 @@ impl App {
             working: Arc::default(),
             syncing: Mutex::default(),
             auto_sync: watch::Sender::new(auto_sync),
+            queue_changes: Arc::default(),
             mirror: Mirror::default(),
             tasks: TaskRegistry::default(),
             online: tokio::sync::RwLock::default(),

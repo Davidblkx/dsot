@@ -5,6 +5,7 @@
   import type { AuthStore } from '../lib/stores/auth.svelte'
   import { activity } from '../lib/stores/activity.svelte'
   import { inboxCount } from '../lib/stores/inbox.svelte'
+  import { notice } from '../lib/stores/notice.svelte'
   import { player } from '../lib/stores/player.svelte'
   import { router } from '../lib/stores/router.svelte'
   import { updater } from '../lib/stores/updater.svelte'
@@ -20,6 +21,8 @@
 
   const PAGES: { path: string; icon: IconName; label: string }[] = [
     { path: '/', icon: 'library', label: 'Library' },
+    { path: '/playlists', icon: 'playlist', label: 'Playlists' },
+    { path: '/queues', icon: 'queue', label: 'Queues' },
     { path: '/catalog', icon: 'catalog', label: 'Catalog' },
     { path: '/inbox', icon: 'inbox', label: 'Inbox' },
     { path: '/storage', icon: 'storage', label: 'Storage' },
@@ -122,6 +125,9 @@
     <main id="content" tabindex="-1" class={['stack', { wide: router.path === '/' }]}>
       {@render children()}
     </main>
+    <p class={['toast', { shown: notice.text !== '' }]} role="status" aria-label="Notice">
+      {notice.text}
+    </p>
     {#if player.snapshot.status !== 'idle'}<PlayerBar />{/if}
   </div>
 </div>
@@ -266,6 +272,21 @@
 
   main.wide {
     max-width: 1800px;
+  }
+
+  .toast {
+    position: sticky;
+    bottom: calc(var(--bottom, 0px) + var(--space-4));
+    z-index: 2;
+    align-self: center;
+  }
+
+  .toast.shown {
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface-elevated);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-full);
+    box-shadow: var(--elevation-overlay);
   }
 
   .skip {

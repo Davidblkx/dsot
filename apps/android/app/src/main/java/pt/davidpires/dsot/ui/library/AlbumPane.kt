@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import pt.davidpires.dsot.ffi.Artist
 import pt.davidpires.dsot.ffi.Release
 import pt.davidpires.dsot.ffi.ReleaseDetails
 import pt.davidpires.dsot.ffi.ReleaseGroup
+import pt.davidpires.dsot.ffi.StartQueueRequest
 import pt.davidpires.dsot.ffi.Track
 import pt.davidpires.dsot.ui.common.Badge
 import pt.davidpires.dsot.ui.common.ConfirmButton
@@ -35,7 +37,8 @@ import pt.davidpires.dsot.ui.common.Section
 import pt.davidpires.dsot.ui.common.Wrapping
 import pt.davidpires.dsot.ui.common.duration
 import pt.davidpires.dsot.ui.player.LocalPlayer
-import pt.davidpires.dsot.ui.player.TrackInfo
+import pt.davidpires.dsot.ui.queue.Chosen
+import pt.davidpires.dsot.ui.queue.MoreButton
 import pt.davidpires.dsot.ui.theme.DsotIcons
 
 /** An edition of an album with its tracks. */
@@ -52,6 +55,7 @@ fun ReleasePane(
     Shown(loaded, { it.release.id == id }, model::retry) { details ->
         Page {
             ReleaseHead(model, details, open)
+            PlayActions(details)
             ReleaseActions(services, model, details, open, close)
             val album = details.releaseGroup
             if (album != null && details.editions.size > 1) {
@@ -145,6 +149,19 @@ private fun EditAlbumButton(model: AlbumViewModel, facts: AlbumFacts) {
 }
 
 @Composable
+private fun PlayActions(details: ReleaseDetails) {
+    val player = LocalPlayer.current ?: return
+    if (details.tracks.none { it.playableAssetId != null }) return
+    val release = details.release
+    Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Button({ player.start(StartQueueRequest(releaseId = release.id), release.title) }) {
+            Text("Play album")
+        }
+        MoreButton(Chosen(release.title, details.tracks.map { it.recordingId }))
+    }
+}
+
+@Composable
 private fun ReleaseActions(
     services: Services,
     model: AlbumViewModel,
@@ -222,14 +239,17 @@ private fun TrackRow(track: Track, release: ReleaseDetails, hasDiscs: Boolean) {
             track.artist?.let { Muted(it) }
         }
         Muted(duration(track.durationMs))
-        val asset = track.playableAssetId
-        if (player != null && asset != null) {
-            val artist = track.artist ?: release.artist?.name
-            val info = TrackInfo(track.title, artist, release.release.title)
-            IconButton({ player.playAsset(asset, info) }) {
+        if (player != null && track.playableAssetId != null) {
+            // The whole release, from here on.
+            val request = StartQueueRequest(
+                releaseId = release.release.id,
+                startRecordingId = track.recordingId,
+            )
+            IconButton({ player.start(request, track.title) }) {
                 Icon(DsotIcons.Play, "Play ${track.title}")
             }
         }
+        MoreButton(Chosen(track.title, listOf(track.recordingId)))
     }
 }
 

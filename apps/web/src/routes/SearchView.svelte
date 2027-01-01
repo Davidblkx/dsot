@@ -86,6 +86,15 @@
         ],
       },
       {
+        name: 'Playlists',
+        hits: found.playlists.map((playlist) => ({
+          id: playlist.id,
+          href: `/playlists/${playlist.id}`,
+          title: playlist.name,
+          note: playlist.description,
+        })),
+      },
+      {
         name: 'Inbox',
         hits: found.inbox_items.map((item) => ({
           id: item.id,
@@ -104,7 +113,7 @@
   {#snippet children(found)}
     {#if found === null}
       <p class="muted">
-        Type in the search field to find artists, composers, albums and recordings.
+        Type in the search field to find artists, composers, albums, recordings and playlists.
       </p>
     {:else}
       {#each groups(found) as { name, hits } (name)}

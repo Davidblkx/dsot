@@ -4,6 +4,7 @@ use dsot_core::{app, model, storage};
 
 use crate::albums::ArtistDiscography;
 use crate::composers::Composer;
+use crate::playlists::Playlist;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct Artist {
@@ -241,6 +242,8 @@ pub struct SearchResults {
     pub playable_recordings: Vec<String>,
     #[uniffi(default = [])]
     pub composers: Vec<Composer>,
+    #[uniffi(default = [])]
+    pub playlists: Vec<Playlist>,
 }
 
 impl From<storage::SearchResults> for SearchResults {
@@ -250,6 +253,7 @@ impl From<storage::SearchResults> for SearchResults {
             playable_recordings: playable.collect(),
             artists: convert(found.artists),
             composers: convert(found.composers),
+            playlists: convert(found.playlists),
             release_groups: convert(found.release_groups),
             releases: convert(found.releases),
             recordings: convert(found.recordings),

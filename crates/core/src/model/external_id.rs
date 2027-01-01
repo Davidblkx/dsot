@@ -13,6 +13,10 @@ lossless_enum! {
         Composer = "composer",
         ReleaseGroupComposer = "release_group_composer",
         ReleaseGroupContributor = "release_group_contributor",
+        Playlist = "playlist",
+        PlaylistItem = "playlist_item",
+        Queue = "queue",
+        QueueItem = "queue_item",
     }
 }
 

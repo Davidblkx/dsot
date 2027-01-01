@@ -9,7 +9,8 @@ import { player } from '../src/lib/stores/player.svelte'
 import RecordingView from '../src/routes/RecordingView.svelte'
 import SearchView from '../src/routes/SearchView.svelte'
 import { router } from '../src/lib/stores/router.svelte'
-import { artist, fakeClient, release, show } from './fakes'
+import { FakeAudio } from './audio'
+import { artist, fakeClient, listItem, queue, release, show } from './fakes'
 
 const canada: PlaybackTrack = {
   asset_id: 'f1',
@@ -27,35 +28,6 @@ const recording = {
   duration_ms: 223_000,
   isrc: null,
   artist_id: 'a1',
-}
-
-/** jsdom has audio elements that do nothing. */
-class FakeAudio extends EventTarget {
-  static last: FakeAudio
-  src = ''
-  volume = 1
-  muted = false
-  currentTime = 0
-  duration = NaN
-  ended = false
-  failure: Error | null = null
-  play = vi.fn(async () => {
-    if (this.failure) throw this.failure
-  })
-  pause = vi.fn(() => this.tell('pause'))
-  load = vi.fn()
-
-  constructor() {
-    super()
-    FakeAudio.last = this
-  }
-
-  hasAttribute = () => this.src !== ''
-  removeAttribute = () => (this.src = '')
-  tell(event: string, changes: Partial<FakeAudio> = {}) {
-    Object.assign(this, changes)
-    this.dispatchEvent(new Event(event))
-  }
 }
 
 let disconnect = () => {}
@@ -123,7 +95,7 @@ test('volume and muting are remembered', async () => {
 })
 
 test('problems of the browser are explained', async () => {
-  const client = connect({ getRecording: { ...recording, releases: [], playable_asset_id: null } })
+  connect({ startQueue: queue('q', [listItem('i', 'Canada', { playable_asset_id: null })]) })
   await player.playAsset(canada)
   FakeAudio.last.tell('error')
   expect(player.snapshot.status).toBe('error')
@@ -135,8 +107,7 @@ test('problems of the browser are explained', async () => {
   await player.togglePlayPause()
   expect(player.snapshot).toMatchObject({ status: 'fetching', error: null })
 
-  await player.playRecording('c1', 'Canada')
-  expect(client.getRecording).toHaveBeenCalledWith('c1')
+  await player.start({ recordings: ['c-i'] }, 'Canada')
   expect(player.snapshot).toMatchObject({ status: 'error', error: 'It has no audio file.' })
 })
 
@@ -206,8 +177,8 @@ test('the desktop app plays and is asked how far it is', async () => {
 
 test('problems of the desktop app are shown', async () => {
   const failed = desktop({ status: 'error', error: 'no audio device can be used' })
-  connect({ playbackPlayRecording: failed, playbackState: failed }, 'desktop')
-  await player.playRecording('c1', 'Canada')
+  connect({ playbackPlay: failed, playbackState: failed }, 'desktop')
+  await player.playAsset(canada)
   expect(player.snapshot).toMatchObject({ status: 'error', error: failed.error })
 })
 
@@ -273,13 +244,26 @@ const trust = {
   ],
 }
 
-test('tracks with a file can be played from a release', async () => {
-  const client = connect()
+/** What plays when the recording `c1` starts a queue. */
+const canadaItem = listItem('i1', 'Canada', {
+  recording_id: 'c1',
+  playable_asset_id: 'f1',
+  duration_ms: 223_000,
+})
+const starts = {
+  startQueue: queue('q', [canadaItem]),
+  getQueue: queue('q', [canadaItem]),
+  setActiveQueueItem: queue('q', [canadaItem]),
+}
+
+test('a release is played from one of its tracks', async () => {
+  const client = connect(starts)
   show(client, TrackList, { release: trust })
   const user = userEvent.setup()
   expect(screen.queryByRole('button', { name: 'Play Candy Girl' })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Play Canada' }))
-  expect(player.snapshot.track).toEqual(canada)
+  expect(client.startQueue).toHaveBeenCalledWith({ release_id: 'r1', start_recording_id: 'c1' })
+  await waitFor(() => expect(player.snapshot.track).toEqual(canada))
   FakeAudio.last.tell('playing')
   await user.click(await screen.findByRole('button', { name: 'Pause Canada' }))
   await user.click(await screen.findByRole('button', { name: 'Play Canada' }))
@@ -289,6 +273,7 @@ test('tracks with a file can be played from a release', async () => {
 test('recordings and search results can be played', async () => {
   const file = { id: 'f2', codec: 'mp3', byte_size: 5, duration_ms: 9, volumes: [] }
   const client = connect({
+    ...starts,
     getRecording: {
       ...recording,
       artist: artist('a1', 'Low'),
@@ -304,15 +289,17 @@ test('recordings and search results can be played', async () => {
       recordings: [recording, { ...recording, id: 'c2', title: 'Candy Girl' }],
       tracks: [],
       inbox_items: [],
+      playlists: [],
       playable_recordings: ['c1'],
     },
   })
   const user = userEvent.setup()
   const view = show(client, RecordingView, { id: 'c1' })
   await user.click(await screen.findByRole('button', { name: 'Play Canada' }))
-  expect(player.snapshot.track).toEqual(canada)
+  await waitFor(() => expect(player.snapshot.track).toEqual(canada))
+  expect(client.startQueue).toHaveBeenCalledWith({ recordings: ['c1'] })
   await user.click(screen.getByRole('button', { name: 'Play the mp3 file' }))
-  expect(player.snapshot.track?.asset_id).toBe('f2')
+  expect(player.snapshot).toMatchObject({ track: { asset_id: 'f2' }, queue_item_id: null })
   view.unmount()
 
   await player.stop()

@@ -481,3 +481,64 @@ fn playback_is_controlled_by_commands() {
     assert!(problem.contains("no audio file of \"Canada\""), "{problem}");
     assert_eq!(state["muted"], true);
 }
+
+#[test]
+fn playlists_and_queues_are_managed_by_commands() {
+    let desktop = Desktop::new();
+    let ids = ["A", "B"].map(|title| {
+        let input = json!({ "input": { "title": title } });
+        desktop.ok("create_recording", input)["id"].clone()
+    });
+    let input = json!({ "input": { "name": "Mix", "recording_ids": [ids[0]] } });
+    let playlist = desktop.ok("create_playlist", input)["id"].clone();
+    let add = json!({ "id": playlist, "recordingIds": [ids[1]] });
+    let added = desktop.ok("add_to_playlist", add);
+    assert_eq!(added["items"][1]["title"], "B");
+    let item = &added["items"][1]["id"];
+    let to_start = json!({ "id": playlist, "itemId": item, "newIndex": 0 });
+    let moved = desktop.ok("reorder_playlist_item", to_start);
+    assert_eq!(moved["items"][0]["title"], "B");
+    let patch = json!({ "id": playlist, "patch": { "name": "Mixed" } });
+    assert_eq!(desktop.ok("update_playlist", patch)["name"], "Mixed");
+    let copy = desktop.ok("duplicate_playlist", json!({ "id": playlist }));
+    assert_eq!(copy["name"], "Mixed (copy)");
+    desktop.ok("delete_playlist", json!({ "id": copy["id"] }));
+    assert_eq!(desktop.ok("list_playlists", json!({}))[0]["track_count"], 2);
+
+    assert_eq!(desktop.ok("active_queue", json!({})), Value::Null);
+    assert_eq!(desktop.ok("playback_next", json!({}))["status"], "idle");
+    let request = json!({ "request": { "playlist_id": playlist } });
+    let queue = desktop.ok("start_queue", request);
+    let id = &queue["id"];
+    let more = json!({ "recordingIds": [ids[1]], "next": true });
+    let queue = desktop.ok("enqueue", more);
+    assert_eq!(queue["items"].as_array().unwrap().len(), 3);
+    let looped = desktop.ok("set_queue_loop", json!({ "id": id, "mode": "track" }));
+    assert_eq!(looped["loop_mode"], "track");
+    desktop.ok("shuffle_queue", json!({ "id": id }));
+    let step = json!({ "id": id, "step": { "ended": true } });
+    assert_eq!(desktop.ok("next_queue_item", step), Value::Null, "no files");
+    let play = json!({ "queueId": id, "itemId": queue["items"][2]["id"] });
+    let state = desktop.ok("playback_play_queue_item", play);
+    assert_eq!(
+        (&state["status"], &state["queue_id"]),
+        (&json!("error"), id)
+    );
+    let active = desktop.ok("active_queue", json!({}));
+    assert_eq!(active["active_item_id"], state["queue_item_id"]);
+    let sync = json!({ "id": id, "playlistId": playlist });
+    assert_eq!(
+        desktop.ok("sync_queue_to_playlist", sync)["source_playlist_id"],
+        playlist
+    );
+    desktop.ok(
+        "save_queue_as_playlist",
+        json!({ "id": id, "name": "Saved" }),
+    );
+    assert_eq!(
+        desktop.ok("list_queues", json!({}))[0]["is_active_here"],
+        true
+    );
+    desktop.ok("delete_queue", json!({ "id": id }));
+    assert_eq!(desktop.ok("list_queues", json!({})), json!([]));
+}

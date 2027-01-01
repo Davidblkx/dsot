@@ -16,6 +16,10 @@ type RowChange<'a> = (&'a str, EntityId, Vec<(&'a str, CellValue)>);
 pub(super) struct Batch(Vec<RowChange<'static>>);
 
 impl Batch {
+    pub(super) fn is_empty(&self) -> bool {
+        self.0.iter().all(|(_, _, changes)| changes.is_empty())
+    }
+
     /// Like [`LibraryService::put`].
     pub(super) fn put<E: LibraryEntity>(
         &mut self,

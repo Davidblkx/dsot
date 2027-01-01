@@ -16,6 +16,9 @@
   import InboxView from './routes/InboxView.svelte'
   import LibraryView from './routes/LibraryView.svelte'
   import LoginView from './routes/LoginView.svelte'
+  import PlaylistDetailView from './routes/PlaylistDetailView.svelte'
+  import PlaylistsView from './routes/PlaylistsView.svelte'
+  import QueuesView from './routes/QueuesView.svelte'
   import RecordingView from './routes/RecordingView.svelte'
   import ReleaseView from './routes/ReleaseView.svelte'
   import SearchView from './routes/SearchView.svelte'
@@ -30,6 +33,8 @@
   const pages: Record<string, Component> = {
     '': LibraryView,
     'artists/aggregate': ArtistAggregatorView,
+    playlists: PlaylistsView,
+    queues: QueuesView,
     search: SearchView,
     catalog: CatalogView,
     inbox: InboxView,
@@ -41,6 +46,7 @@
     artists: ArtistDetailView,
     albums: AlbumView,
     composers: ComposerDetailView,
+    playlists: PlaylistDetailView,
     releases: ReleaseView,
     recordings: RecordingView,
   }

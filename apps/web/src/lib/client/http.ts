@@ -120,6 +120,50 @@ export class HttpDsotClient implements DsotClient {
   updateComposer = (id: T.Id, patch: Partial<T.ComposerInput>) =>
     this.request<T.Composer>('PATCH', at('/composers', id), patch)
   deleteComposer = (id: T.Id) => this.delete('/composers', id)
+
+  listPlaylists = () => this.get<T.PlaylistSummary[]>('/playlists')
+  getPlaylist = (id: T.Id) => this.get<T.PlaylistDetails>(at('/playlists', id))
+  createPlaylist = (input: T.PlaylistInput) => this.post<T.PlaylistDetails>('/playlists', input)
+  updatePlaylist = (id: T.Id, patch: T.PlaylistPatch) =>
+    this.request<T.Playlist>('PATCH', at('/playlists', id), patch)
+  deletePlaylist = (id: T.Id) => this.delete('/playlists', id)
+  duplicatePlaylist = (id: T.Id, name?: string) =>
+    this.post<T.PlaylistDetails>(`${at('/playlists', id)}/duplicate`, { name })
+  addToPlaylist = (id: T.Id, recording_ids: T.Id[]) =>
+    this.post<T.PlaylistDetails>(`${at('/playlists', id)}/items`, { recording_ids })
+  addReleaseToPlaylist = (id: T.Id, release_id: T.Id) =>
+    this.post<T.PlaylistDetails>(`${at('/playlists', id)}/items`, { release_id })
+  removePlaylistItem = (id: T.Id, itemId: T.Id) =>
+    this.request<T.PlaylistDetails>('DELETE', at(`${at('/playlists', id)}/items`, itemId))
+  reorderPlaylistItem = (id: T.Id, item_id: T.Id, new_index: number) =>
+    this.post<T.PlaylistDetails>(`${at('/playlists', id)}/reorder`, { item_id, new_index })
+
+  listQueues = () => this.get<T.QueueSummary[]>('/queues')
+  activeQueue = () => this.get<T.QueueDetails | null>('/queues/active')
+  getQueue = (id: T.Id) => this.get<T.QueueDetails>(at('/queues', id))
+  startQueue = (request: T.StartQueueRequest) => this.post<T.QueueDetails>('/queues/start', request)
+  enqueue = (recording_ids: T.Id[], next: boolean) =>
+    this.post<T.QueueDetails>('/queues/enqueue', { recording_ids, next })
+  resumeQueue = (id: T.Id) => this.post<T.QueueDetails>(`${at('/queues', id)}/resume`)
+  removeQueueItem = (id: T.Id, itemId: T.Id) =>
+    this.request<T.QueueDetails>('DELETE', at(`${at('/queues', id)}/items`, itemId))
+  reorderQueueItem = (id: T.Id, item_id: T.Id, new_index: number) =>
+    this.post<T.QueueDetails>(`${at('/queues', id)}/reorder`, { item_id, new_index })
+  shuffleQueue = (id: T.Id) => this.post<T.QueueDetails>(`${at('/queues', id)}/shuffle`)
+  setQueueLoop = (id: T.Id, mode: T.LoopMode) =>
+    this.request<T.QueueDetails>('PUT', `${at('/queues', id)}/loop`, { mode })
+  setActiveQueueItem = (id: T.Id, item_id: T.Id) =>
+    this.request<T.QueueDetails>('PUT', `${at('/queues', id)}/active-item`, { item_id })
+  nextQueueItem = (id: T.Id, step: T.QueueStep) =>
+    this.post<T.ListItem | null>(`${at('/queues', id)}/next`, step)
+  previousQueueItem = (id: T.Id, step: T.QueueStep) =>
+    this.post<T.ListItem | null>(`${at('/queues', id)}/previous`, step)
+  syncQueueToPlaylist = (id: T.Id, playlist_id: T.Id) =>
+    this.post<T.QueueDetails>(`${at('/queues', id)}/sync-playlist`, { playlist_id })
+  saveQueueAsPlaylist = (id: T.Id, name: string) =>
+    this.post<T.PlaylistDetails>(`${at('/queues', id)}/save-playlist`, { name })
+  deleteQueue = (id: T.Id) => this.delete('/queues', id)
+
   editionCandidates = (release: T.Id) =>
     this.get<T.EditionCandidatesReport>(`${at('/releases', release)}/edition-candidates`)
   previewVirtualEdition = (release: T.Id, provider: string, external_id: string) =>
@@ -151,6 +195,9 @@ export class HttpDsotClient implements DsotClient {
     `${this.options.baseUrl ?? ''}/api/v1${at('/files', assetId)}/stream`
   playbackPlay = playsByItself
   playbackPlayRecording = playsByItself
+  playbackPlayQueueItem = playsByItself
+  playbackNext = playsByItself
+  playbackPrevious = playsByItself
   playbackPause = playsByItself
   playbackResume = playsByItself
   playbackStop = playsByItself

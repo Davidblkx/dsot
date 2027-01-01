@@ -30,10 +30,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.merge
 import pt.davidpires.dsot.ui.theme.DsotIcons
 
 /** Opens the settings if the navigation has no room for them. */
 val LocalOpenSettings = compositionLocalOf<(() -> Unit)?> { null }
+
+/** Opens the queues if the navigation has no room for them. */
+val LocalOpenQueues = compositionLocalOf<(() -> Unit)?> { null }
+
+/** What to say on any screen. */
+val LocalMessages = compositionLocalOf<Flow<String>> { emptyFlow() }
 
 /** Opens the form to report an issue. */
 val LocalOpenReport = compositionLocalOf<(() -> Unit)?> { null }
@@ -63,7 +71,8 @@ fun Screen(
     content: @Composable () -> Unit,
 ) {
     val snackbars = remember { SnackbarHostState() }
-    LaunchedEffect(messages) { messages.collect { snackbars.showSnackbar(it) } }
+    val others = LocalMessages.current
+    LaunchedEffect(messages, others) { merge(messages, others).collect { snackbars.showSnackbar(it) } }
     Scaffold(
         topBar = {
             TopAppBar(

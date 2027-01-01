@@ -1,7 +1,7 @@
 use anyhow::Result;
 use clap::Args;
 
-use super::{artist, composer, inbox, recording, release, release_group, track};
+use super::{artist, composer, inbox, playlist, recording, release, release_group, track};
 use crate::context::Context;
 
 #[derive(Debug, Args)]
@@ -26,6 +26,7 @@ pub fn run(args: &SearchArgs, context: &Context) -> Result<()> {
             section("Releases", &results.releases, release::line),
             section("Recordings", &results.recordings, recording::line),
             section("Tracks", &results.tracks, track::line),
+            section("Playlists", &results.playlists, playlist::line),
             section("Inbox", &results.inbox_items, inbox::line),
         ]
         .into_iter()

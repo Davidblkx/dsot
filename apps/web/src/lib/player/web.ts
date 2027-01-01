@@ -1,5 +1,5 @@
-import { errorMessage, type DsotClient, type PlaybackTrack } from '../client'
-import type { Driver, Report } from './driver'
+import type { DsotClient, ListItem, PlaybackTrack } from '../client'
+import { trackOf, type Driver, type Report } from './driver'
 
 const FAILED =
   'This file cannot be played. Maybe the device that has it is offline, ' +
@@ -25,28 +25,11 @@ export class WebDriver implements Driver {
     await this.start(audio)
   }
 
-  async playRecording(id: string): Promise<void> {
-    const wish = ++this.wish
+  async playItem(_queue: string, item: ListItem): Promise<void> {
+    if (item.playable_asset_id !== null) return this.play(trackOf(item))
+    this.wish += 1
     this.silence()
-    try {
-      const recording = await this.client.getRecording(id)
-      if (wish !== this.wish) return
-      const release = recording.releases[0]
-      if (recording.playable_asset_id === null) throw new Error('It has no audio file.')
-      const track: PlaybackTrack = {
-        asset_id: recording.playable_asset_id,
-        recording_id: id,
-        title: recording.title,
-        artist: recording.artist?.name ?? null,
-        release_id: release?.id ?? null,
-        release_title: release?.title ?? null,
-        duration_ms: recording.duration_ms,
-      }
-      this.report({ track, duration_ms: track.duration_ms })
-      await this.play(track)
-    } catch (error) {
-      if (wish === this.wish) this.report({ status: 'error', error: errorMessage(error) })
-    }
+    this.report({ status: 'error', error: 'It has no audio file.' })
   }
 
   async pause(): Promise<void> {

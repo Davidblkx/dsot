@@ -5,6 +5,7 @@ use super::*;
 use crate::config::{LogLevel, StorageMode, load};
 
 mod mirroring;
+mod playback;
 
 const TEXT: &str = r#"# My server
 

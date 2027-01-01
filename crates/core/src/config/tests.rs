@@ -222,3 +222,20 @@ fn automatic_syncs_are_on_unless_configured_otherwise() {
     assert_eq!(network.auto_sync_debounce_secs, 3);
     assert_eq!(result.warnings.len(), 1);
 }
+
+#[test]
+fn the_limits_for_queues_can_be_switched_off() {
+    let dir = tempfile::tempdir().unwrap();
+    let text = "[playback]\nqueue_prune_min_tracks = 0\nqueue_max_saved = \"many\"\n";
+    let result = load(&ConfigLoadOptions {
+        config_path: Some(write(dir.path(), "config.toml", text)),
+        env: vars(&[("DSOT_PLAYBACK_QUEUE_PRUNE_MIN_DURATION_SECS", "60")]),
+        ..Default::default()
+    });
+    let result = result.unwrap();
+    let playback = result.config.playback;
+    assert_eq!(playback.queue_prune_min_duration_secs, 60);
+    assert_eq!(playback.queue_prune_min_tracks, 0);
+    assert_eq!(playback.queue_max_saved, 50);
+    assert_eq!(result.warnings.len(), 1);
+}

@@ -30,7 +30,7 @@ These flags work with every command:
 
 | Command | Subcommands / Usage |
 | --- | --- |
-| `dsot search <QUERY>...` | Full-text FTS5 search across artists, composers, release groups, releases, and recordings |
+| `dsot search <QUERY>...` | Full-text FTS5 search across artists, composers, release groups, releases, recordings, and playlists |
 | `dsot artist` | `add`, `list`, `show`, `update`, `delete`, `alias-add` |
 | `dsot artist duplicates` | List [artists that may be the same](../guide/artists-and-activity.md#merging-duplicate-artists) |
 | `dsot artist merge <TARGET_ID> <SOURCE_ID>...` | Turn artists into one; the first one stays, and audio files are not modified |
@@ -45,6 +45,13 @@ These flags work with every command:
 | `dsot release` | `add`, `list`, `show`, `delete` |
 | `dsot recording` | `add`, `list`, `show`, `delete` |
 | `dsot track` | `add`, `list`, `delete` |
+| `dsot playlist` | `list`, `show`, `delete`; `duplicate <ID> [--name <NAME>]` |
+| `dsot playlist create <NAME> [--description <TEXT>] [--recording <ID>]...` | Create a [playlist](../guide/playback.md#playlists) |
+| `dsot playlist add <ID> [RECORDING_ID]... [--release <ID>]` | Append recordings, or everything on a release |
+| `dsot queue` | `list`, `show [ID]` (without an id, the one that this device uses), `shuffle`, `delete` |
+| `dsot queue resume <ID>` | Use a [queue](../guide/playback.md#queues) on this device, without playing it |
+| `dsot queue sync-to-playlist <ID> <PLAYLIST_ID>` | Make a queue the same as a playlist, except for the current track |
+| `dsot queue save-as-playlist <ID> <NAME>` | Create a playlist with what is in a queue |
 | `dsot inbox` | `add`, `list`, `resolve`, `fail`, `reopen`, `delete` |
 
 ---
@@ -74,6 +81,7 @@ These flags work with every command:
 | `dsot file list` | List indexed audio assets |
 | `dsot file show <ASSET_ID>` | Show an asset's metadata and all known copies/locations |
 | `dsot play <ID> [--volume <0-100>]` | Play a recording (its best file) or an audio file until it ends or you press Ctrl-C. Downloads it first if needed. Not in the Docker image. See [Playing Music](../guide/playback.md) |
+| `dsot play --release <ID>` / `--playlist <ID>` / `--queue <ID>` | Start a [queue](../guide/playback.md#queues) with a release or playlist, or go on with a queue, and play it until its end or Ctrl-C |
 | `dsot file fetch <ASSET_ID>` | Download an asset from the highest-priority available peer or S3 bucket |
 | `dsot file pin <ASSET_ID>` / `unpin <ASSET_ID>` | Keep an asset in local cache across prunes / allow eviction again |
 | `dsot file dangling [--volume <NAME>] [--delete]` | List audio files in `managed` local volumes that are not in the library, or delete them |

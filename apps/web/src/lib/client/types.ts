@@ -290,6 +290,7 @@ export interface SearchResults {
   recordings: Recording[]
   tracks: Track[]
   inbox_items: InboxItem[]
+  playlists: Playlist[]
   /** Recordings among these, or on these tracks, that have a file. */
   playable_recordings: Id[]
 }
@@ -317,6 +318,102 @@ export interface PlaybackSnapshot {
   volume: number
   muted: boolean
   error: string | null
+  /** Where the track is from. Missing if it is not from a queue. */
+  queue_id?: Id | null
+  queue_item_id?: Id | null
+  /** The desktop app may play another track, even if this one stopped. */
+  continues?: boolean
+}
+
+export interface Playlist {
+  id: Id
+  name: string
+  description: string | null
+  created_at_ms: number
+  updated_at_ms: number
+}
+
+export interface PlaylistSummary extends Playlist {
+  track_count: number
+  total_duration_ms: number
+}
+
+/** A recording in a playlist or queue, which can have it several times. */
+export interface ListItem {
+  id: Id
+  recording_id: Id
+  title: string
+  artist: string | null
+  release_id: Id | null
+  release_title: string | null
+  duration_ms: number | null
+  /** The best file of it. */
+  playable_asset_id: Id | null
+}
+
+export interface PlaylistDetails extends Playlist {
+  items: ListItem[]
+}
+
+export interface PlaylistInput {
+  name: string
+  description?: string
+  recording_ids?: Id[]
+}
+
+/** An empty description removes it. */
+export interface PlaylistPatch {
+  name?: string
+  description?: string
+}
+
+/** What comes after the last item, or with `track` after each one. */
+export type LoopMode = 'off' | 'queue' | 'track'
+
+/** What a device plays, or played. */
+export interface Queue {
+  id: Id
+  name: string | null
+  device_id: string
+  device_name: string
+  created_at_ms: number
+  updated_at_ms: number
+  /** Whether a device is using it. */
+  live: boolean
+  active_item_id: Id | null
+  loop_mode: LoopMode
+  source_playlist_id: Id | null
+  /** Used by this device, or by the server of this page. */
+  is_active_here: boolean
+}
+
+export interface QueueSummary extends Queue {
+  track_count: number
+  total_duration_ms: number
+  active_track_title: string | null
+}
+
+export interface QueueDetails extends Queue {
+  items: ListItem[]
+}
+
+/** What to play: one of the first four. */
+export interface StartQueueRequest {
+  recordings?: Id[]
+  release_id?: Id
+  album_id?: Id
+  playlist_id?: Id
+  /** Where to start. By default with the first one that has a file. */
+  start_recording_id?: Id
+  start_index?: number
+  name?: string
+}
+
+export interface QueueStep {
+  /** The item that was played. */
+  from?: Id | null
+  /** It was played to its end, so it may be repeated. */
+  ended?: boolean
 }
 
 export interface CatalogProvider {
@@ -805,6 +902,11 @@ export interface Config {
     repo: string
     default_labels: string[]
     base_url: string | null
+  }
+  playback: {
+    queue_prune_min_duration_secs: number
+    queue_prune_min_tracks: number
+    queue_max_saved: number
   }
 }
 

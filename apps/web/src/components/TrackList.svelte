@@ -3,6 +3,7 @@
   import { duration } from '../lib/format'
   import { player } from '../lib/stores/player.svelte'
   import PlayButton from './PlayButton.svelte'
+  import QueueActions from './QueueActions.svelte'
 
   interface Props {
     release: ReleaseDetails
@@ -11,16 +12,9 @@
   }
   let { release, onremove }: Props = $props()
   let tracks = $derived(release.tracks)
+  // The whole release is played, from here on.
   const play = (track: TrackDetails) =>
-    player.playAsset({
-      asset_id: track.playable_asset_id ?? '',
-      recording_id: track.recording_id,
-      title: track.title,
-      artist: track.artist ?? release.artist?.name ?? null,
-      release_id: release.id,
-      release_title: release.title,
-      duration_ms: track.duration_ms,
-    })
+    player.start({ release_id: release.id, start_recording_id: track.recording_id }, track.title)
   let hasFiles = $derived(tracks.some((track) => track.playable_asset_id !== null))
   let hasDiscs = $derived(tracks.some((track) => track.disc_number > 1))
 </script>
@@ -48,6 +42,7 @@
           {#if track.artist}<span class="muted small">{track.artist}</span>{/if}
         </a>
         <span class="muted number">{duration(track.duration_ms)}</span>
+        <QueueActions title={track.title} recordings={[track.recording_id]} />
         {#if onremove}
           <button
             class="button plain danger small"

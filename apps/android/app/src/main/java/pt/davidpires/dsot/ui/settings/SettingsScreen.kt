@@ -70,6 +70,7 @@ private fun SettingsContent(
         AppearanceSection(appearance)
         DeviceSection(editor)
         NetworkSection(editor)
+        PlaybackSection(editor)
         CatalogSection(editor)
         GitHubSection(editor)
         VolumesSection(editor, state.saved.config)

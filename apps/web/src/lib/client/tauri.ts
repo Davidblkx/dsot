@@ -82,6 +82,50 @@ export class TauriDsotClient implements DsotClient {
   updateComposer = (id: T.Id, patch: Partial<T.ComposerInput>) =>
     call<T.Composer>('update_composer', { id, patch })
   deleteComposer = (id: T.Id) => call<void>('delete_composer', { id })
+
+  listPlaylists = () => call<T.PlaylistSummary[]>('list_playlists')
+  getPlaylist = (id: T.Id) => call<T.PlaylistDetails>('get_playlist', { id })
+  createPlaylist = (input: T.PlaylistInput) => call<T.PlaylistDetails>('create_playlist', { input })
+  updatePlaylist = (id: T.Id, patch: T.PlaylistPatch) =>
+    call<T.Playlist>('update_playlist', { id, patch })
+  deletePlaylist = (id: T.Id) => call<void>('delete_playlist', { id })
+  duplicatePlaylist = (id: T.Id, name?: string) =>
+    call<T.PlaylistDetails>('duplicate_playlist', { id, name })
+  addToPlaylist = (id: T.Id, recordingIds: T.Id[]) =>
+    call<T.PlaylistDetails>('add_to_playlist', { id, recordingIds })
+  addReleaseToPlaylist = (id: T.Id, releaseId: T.Id) =>
+    call<T.PlaylistDetails>('add_release_to_playlist', { id, releaseId })
+  removePlaylistItem = (id: T.Id, itemId: T.Id) =>
+    call<T.PlaylistDetails>('remove_playlist_item', { id, itemId })
+  reorderPlaylistItem = (id: T.Id, itemId: T.Id, newIndex: number) =>
+    call<T.PlaylistDetails>('reorder_playlist_item', { id, itemId, newIndex })
+
+  listQueues = () => call<T.QueueSummary[]>('list_queues')
+  activeQueue = () => call<T.QueueDetails | null>('active_queue')
+  getQueue = (id: T.Id) => call<T.QueueDetails>('get_queue', { id })
+  startQueue = (request: T.StartQueueRequest) => call<T.QueueDetails>('start_queue', { request })
+  enqueue = (recordingIds: T.Id[], next: boolean) =>
+    call<T.QueueDetails>('enqueue', { recordingIds, next })
+  resumeQueue = (id: T.Id) => call<T.QueueDetails>('resume_queue', { id })
+  removeQueueItem = (id: T.Id, itemId: T.Id) =>
+    call<T.QueueDetails>('remove_queue_item', { id, itemId })
+  reorderQueueItem = (id: T.Id, itemId: T.Id, newIndex: number) =>
+    call<T.QueueDetails>('reorder_queue_item', { id, itemId, newIndex })
+  shuffleQueue = (id: T.Id) => call<T.QueueDetails>('shuffle_queue', { id })
+  setQueueLoop = (id: T.Id, mode: T.LoopMode) =>
+    call<T.QueueDetails>('set_queue_loop', { id, mode })
+  setActiveQueueItem = (id: T.Id, itemId: T.Id) =>
+    call<T.QueueDetails>('set_active_queue_item', { id, itemId })
+  nextQueueItem = (id: T.Id, step: T.QueueStep) =>
+    call<T.ListItem | null>('next_queue_item', { id, step })
+  previousQueueItem = (id: T.Id, step: T.QueueStep) =>
+    call<T.ListItem | null>('previous_queue_item', { id, step })
+  syncQueueToPlaylist = (id: T.Id, playlistId: T.Id) =>
+    call<T.QueueDetails>('sync_queue_to_playlist', { id, playlistId })
+  saveQueueAsPlaylist = (id: T.Id, name: string) =>
+    call<T.PlaylistDetails>('save_queue_as_playlist', { id, name })
+  deleteQueue = (id: T.Id) => call<void>('delete_queue', { id })
+
   editionCandidates = (id: T.Id) => call<T.EditionCandidatesReport>('edition_candidates', { id })
   previewVirtualEdition = (id: T.Id, provider: string, externalId: string) =>
     call<T.VirtualEditionPreview>('preview_virtual_edition', { id, provider, externalId })
@@ -112,6 +156,10 @@ export class TauriDsotClient implements DsotClient {
   playbackPlay = (assetId: T.Id) => call<T.PlaybackSnapshot>('playback_play', { assetId })
   playbackPlayRecording = (recordingId: T.Id) =>
     call<T.PlaybackSnapshot>('playback_play_recording', { recordingId })
+  playbackPlayQueueItem = (queueId: T.Id, itemId: T.Id) =>
+    call<T.PlaybackSnapshot>('playback_play_queue_item', { queueId, itemId })
+  playbackNext = () => call<T.PlaybackSnapshot>('playback_next')
+  playbackPrevious = () => call<T.PlaybackSnapshot>('playback_previous')
   playbackPause = () => call<T.PlaybackSnapshot>('playback_pause')
   playbackResume = () => call<T.PlaybackSnapshot>('playback_resume')
   playbackStop = () => call<T.PlaybackSnapshot>('playback_stop')

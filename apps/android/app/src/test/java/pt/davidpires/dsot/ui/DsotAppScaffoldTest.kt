@@ -116,6 +116,7 @@ class DsotAppScaffoldTest {
             "Inbox" to "Buy tickets",
             "Storage" to "not mounted",
             "Devices" to "Laptop",
+            "Queues" to "There are no other queues.",
             "Settings" to "Appearance",
         )
         for ((name, text) in texts) {
@@ -169,7 +170,7 @@ class DsotAppScaffoldTest {
         awaitText("Fetching the file…")
         compose.runOnIdle { player.become(Player.STATE_READY) }
         awaitText("Low & Friends · Trust")
-        assertEquals("asset:t2-asset", player.currentMediaItem?.mediaId)
+        assertEquals("Candy Girl", player.mediaMetadata.title.toString())
         destination("Devices").performClick()
         compose.onNodeWithContentDescription("Pause").performClick()
         compose.waitUntil(5_000) { !player.playWhenReady }
@@ -239,7 +240,92 @@ class DsotAppScaffoldTest {
         compose.onNode(hasSetTextAction()).performTextInput("canada")
         awaitText("Recordings")
         compose.onNodeWithContentDescription("Play Canada").performClick()
-        compose.waitUntil(5_000) { player.currentMediaItem?.mediaId == "recording:t1-recording" }
+        awaitTrack("Canada")
+    }
+
+    private fun awaitTrack(title: String) = compose.waitUntil(5_000) {
+        // Answers of the library arrive on this thread.
+        compose.waitForIdle()
+        player.mediaMetadata.title == title
+    }
+
+    private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction())
+
+    @Test
+    @Config(qualifiers = CLOSED)
+    fun `an album is played, and its queue is changed and looped`() {
+        awaitText("Low")
+        destination("Albums").performClick()
+        awaitText("Low · 2002")
+        row("Trust").performClick()
+        awaitText("Play album")
+        compose.onNodeWithText("Play album").performScrollTo().performClick()
+        awaitText("Fetching the file…")
+        compose.runOnIdle { player.become(Player.STATE_READY) }
+        compose.onNodeWithContentDescription("Next").performClick()
+        compose.waitUntil(5_000) { player.seeks == listOf(Player.COMMAND_SEEK_TO_NEXT) }
+        compose.onNodeWithContentDescription("Loop: off").performClick()
+        compose.waitUntil(5_000) { hasDescription("Loop: the queue") }
+
+        compose.onNodeWithContentDescription("More for Candy Girl").performScrollTo().performClick()
+        compose.onNodeWithText("Play next").performClick()
+        awaitText("\u201cCandy Girl\u201d plays next.")
+        compose.onNodeWithContentDescription("Queue").performClick()
+        awaitText("Saved queues")
+        awaitText("Started on Fold · 4 tracks · 13:20")
+        compose.onNodeWithText("Shuffle").performClick()
+        compose.waitUntil(5_000) { backend.calls.any { it.startsWith("shuffleQueue") } }
+        compose.onNodeWithContentDescription("Change Time Is the Diamond").performClick()
+        compose.onNodeWithText("Remove").performClick()
+        awaitText("Started on Fold · 3 tracks · 10:00")
+    }
+
+    private fun hasDescription(text: String) =
+        compose.onAllNodes(hasContentDescription(text)).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    @Config(qualifiers = CLOSED)
+    fun `queues of other devices are resumed`() {
+        val items = backend.createPlaylist("Mix", null, listOf("t1-recording", "t2-recording")).items
+        backend.lists.put("far", "Laptop", "Evening", items, items[1].id)
+        awaitText("Low")
+        compose.onNodeWithContentDescription("Queues").performClick()
+        awaitText("Evening")
+        awaitText("Resume")
+        button("Resume").performClick()
+        awaitTrack("Candy Girl")
+        awaitText("Started on Laptop · 2 tracks · 6:40")
+        compose.onNodeWithText("There are no other queues.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = OPEN)
+    fun `playlists are filled from albums and played`() {
+        backend.createPlaylist("Mix", "For the road", emptyList())
+        awaitText("Low")
+        row("Low").performClick()
+        awaitText("Trust")
+        row("Trust").performScrollTo().performClick()
+        awaitText("Play album")
+        compose.onNodeWithContentDescription("More for Trust").performScrollTo().performClick()
+        compose.onNodeWithText("Add to playlist…").performClick()
+        awaitText("0 tracks")
+        button("Mix").performClick()
+        awaitText("\u201cTrust\u201d was added to \u201cMix\u201d.")
+        destination("Playlists").performScrollTo().performClick()
+        awaitText("3 tracks · 10:00")
+        compose.onNodeWithContentDescription("New playlist").assertIsDisplayed()
+        row("Mix").performClick()
+        awaitText("For the road")
+        compose.onNodeWithText("Play playlist").performClick()
+        awaitTrack("Canada")
+        compose.onNodeWithContentDescription("Change Candy Girl").performClick()
+        compose.onNodeWithText("Move up").performClick()
+        compose.waitUntil(5_000) {
+            backend.lists.playlists.values.first().items.first().title == "Candy Girl"
+        }
+        // The queue stays as it was.
+        assertEquals("Canada", backend.activeQueue()!!.items.first().title)
     }
 
     @Test

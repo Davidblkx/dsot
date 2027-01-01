@@ -135,6 +135,16 @@ relay_urls = []
 # default_labels = ["from-app"]
 # Another server with the same API, such as GitHub Enterprise.
 # base_url = "https://api.github.com"
+
+[playback]
+# Every queue is kept, so that you can go on with it later, here or on another
+# device. Starting a new one deletes those that no device is using, if they are
+# shorter than this many seconds and also do not have more tracks than this.
+# Set one of them to 0 to keep short queues.
+# queue_prune_min_duration_secs = 1800
+# queue_prune_min_tracks = 4
+# The oldest ones are deleted if there are more than this; 0 for no limit.
+# queue_max_saved = 50
 "#;
 
 const NAME_PLACEHOLDER: &str = "# name = \"living-room\"";

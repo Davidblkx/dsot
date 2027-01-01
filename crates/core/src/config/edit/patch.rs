@@ -21,6 +21,7 @@ pub struct ConfigPatch {
     pub storage: Option<StoragePatch>,
     pub http: Option<HttpPatch>,
     pub github: Option<GitHubPatch>,
+    pub playback: Option<PlaybackPatch>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -155,6 +156,14 @@ pub struct GitHubPatch {
     pub default_labels: Option<Vec<String>>,
     #[serde(deserialize_with = "present")]
     pub base_url: Option<Option<String>>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PlaybackPatch {
+    pub queue_prune_min_duration_secs: Option<u64>,
+    pub queue_prune_min_tracks: Option<u64>,
+    pub queue_max_saved: Option<u64>,
 }
 
 /// Tell `null` apart from a missing field.

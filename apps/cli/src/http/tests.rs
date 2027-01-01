@@ -11,6 +11,7 @@ mod github;
 #[allow(dead_code, reason = "shared with the tests of the core")]
 #[path = "../../../../crates/core/tests/common/http.rs"]
 mod mock_http;
+mod queues;
 mod stream;
 
 use axum::body::{Body, to_bytes};

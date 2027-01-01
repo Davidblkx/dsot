@@ -19,7 +19,7 @@ DSOT is built for people who own their music—physical media and digital librar
   - **Native Android App:** Kotlin + Jetpack Compose with adaptive two-pane layouts for foldables (Samsung Z Fold) and tablets, plus **Android Auto** browsing, search & playback.
   - **Self-Hosted Server & Web UI:** `dsot serve --http` and multi-arch Docker (`linux/amd64`, `linux/arm64`) with device-local Argon2id password auth, first-run Web UI setup, and Bearer API tokens.
 
-> **Current focus:** Catalog management, multi-provider importing, storage/file organization, cross-device sync, and playback of single tracks are live today. Queues and playlists are up next.
+> **Current focus:** Catalog management, multi-provider importing, storage/file organization, cross-device sync, and playback with playlists and persistent, synced queues are live today.
 
 ---
 

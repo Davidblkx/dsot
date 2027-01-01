@@ -54,7 +54,7 @@ While DSOT is open (Desktop, Android, or `dsot serve`), it syncs with the networ
 | `auto_sync_interval_secs` | `900` | Sync regularly, every 15 minutes (`0` = never) |
 | `auto_sync_debounce_secs` | `10` | Sync once nothing changed on this device for 10 seconds (`0` = not after changes) |
 
-You find them under **Settings → Network** as well. Changes to them are used without a restart. On Android, nothing runs while the app is closed. Other CLI commands do not sync in the background either.
+Changes to [queues](./playback.md#fast-syncing) only wait for half a second. You find these settings under **Settings → Network** as well. Changes to them are used without a restart. On Android, nothing runs while the app is closed. Other CLI commands do not sync in the background either.
 
 ### On Demand
 

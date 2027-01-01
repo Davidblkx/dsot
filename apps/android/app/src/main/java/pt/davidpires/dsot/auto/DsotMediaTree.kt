@@ -6,26 +6,37 @@ import pt.davidpires.dsot.data.DsotBackend
 import pt.davidpires.dsot.data.DsotRepository
 import pt.davidpires.dsot.ffi.AlbumSummary
 import pt.davidpires.dsot.ffi.ArtistSummary
+import pt.davidpires.dsot.ffi.Playlist
+import pt.davidpires.dsot.ffi.PlaylistSummary
+import pt.davidpires.dsot.ffi.QueueDetails
+import pt.davidpires.dsot.ffi.QueueSummary
 import pt.davidpires.dsot.ffi.RecordingDetails
 import pt.davidpires.dsot.ffi.Release
 import pt.davidpires.dsot.ffi.ReleaseDetails
+import pt.davidpires.dsot.ffi.StartQueueRequest
 import pt.davidpires.dsot.ffi.Track
+import pt.davidpires.dsot.ui.common.plural
 
 /**
  * The library as media players and cars browse it: `root` → `artists` → `artist:<id>` →
- * `release:<id>` → `track:<id>`, and `root` → `albums` → `release:<id>`. Only tracks with a file
- * are listed. The app itself plays `asset:<id>` and `recording:<id>`.
+ * `release:<id>` → `track:<id>`, `root` → `albums` → `release:<id>`, `root` → `playlists` →
+ * `playlist:<id>`, and `root` → `queues` → `queue:<id>`. Only tracks with a file are listed.
+ * The app itself plays `queue-item:<queue>/<item>`.
  */
 class DsotMediaTree(private val repository: DsotRepository) {
     val root: MediaItem = folder(ROOT, "DSOT", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
     private val artists = folder(ARTISTS, "Artists", MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS)
     private val albums = folder(ALBUMS, "Albums", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
+    private val playlists = folder(PLAYLISTS, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
+    private val queues = folder(QUEUES, "Queues", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
 
     /** `null` if there is nothing with this id. Fails if an entry was deleted. */
     suspend fun item(mediaId: String): MediaItem? = when (mediaId) {
         ROOT -> root
         ARTISTS -> artists
         ALBUMS -> albums
+        PLAYLISTS -> playlists
+        QUEUES -> queues
         else -> {
             val (kind, id) = split(mediaId)
             when (kind) {
@@ -33,24 +44,48 @@ class DsotMediaTree(private val repository: DsotRepository) {
                 RELEASE -> repository.read { getRelease(id) }.toItem()
                 TRACK -> repository.read { track(id) }
                 RECORDING -> repository.read { getRecording(id) }.toItem()
+                PLAYLIST -> repository.read { listPlaylists() }.find { it.playlist.id == id }?.toItem()
+                QUEUE -> repository.read { listQueues() }.find { it.queue.id == id }?.toItem()
                 else -> null
             }
         }
     }
 
-    /** What the player needs to play an item that a controller asks for. `null` if it cannot be. */
-    suspend fun playable(item: MediaItem): MediaItem? {
-        val (kind, id) = split(item.mediaId)
-        val isKnown = kind == ASSET || (kind == RECORDING && item.mediaMetadata.title != null)
-        if (isKnown) return item.from(kind, id)
-        return item(item.mediaId)?.takeIf { it.mediaMetadata.isPlayable == true }
+    /**
+     * What the player needs to play something. Starts a queue or goes on with one, so that there
+     * is something after it. `null` if it cannot be played.
+     */
+    suspend fun play(mediaId: String): MediaItem? {
+        QueuePosition.parse(mediaId)?.let { (queue, item) ->
+            return repository.read { getQueue(queue) }.items.find { it.id == item }?.toMediaItem(queue)
+        }
+        val (kind, id) = split(mediaId)
+        val details = when (kind) {
+            QUEUE -> repository.write { resumeQueue(id) }
+            PLAYLIST -> repository.write { startQueue(StartQueueRequest(playlistId = id)) }
+            RELEASE -> repository.write { startQueue(StartQueueRequest(releaseId = id)) }
+            RECORDING -> repository.write { startQueue(StartQueueRequest(listOf(id))) }
+            TRACK -> repository.write { startAt(id) }
+            else -> null
+        }
+        return details?.let { it.activeItem?.toMediaItem(it.queue.id) }
+    }
+
+    /** The whole release, from this track on. */
+    private fun DsotBackend.startAt(trackId: String): QueueDetails? {
+        val track = listTracks().find { it.id == trackId } ?: return null
+        return startQueue(
+            StartQueueRequest(releaseId = track.releaseId, startRecordingId = track.recordingId),
+        )
     }
 
     /** `null` if there is no folder with this id. */
     suspend fun children(mediaId: String): List<MediaItem>? = when (mediaId) {
-        ROOT -> listOf(artists, albums)
+        ROOT -> listOf(artists, albums, playlists, queues)
         ARTISTS -> repository.read { listArtists() }.sortedBy(::sortKey).map { artistItem(it.id, it.name) }
         ALBUMS -> repository.read { items(listAlbums().sortedBy { it.title.lowercase() }) }
+        PLAYLISTS -> repository.read { listPlaylists() }.filter { it.trackCount > 0u }.map { it.toItem() }
+        QUEUES -> repository.read { listQueues() }.filter { it.trackCount > 0u }.map { it.toItem() }
         else -> {
             val (kind, id) = split(mediaId)
             when (kind) {
@@ -67,7 +102,7 @@ class DsotMediaTree(private val repository: DsotRepository) {
         }
     }
 
-    /** Artists, albums and tracks, in this order. */
+    /** Artists, albums, playlists and tracks, in this order. */
     suspend fun search(query: String): List<MediaItem> = repository.read {
         val found = search(query)
         // Tracks are found without their artist, album and duration.
@@ -76,6 +111,7 @@ class DsotMediaTree(private val repository: DsotRepository) {
             .associateWith { getRelease(it) }
         found.artists.map { artistItem(it.id, it.name) } +
             found.releases.map { releases.getValue(it.id).toItem() } +
+            found.playlists.map { playlistItem(it, null) } +
             // Editions of an album share their recordings.
             found.tracks.distinctBy { it.recordingId }.mapNotNull { releases.getValue(it.releaseId).trackItem(it.id) }
                 .filter { it.mediaMetadata.isPlayable == true }
@@ -101,6 +137,10 @@ class DsotMediaTree(private val repository: DsotRepository) {
         const val ARTIST = "artist"
         const val RELEASE = "release"
         const val TRACK = "track"
+        const val PLAYLISTS = "playlists"
+        const val QUEUES = "queues"
+        const val PLAYLIST = "playlist"
+        const val QUEUE = "queue"
     }
 }
 
@@ -127,6 +167,27 @@ private fun browsable(title: String, type: Int) = MediaMetadata.Builder()
     .setIsPlayable(false)
 
 private fun folder(id: String, title: String, type: Int) = mediaItem(id, browsable(title, type))
+
+/** Plays as a whole, so that one touch in a car is enough. */
+private fun listItem(id: String, title: String, subtitle: String?) = mediaItem(
+    id,
+    MediaMetadata.Builder()
+        .setTitle(title)
+        .setSubtitle(subtitle)
+        .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
+        .setIsBrowsable(false)
+        .setIsPlayable(true),
+)
+
+private fun playlistItem(playlist: Playlist, about: String?) =
+    listItem("${DsotMediaTree.PLAYLIST}:${playlist.id}", playlist.name, about ?: playlist.description)
+
+private fun PlaylistSummary.toItem() = playlistItem(playlist, plural(trackCount, "track"))
+
+private fun QueueSummary.toItem(): MediaItem {
+    val about = listOfNotNull(queue.deviceName, activeTrackTitle?.let { "at \u201c$it\u201d" })
+    return listItem("${DsotMediaTree.QUEUE}:${queue.id}", queue.title, about.joinToString(" · "))
+}
 
 private fun artistItem(id: String, name: String): MediaItem =
     mediaItem("${DsotMediaTree.ARTIST}:$id", browsable(name, MediaMetadata.MEDIA_TYPE_ARTIST))

@@ -15,7 +15,7 @@ It lets you organize your artists, albums, tracks, and digital audio files acros
   - **Native Android app** with adaptive two-pane layouts for foldables (such as Samsung Z Fold) and tablets, plus **Android Auto** browsing, search and playback.
   - **Self-hosted Server & Docker** exposing a Web UI and `/api/v1` REST API with local Argon2id password authentication and Bearer API tokens.
 
-> **Note on playback:** DSOT [plays single tracks](./guide/playback.md) on every device. Queues and playlists are the next major area of development.
+> **Note on playback:** DSOT [plays your music](./guide/playback.md) on every device, with playlists and with queues that you can continue on another one. Files are downloaded completely before they play.
 
 ## Where to Start
 

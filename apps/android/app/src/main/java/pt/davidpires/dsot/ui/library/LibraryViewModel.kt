@@ -75,6 +75,11 @@ class LibraryViewModel(repository: DsotRepository) : DsotViewModel(repository) {
         _order.value = order
     }
 
+    /** Show what has this key. */
+    fun open(key: String) {
+        _opened.trySend(key)
+    }
+
     fun show(artistId: String) {
         selected.value = artistId
     }

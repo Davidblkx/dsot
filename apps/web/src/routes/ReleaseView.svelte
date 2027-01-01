@@ -5,6 +5,7 @@
   import EditionList from '../components/EditionList.svelte'
   import FormModal from '../components/FormModal.svelte'
   import Loading from '../components/Loading.svelte'
+  import QueueActions from '../components/QueueActions.svelte'
   import TrackList from '../components/TrackList.svelte'
   import VirtualEditionModal from '../components/VirtualEditionModal.svelte'
   import { editionName } from '../lib/albums'
@@ -12,6 +13,7 @@
   import { useClient } from '../lib/context'
   import { optional, providerName } from '../lib/format'
   import { Action, Loader } from '../lib/loader.svelte'
+  import { player } from '../lib/stores/player.svelte'
   import { router } from '../lib/stores/router.svelte'
 
   let { id }: { id: string } = $props()
@@ -72,6 +74,20 @@
         {/if}
       </div>
       <div class="row">
+        {#if shown.tracks.some((track) => track.playable_asset_id !== null)}
+          <button
+            class="button primary small"
+            onclick={() => player.start({ release_id: id }, shown.title)}
+          >
+            Play album
+          </button>
+        {/if}
+        {#if shown.tracks.length > 0}
+          <QueueActions
+            title={shown.title}
+            recordings={shown.tracks.map((track) => track.recording_id)}
+          />
+        {/if}
         {#if shown.release_group}
           <button class="button small" onclick={() => (form = 'album')}>Edit album</button>
         {/if}

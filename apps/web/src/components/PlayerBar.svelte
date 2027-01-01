@@ -2,6 +2,7 @@
   import { duration, elapsed } from '../lib/format'
   import { player } from '../lib/stores/player.svelte'
   import Icon from './Icon.svelte'
+  import LoopButton from './LoopButton.svelte'
 
   let now = $derived(player.snapshot)
   let track = $derived(now.track)
@@ -36,12 +37,30 @@
   <div class="controls">
     <button
       class="button plain"
+      onclick={player.previous}
+      disabled={player.queue === null}
+      aria-label="Previous"
+      title="Previous track"
+    >
+      <Icon name="previous" />
+    </button>
+    <button
+      class="button plain"
       onclick={() => player.togglePlayPause()}
       disabled={isFetching}
       aria-label={now.status === 'playing' ? 'Pause' : 'Play'}
       title={now.status === 'playing' ? 'Pause' : 'Play'}
     >
       <Icon name={now.status === 'playing' ? 'pause' : 'play'} />
+    </button>
+    <button
+      class="button plain"
+      onclick={player.next}
+      disabled={player.queue === null}
+      aria-label="Next"
+      title="Next track"
+    >
+      <Icon name="next" />
     </button>
     <button
       class="button plain"
@@ -67,6 +86,12 @@
       onchange={(event) => seek(event.currentTarget.valueAsNumber)}
     />
     <span class="time">{duration(now.duration_ms)}</span>
+  </div>
+  <div class="queue">
+    {#if player.queue}<LoopButton mode={player.queue.loop_mode} />{/if}
+    <a class="button plain" href="/queues" aria-label="Queue" title="Queue">
+      <Icon name="queue" />
+    </a>
   </div>
   <div class="volume">
     <button
@@ -102,7 +127,7 @@
     bottom: var(--bottom, 0);
     z-index: 2;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 2fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 2fr) auto auto;
     align-items: center;
     gap: var(--space-1) var(--space-4);
     padding: var(--space-2) var(--space-6);
@@ -127,6 +152,7 @@
 
   .controls,
   .position,
+  .queue,
   .volume {
     display: flex;
     align-items: center;
@@ -175,7 +201,7 @@
     }
 
     /* Phones have keys for that. */
-    .volume input {
+    .volume {
       display: none;
     }
   }

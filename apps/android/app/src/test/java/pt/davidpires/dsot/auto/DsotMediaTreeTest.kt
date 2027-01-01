@@ -35,13 +35,16 @@ class DsotMediaTreeTest {
     }
 
     @Test
-    fun `the root has artists and albums`() = test { tree ->
+    fun `the root has artists, albums, playlists and queues`() = test { tree ->
         assertEquals("root", tree.root.mediaId)
         assertEquals(true, tree.root.mediaMetadata.isBrowsable)
-        val (artists, albums) = tree.children("root")!!
+        assertEquals(listOf("artists", "albums", "playlists", "queues"), ids(tree.children("root")))
+        val (artists, albums, playlists, queues) = tree.children("root")!!
         assertEquals("Artists", artists.mediaMetadata.title)
         assertTrue(artists.isFolderOf(MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS))
         assertTrue(albums.isFolderOf(MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS))
+        assertTrue(playlists.isFolderOf(MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS))
+        assertEquals("Queues", queues.mediaMetadata.title)
     }
 
     @Test
@@ -110,23 +113,47 @@ class DsotMediaTreeTest {
 
     private fun source(item: MediaItem?) = item?.localConfiguration?.uri?.toString()
 
-    private fun asked(id: String, title: String? = null) = MediaItem.Builder().setMediaId(id)
-        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build()
+    @Test
+    fun `a track is played in a queue with the rest of its album`() = test { tree ->
+        val track = tree.play("track:t2")
+        assertEquals("dsot://recording/t2-recording", source(track))
+        assertEquals("Candy Girl", track?.mediaMetadata?.title)
+        val queue = checkNotNull(backend.activeQueue())
+        assertEquals(listOf("Canada", "Candy Girl", "Time Is the Diamond"), queue.items.map { it.title })
+        assertEquals(QueuePosition(queue.queue.id, queue.activeItemId!!), track?.queuePosition)
+        // What our own app asks for.
+        assertEquals(source(track), source(tree.play(track!!.mediaId)))
+        assertEquals(1, backend.lists.queues.size)
+
+        assertEquals("Trust", tree.play("release:trust")?.mediaMetadata?.albumTitle)
+        assertEquals("Canada", tree.play("recording:t1-recording")?.mediaMetadata?.title)
+        for (id in listOf("", "artist:low", "track:gone", "queue-item:x")) assertNull(tree.play(id))
+    }
 
     @Test
-    fun `the player learns where a track is`() = test { tree ->
-        val track = tree.playable(asked("track:t1"))
-        assertEquals("dsot://recording/t1-recording", source(track))
-        assertEquals("Canada", track?.mediaMetadata?.title)
-        val asset = tree.playable(asked("asset:t1-asset", "Canada"))
-        assertEquals("dsot://asset/t1-asset", source(asset))
-        assertEquals("Canada", asset?.mediaMetadata?.title)
-        assertEquals("dsot://recording/x", source(tree.playable(asked("recording:x", "X"))))
-        val recording = tree.playable(asked("recording:t1-recording"))
-        assertEquals("Trust", recording?.mediaMetadata?.albumTitle)
-        for (id in listOf("", "release:trust", "track:t3", "track:gone")) {
-            assertNull(tree.playable(asked(id)))
+    fun `playlists and queues are played with one touch`() = test { tree ->
+        val mix = backend.createPlaylist("Mix", null, listOf("t2-recording", "t1-recording")).playlist.id
+        backend.createPlaylist("Empty", null, emptyList())
+        val playlists = tree.children("playlists")!!
+        assertEquals(listOf("playlist:$mix"), ids(playlists))
+        with(playlists[0].mediaMetadata) {
+            assertEquals("Mix", title)
+            assertEquals("2 tracks", subtitle)
+            assertEquals(true, isPlayable)
+            assertEquals(false, isBrowsable)
         }
+        assertEquals("Mix", tree.item("playlist:$mix")?.mediaMetadata?.title)
+        assertEquals(listOf("playlist:$mix"), ids(tree.search("mix")))
+        assertEquals("Candy Girl", tree.play("playlist:$mix")?.mediaMetadata?.title)
+
+        val items = backend.lists.playlist(mix).items
+        backend.lists.put("far", "Laptop", "Evening", items, items[1].id)
+        val queue = tree.children("queues")!!.last()
+        assertEquals("queue:far", queue.mediaId)
+        assertEquals("Laptop · at \u201cCanada\u201d", queue.mediaMetadata.subtitle)
+        assertEquals("Evening", tree.item("queue:far")?.mediaMetadata?.title)
+        assertEquals("Canada", tree.play("queue:far")?.mediaMetadata?.title)
+        assertEquals("far", backend.lists.activeId)
     }
 
     @Test

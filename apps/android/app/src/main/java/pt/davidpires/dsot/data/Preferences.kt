@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ThemeMode { Dark, Light, System }
 
 /** What the library lists. */
-enum class LibraryTab { Artists, Albums, Composers }
+enum class LibraryTab { Artists, Albums, Composers, Playlists }
 
 data class Appearance(
     val theme: ThemeMode = ThemeMode.Dark,

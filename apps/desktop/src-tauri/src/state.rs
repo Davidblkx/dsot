@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use dsot_core::Result;
 use dsot_core::app::App;
 use dsot_core::config::{ConfigLoadOptions, load};
@@ -11,7 +13,7 @@ use crate::playback::DesktopPlayback;
 pub struct DesktopState {
     sources: ConfigLoadOptions,
     app: Mutex<Option<App>>,
-    pub playback: DesktopPlayback,
+    pub playback: Arc<DesktopPlayback>,
 }
 
 impl DesktopState {
@@ -19,7 +21,7 @@ impl DesktopState {
         Self {
             sources,
             app: Mutex::default(),
-            playback: DesktopPlayback::default(),
+            playback: Arc::default(),
         }
     }
 

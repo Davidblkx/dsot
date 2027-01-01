@@ -18,13 +18,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pt.davidpires.dsot.ffi.SearchResults
+import pt.davidpires.dsot.ffi.StartQueueRequest
 import pt.davidpires.dsot.ui.common.EntryRow
 import pt.davidpires.dsot.ui.common.Heading
 import pt.davidpires.dsot.ui.common.Load
 import pt.davidpires.dsot.ui.common.Loaded
 import pt.davidpires.dsot.ui.common.Muted
 import pt.davidpires.dsot.ui.player.LocalPlayer
-import pt.davidpires.dsot.ui.player.TrackInfo
+import pt.davidpires.dsot.ui.queue.Chosen
+import pt.davidpires.dsot.ui.queue.MoreButton
 import pt.davidpires.dsot.ui.theme.DsotIcons
 
 @Composable
@@ -79,6 +81,11 @@ private fun LazyListScope.hits(
     group("Album releases", found.releases) { release ->
         EntryRow(release.title, release.editionName) { open(LibraryKind.Release.key(release.id)) }
     }
+    group("Playlists", found.playlists) { playlist ->
+        EntryRow(playlist.name, playlist.description) {
+            open(LibraryKind.Playlist.key(playlist.id))
+        }
+    }
     group("Recordings", found.recordings) { recording ->
         val player = LocalPlayer.current
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -86,13 +93,18 @@ private fun LazyListScope.hits(
                 EntryRow(recording.title, null) { model.openRecording(recording.id) }
             }
             if (player != null && recording.id in found.playableRecordings) {
-                IconButton({ player.playRecording(recording.id, TrackInfo(recording.title)) }) {
+                IconButton(
+                    { player.start(StartQueueRequest(listOf(recording.id)), recording.title) },
+                ) {
                     Icon(DsotIcons.Play, "Play ${recording.title}")
                 }
             }
+            MoreButton(Chosen(recording.title, listOf(recording.id)))
         }
     }
-    val sizes = with(found) { listOf(artists, composers, releaseGroups, releases, recordings) }
+    val sizes = with(found) {
+        listOf(artists, composers, releaseGroups, releases, playlists, recordings)
+    }
     if (sizes.all { it.isEmpty() }) item { Muted("Nothing found.", Modifier.padding(16.dp)) }
 }
 

@@ -1,19 +1,8 @@
 package pt.davidpires.dsot.ui.settings
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import java.math.BigDecimal
 import java.math.RoundingMode
-import kotlinx.serialization.json.JsonPrimitive
 import pt.davidpires.dsot.data.flag
 import pt.davidpires.dsot.data.text
 import pt.davidpires.dsot.ui.common.Section
@@ -45,31 +34,15 @@ fun MirrorSettings(editor: Editor) {
             min = 1,
             max = MAX_CONCURRENT,
         )
-        Speed(editor, "storage", "mirror_max_bytes_per_sec")
+        editor.Converted(
+            "Speed limit for mirroring, in MB/s",
+            "storage",
+            "mirror_max_bytes_per_sec",
+            hint = "For all files together. 0 for no limit.",
+            show = ::megabytes,
+            parse = ::bytesPerSecond,
+        )
     }
-}
-
-@Composable
-private fun Speed(editor: Editor, vararg path: String) {
-    val current = editor.config.text(*path)
-    var text by remember { mutableStateOf(megabytes(current)) }
-    // Changed from outside, not by typing "1." on the way to "1.5".
-    if (bytesPerSecond(text)?.toString() != current && bytesPerSecond(text) != null) {
-        text = megabytes(current)
-    }
-    OutlinedTextField(
-        text,
-        { typed ->
-            text = typed
-            bytesPerSecond(typed)?.let { editor.model.set(JsonPrimitive(it), *path) }
-        },
-        Modifier.fillMaxWidth(),
-        label = { Text("Speed limit for mirroring, in MB/s") },
-        supportingText = { Text("For all files together. 0 for no limit.") },
-        isError = bytesPerSecond(text) == null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        singleLine = true,
-    )
 }
 
 /** From bytes, as in the configuration. */

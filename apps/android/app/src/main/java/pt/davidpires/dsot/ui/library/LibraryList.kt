@@ -20,7 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +37,9 @@ import pt.davidpires.dsot.ui.common.EntryRow
 import pt.davidpires.dsot.ui.common.Loaded
 import pt.davidpires.dsot.ui.common.Muted
 import pt.davidpires.dsot.ui.common.Wrapping
+import pt.davidpires.dsot.ui.common.duration
 import pt.davidpires.dsot.ui.common.plural
+import pt.davidpires.dsot.ui.playlist.PlaylistViewModel
 import pt.davidpires.dsot.ui.theme.DsotIcons
 
 /** A row or a card. */
@@ -53,6 +55,7 @@ private data class Entry(
 @Composable
 fun LibraryList(
     model: LibraryViewModel,
+    playlists: PlaylistViewModel,
     store: AppearanceStore,
     selected: String?,
     open: (String) -> Unit,
@@ -76,13 +79,15 @@ fun LibraryList(
         LibraryTab.Artists -> Artists(model, isGrid, selected, open)
         LibraryTab.Albums -> Albums(model, isGrid, selected, open)
         LibraryTab.Composers -> Composers(model, isGrid, selected, open)
+        LibraryTab.Playlists -> Playlists(playlists, isGrid, selected, open)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Tabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
-    PrimaryTabRow(selected.ordinal) {
+    // Four do not fit on a narrow phone.
+    PrimaryScrollableTabRow(selected.ordinal, edgePadding = 0.dp) {
         for (tab in LibraryTab.entries) {
             Tab(tab == selected, { onSelect(tab) }, text = { Text(tab.name, maxLines = 1) })
         }
@@ -151,6 +156,25 @@ private fun Composers(
         }
         val nothing = "No composers yet. Add those of your classical music here, and choose them " +
             "for an album with \u201cEdit album\u201d."
+        Entries(entries, nothing, isGrid, selected, open)
+    }
+}
+
+@Composable
+private fun Playlists(
+    model: PlaylistViewModel,
+    isGrid: Boolean,
+    selected: String?,
+    open: (String) -> Unit,
+) {
+    val playlists by model.playlists.collectAsStateWithLifecycle()
+    Loaded(playlists, model::retry) { all ->
+        val entries = all.map {
+            val about = "${plural(it.trackCount, "track")} · ${duration(it.totalDurationMs)}"
+            Entry(LibraryKind.Playlist.key(it.playlist.id), it.playlist.name, about)
+        }
+        val nothing = "No playlists yet. Create one here, or with the \u201c…\u201d button next to " +
+            "a track or an album."
         Entries(entries, nothing, isGrid, selected, open)
     }
 }

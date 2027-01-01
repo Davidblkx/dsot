@@ -18,6 +18,8 @@ mod github;
 mod guard;
 mod inbox;
 mod library;
+mod playlists;
+mod queues;
 mod static_web;
 mod storage;
 mod tasks;
@@ -78,6 +80,8 @@ pub fn build_router(state: AppState) -> Router {
         .merge(albums::routes())
         .merge(composers::routes())
         .merge(editions::routes())
+        .merge(playlists::routes())
+        .merge(queues::routes())
         .merge(tasks::routes())
         .merge(catalog::routes())
         .merge(inbox::routes())

@@ -68,6 +68,33 @@ Every error returns a consistent JSON envelope:
 | `GET`, `POST /api/v1/tracks` | List / create tracks |
 | `DELETE /api/v1/tracks/{id}` | Delete a track |
 
+### Playlists & Queues
+
+Playlists and queues are answered with their `items`, each with its own `id`, its `recording_id`, and what is shown about it. `playable_asset_id` is its best audio file, or `null`. See [Playing Music](../guide/playback.md#queues) for what the actions do.
+
+| Method & Path | Description |
+| --- | --- |
+| `GET`, `POST /api/v1/playlists` | List (each with its number of tracks and length) / create playlists (`name`, optional `description` and `recording_ids`) |
+| `GET`, `PATCH`, `DELETE /api/v1/playlists/{id}` | Read / update (`name`, `description`) / delete a playlist |
+| `POST /api/v1/playlists/{id}/duplicate` | Copy a playlist (`{}` or `{ "name": "..." }`) |
+| `POST /api/v1/playlists/{id}/items` | Append tracks: either `recording_ids` or `release_id` |
+| `DELETE /api/v1/playlists/{id}/items/{item_id}` | Remove an item |
+| `POST /api/v1/playlists/{id}/reorder` | Move an item (`{ "item_id": "...", "new_index": 0 }`) |
+| `GET /api/v1/queues` | The queues of all devices, the one changed last first |
+| `GET /api/v1/queues/active` | The queue that the server uses, or `null`. All browsers share it |
+| `POST /api/v1/queues/start` | Start a queue with exactly one of `recordings` (ids), `release_id`, `album_id`, and `playlist_id`. Optional: `start_recording_id` or `start_index`, and `name` |
+| `POST /api/v1/queues/enqueue` | Add `recording_ids` to the active queue, after the current track with `"next": true`, else at the end. Starts a queue if there is none |
+| `GET`, `DELETE /api/v1/queues/{id}` | Read / delete a queue |
+| `POST /api/v1/queues/{id}/resume` | Make a queue the active one |
+| `POST /api/v1/queues/{id}/shuffle` | Put everything after the current item in a random order |
+| `PUT /api/v1/queues/{id}/loop` | `{ "mode": "off" }`, `"queue"`, or `"track"` |
+| `PUT /api/v1/queues/{id}/active-item` | Choose the current item (`{ "item_id": "..." }`) |
+| `POST /api/v1/queues/{id}/next`, `.../previous` | Go to the next or previous item that has a file, and answer with it, or with `null` at the end. Optional body: `from`, the item that was played, and `ended`, `true` if it was played until its end |
+| `DELETE /api/v1/queues/{id}/items/{item_id}` | Remove an item |
+| `POST /api/v1/queues/{id}/reorder` | Move an item (`{ "item_id": "...", "new_index": 0 }`) |
+| `POST /api/v1/queues/{id}/sync-playlist` | Replace everything but the current item by a playlist (`{ "playlist_id": "..." }`) |
+| `POST /api/v1/queues/{id}/save-playlist` | Create a playlist from a queue (`{ "name": "..." }`) |
+
 ### Online Catalogs & Inbox
 
 | Method & Path | Description |

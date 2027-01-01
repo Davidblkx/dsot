@@ -258,3 +258,23 @@ test('mirroring needs a managed storage', async () => {
     }),
   )
 })
+
+test('the limits for queues are edited in minutes', async () => {
+  const change = { ...view(), restart_required: false }
+  const client = fakeClient({ getConfig: view(), patchConfig: change })
+  show(client, SettingsView)
+  const user = userEvent.setup()
+  await open('Playback')
+  const length = screen.getByLabelText(/shorter than, in minutes/)
+  expect(length).toHaveValue(30)
+  await user.clear(length)
+  await user.type(length, '10')
+  const tracks = screen.getByLabelText(/at most so many tracks/)
+  await user.clear(tracks)
+  await user.type(tracks, '0')
+  await user.click(await button('Save'))
+  const playback = { queue_prune_min_duration_secs: 600, queue_prune_min_tracks: 0 }
+  expect(client.patchConfig).toHaveBeenCalledWith({ playback })
+  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(screen.queryByText(/Restart DSOT/)).toBeNull()
+})

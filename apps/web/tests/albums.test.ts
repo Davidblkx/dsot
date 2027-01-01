@@ -266,6 +266,7 @@ test('composers and albums are found', async () => {
     recordings: [],
     tracks: [],
     inbox_items: [],
+    playlists: [],
     playable_recordings: [],
   }
   router.go('/search?q=x')

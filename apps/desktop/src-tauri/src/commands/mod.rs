@@ -11,6 +11,8 @@ pub mod github;
 pub mod inbox;
 pub mod library;
 pub mod playback;
+pub mod playlists;
+pub mod queues;
 pub mod storage;
 pub mod tasks;
 pub mod updater;

@@ -32,4 +32,23 @@ fn what_cannot_be_played_is_explained() {
     let error = device.error(&["play", &silent]);
     assert!(error.contains("no audio file"), "{error}");
     device.error(&["play", UNKNOWN, "--volume", "101"]);
+    let error = device.error(&["play", UNKNOWN, "--volume", "50"]);
+    assert!(error.contains("no recording or audio file"), "{error}");
+    device.error(&["play"]);
+    device.error(&["play", UNKNOWN, "--queue", UNKNOWN]);
+
+    // The other one has no file either, so it is not tried.
+    let add = ["playlist", "create", "Mix", "--recording", &silent];
+    let playlist = device.id(&[&add[..], &["--recording", &silent]].concat());
+    let error = device.error(&["play", "--playlist", &playlist, "--volume", "0"]);
+    assert_eq!(
+        error.matches("cannot play \"Silence\"").count(),
+        1,
+        "{error}"
+    );
+    let queue = device.json(&["queue", "show"]);
+    assert_eq!(queue["source_playlist_id"], playlist.as_str());
+    device.error(&["play", "--queue", queue["id"].as_str().unwrap()]);
+    let error = device.error(&["play", "--release", UNKNOWN]);
+    assert!(error.contains("not found"), "{error}");
 }

@@ -29,6 +29,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper.shadowMainLooper
 import pt.davidpires.dsot.FakeDsotBackend
 import pt.davidpires.dsot.data.DsotRepository
+import pt.davidpires.dsot.ffi.StartQueueRequest
 
 @OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -93,7 +94,7 @@ class ExoPlaybackTest {
 
     private fun play(id: String): Player {
         val context = RuntimeEnvironment.getApplication()
-        val player = ExoPlayback(context, repository, scope).createPlayer(Looper.getMainLooper())
+        val player = ExoPlayback(context, repository, scope, CoroutineScope(Dispatchers.Main)).createPlayer(Looper.getMainLooper())
         player.setMediaItem(MediaItem.Builder().setMediaId("x").build().from(RECORDING, id))
         player.prepare()
         player.play()
@@ -125,6 +126,19 @@ class ExoPlaybackTest {
         player.setMediaItem(MediaItem.EMPTY.from(RECORDING, "t1-recording"))
         player.prepare()
         await("the other problem") { player.playerError?.message?.startsWith("This file") == true }
+        player.release()
+    }
+
+    @Test
+    fun `the next track starts when one ends`() {
+        backend.audio = File(folder.root, "a.wav").apply { writeBytes(silence(seconds = 1)) }
+        val queue = backend.startQueue(StartQueueRequest(releaseId = "trust"))
+        val player = play("t1-recording")
+        player.setMediaItem(checkNotNull(queue.activeItem).toMediaItem(queue.queue.id))
+        player.prepare()
+        await("the second track") { player.mediaMetadata.title == "Candy Girl" }
+        await("the end") { player.playbackState == Player.STATE_ENDED }
+        assertEquals("Candy Girl", player.mediaMetadata.title)
         player.release()
     }
 

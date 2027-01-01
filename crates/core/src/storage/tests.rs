@@ -102,7 +102,9 @@ fn a_database_of_version_5_keeps_its_data_and_shows_newer_cells() {
              ALTER TABLE releases DROP COLUMN country;
              ALTER TABLE releases DROP COLUMN derived_from_release_id;
              DROP TABLE composers; DROP TABLE composers_fts;
-             DROP TABLE release_group_composers; DROP TABLE release_group_contributors;",
+             DROP TABLE release_group_composers; DROP TABLE release_group_contributors;
+             DROP TABLE playlists; DROP TABLE playlists_fts; DROP TABLE playlist_items;
+             DROP TABLE queues; DROP TABLE queue_items;",
         )
         .unwrap();
     migrations::set_meta(&store.conn, "schema_migration_version", "5").unwrap();
@@ -112,6 +114,30 @@ fn a_database_of_version_5_keeps_its_data_and_shows_newer_cells() {
     let groups = groups.unwrap();
     assert_eq!((groups.len(), &*groups[0].title), (1, "Trust"));
     assert_eq!(groups[0].first_release_year, Some(2002));
+    assert_eq!(store.schema_epoch(), 1);
+}
+
+#[test]
+fn a_database_of_version_6_gets_playlists_and_queues() {
+    let dir = tempfile::tempdir().unwrap();
+    let node = NodeId::new([1; 8]);
+    let playlist = crate::model::Playlist::new("Mix", 5);
+    let mut store = DsotStore::open(dir.path(), node).unwrap();
+    // The cells were relayed for newer devices, without the table.
+    store.library().put(&playlist).unwrap();
+    store
+        .conn
+        .execute_batch(
+            "DROP TABLE playlists; DROP TABLE playlists_fts; DROP TABLE playlist_items;
+             DROP TABLE queues; DROP TABLE queue_items;",
+        )
+        .unwrap();
+    migrations::set_meta(&store.conn, "schema_migration_version", "6").unwrap();
+    drop(store);
+    let mut store = DsotStore::open(dir.path(), node).unwrap();
+    let library = store.library();
+    assert_eq!(library.search("mix").unwrap().playlists, [playlist]);
+    assert!(library.list_queue_summaries().unwrap().is_empty());
     assert_eq!(store.schema_epoch(), 1);
 }
 

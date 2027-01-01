@@ -33,7 +33,7 @@ class DsotMediaLibraryService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         val files = CoroutineScope(scope.coroutineContext + Dispatchers.Default)
-        val player = ExoPlayback(this, services.repository, files).createPlayer(mainLooper)
+        val player = ExoPlayback(this, services.repository, files, scope).createPlayer(mainLooper)
         val callback = LibraryCallback(DsotMediaTree(services.repository), scope, packageName)
         session = MediaLibrarySession.Builder(this, player, callback)
             .setSessionActivity(openApp())
@@ -132,13 +132,13 @@ internal class LibraryCallback(
         answer { list(tree.search(query).page(page, pageSize), params) }
     }
 
-    /** Controllers only send ids back. Our own app adds the metadata, but not the file. */
+    /** Controllers only send ids back. Cars and others start a queue with what was chosen. */
     override fun onAddMediaItems(
         mediaSession: MediaSession,
         controller: ControllerInfo,
         mediaItems: List<MediaItem>,
     ): ListenableFuture<List<MediaItem>> = scope.future {
-        mediaItems.mapNotNull { tree.playable(it) }
+        listOfNotNull(mediaItems.firstNotNullOfOrNull { tree.play(it.mediaId) })
     }
 
     private fun list(items: List<MediaItem>, params: LibraryParams?) =

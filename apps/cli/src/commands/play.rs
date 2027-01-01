@@ -1,19 +1,32 @@
-//! `dsot play`: one track, on the speakers of this computer.
+//! `dsot play`: one track or a whole queue, on the speakers of this computer.
 
 use anyhow::Result;
-use clap::Args;
+use clap::{ArgGroup, Args};
 use dsot_core::model::EntityId;
 
 use crate::context::Context;
 
+#[cfg(feature = "audio")]
+mod queue;
+
 #[derive(Debug, Args)]
+#[command(group(ArgGroup::new("what").required(true)))]
+#[cfg_attr(not(feature = "audio"), allow(dead_code, reason = "cannot play"))]
 pub struct PlayArgs {
     /// A recording, of which the best file is played, or an audio file.
-    #[cfg_attr(not(feature = "audio"), allow(dead_code, reason = "cannot play"))]
-    id: EntityId,
+    #[arg(group = "what")]
+    id: Option<EntityId>,
+    /// Go on with a queue, also one of another device.
+    #[arg(long, group = "what", value_name = "QUEUE_ID")]
+    queue: Option<EntityId>,
+    /// Start a queue with a playlist.
+    #[arg(long, group = "what", value_name = "PLAYLIST_ID")]
+    playlist: Option<EntityId>,
+    /// Start a queue with the tracks of a release.
+    #[arg(long, group = "what", value_name = "RELEASE_ID")]
+    release: Option<EntityId>,
     /// In percent.
     #[arg(long, default_value_t = 100, value_parser = clap::value_parser!(u8).range(..=100))]
-    #[cfg_attr(not(feature = "audio"), allow(dead_code, reason = "cannot play"))]
     volume: u8,
 }
 
@@ -28,21 +41,34 @@ pub async fn run(_: &PlayArgs, _: &Context) -> Result<()> {
 
 #[cfg(feature = "audio")]
 pub async fn run(args: &PlayArgs, context: &Context) -> Result<()> {
+    let Some(id) = args.id else {
+        return queue::run(args, context).await;
+    };
     let session = context.open_files()?;
     let prepared = tokio::select! {
-        prepared = audio::prepare(args.id, &session) => prepared.map(Some),
+        prepared = audio::prepare(id, &session) => prepared.map(Some),
         stopped = tokio::signal::ctrl_c() => stopped.map(|()| None).map_err(Into::into),
     };
     // Others may use the library while the music plays.
     session.close().await?;
-    let Some(prepared) = prepared? else {
-        return Ok(());
-    };
+    if let Some(prepared) = prepared? {
+        play_or_stop(prepared, args.volume, context).await?;
+    }
+    Ok(())
+}
+
+/// Returns `false` if the user stopped it.
+#[cfg(feature = "audio")]
+async fn play_or_stop(
+    prepared: dsot_core::playback::PreparedTrack,
+    volume: u8,
+    context: &Context,
+) -> Result<bool> {
     tokio::select! {
-        result = audio::play(prepared, args.volume, context) => result,
+        result = audio::play(prepared, volume, context) => result.map(|()| true),
         stopped = tokio::signal::ctrl_c() => {
             audio::end_line(context);
-            Ok(stopped?)
+            Ok(stopped.map(|()| false)?)
         }
     }
 }

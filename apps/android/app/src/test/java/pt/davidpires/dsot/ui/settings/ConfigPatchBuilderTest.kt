@@ -16,6 +16,8 @@ val CONFIG: JsonObject = Json.parseToJsonElement(
         "log": {"level": "info", "file": null},
         "network": {"enabled": true, "relay_urls": [], "peer_priority": 50,
             "auto_sync_on_start": true, "auto_sync_interval_secs": 900, "auto_sync_debounce_secs": 10},
+        "playback": {"queue_prune_min_duration_secs": 900, "queue_prune_min_tracks": 10,
+            "queue_max_saved": 50},
         "musicbrainz": {"contact": "me@example.org"},
         "catalog": {"providers": ["deezer"], "discogs": {"enabled": true, "token": "***"}},
         "github": {"token": "***", "repo": "a/b", "default_labels": [], "base_url": null},
@@ -66,6 +68,21 @@ class ConfigPatchBuilderTest {
         val expected = """{"network":{"auto_sync_on_start":false,"auto_sync_interval_secs":0,
             "auto_sync_debounce_secs":5}}"""
         assertEquals(json(expected), patch)
+    }
+
+    @Test
+    fun `queues are pruned as configured`() {
+        val patch = patch(
+            "playback.queue_prune_min_duration_secs" to checkNotNull(secondsOfMinutes("1,5")),
+            "playback.queue_prune_min_tracks" to 10,
+            "playback.queue_max_saved" to 0,
+        )
+        val expected = """{"playback":{"queue_prune_min_duration_secs":90,"queue_max_saved":0}}"""
+        assertEquals(json(expected), patch)
+        assertEquals("15", minutes("900"))
+        assertEquals("1.67", minutes("100"))
+        assertEquals(100L, secondsOfMinutes(minutes("100")))
+        for (text in listOf("", "-1", "soon")) assertEquals(null, secondsOfMinutes(text))
     }
 
     @Test

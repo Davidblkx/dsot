@@ -27,6 +27,7 @@ struct AutoSync {
     node: Weak<DsotNode>,
     events: Receiver<NodeEvent>,
     local_changes: Arc<Notify>,
+    queue_changes: Arc<Notify>,
     settings: watch::Receiver<AutoSyncSettings>,
     schedule: Schedule,
     /// Devices that just paired with this one, and until when to wait for them.
@@ -36,6 +37,7 @@ struct AutoSync {
 enum Wakeup {
     Event(NodeEvent),
     LocalChange,
+    QueueChange,
     Settings,
     Timer,
     Closed,
@@ -55,6 +57,7 @@ impl App {
             node: Arc::downgrade(node),
             events: node.subscribe(),
             local_changes,
+            queue_changes: self.0.queue_changes.clone(),
             settings,
             schedule: Schedule::new(current, Instant::now()),
             joining: Vec::new(),
@@ -69,6 +72,7 @@ impl AutoSync {
             match self.wait().await {
                 Wakeup::Event(event) => self.on_event(event).await,
                 Wakeup::LocalChange => self.schedule.changed(Instant::now()),
+                Wakeup::QueueChange => self.schedule.queue_changed(Instant::now()),
                 Wakeup::Settings => {
                     let settings = *self.settings.borrow_and_update();
                     self.schedule.configure(settings, Instant::now());
@@ -91,6 +95,7 @@ impl AutoSync {
         tokio::select! {
             event = next_event(&mut self.events) => event.map_or(Wakeup::Closed, Wakeup::Event),
             () = self.local_changes.notified() => Wakeup::LocalChange,
+            () = self.queue_changes.notified() => Wakeup::QueueChange,
             changed = self.settings.changed() => match changed {
                 Ok(()) => Wakeup::Settings,
                 Err(_) => Wakeup::Closed,

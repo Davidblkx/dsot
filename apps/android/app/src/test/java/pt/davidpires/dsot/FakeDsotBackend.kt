@@ -42,7 +42,9 @@ import pt.davidpires.dsot.ffi.ImportedAlbum
 import pt.davidpires.dsot.ffi.ImportedRelease
 import pt.davidpires.dsot.ffi.InboxItem
 import pt.davidpires.dsot.ffi.InboxStatus
+import pt.davidpires.dsot.ffi.ListItem
 import pt.davidpires.dsot.ffi.LocalDataSummary
+import pt.davidpires.dsot.ffi.LoopMode
 import pt.davidpires.dsot.ffi.MatchConfidence
 import pt.davidpires.dsot.ffi.MergeArtistsReport
 import pt.davidpires.dsot.ffi.OrganizeReport
@@ -59,6 +61,7 @@ import pt.davidpires.dsot.ffi.ReleaseGroupDetails
 import pt.davidpires.dsot.ffi.ReleaseGroupPatch
 import pt.davidpires.dsot.ffi.ScanReport
 import pt.davidpires.dsot.ffi.SearchResults
+import pt.davidpires.dsot.ffi.StartQueueRequest
 import pt.davidpires.dsot.ffi.StorageStatus
 import pt.davidpires.dsot.ffi.SyncOutcome
 import pt.davidpires.dsot.ffi.SyncStats
@@ -123,6 +126,19 @@ class FakeDsotBackend : DsotBackend {
     /** Lets the next track wait until it is counted down. */
     @Volatile
     var download: CountDownLatch? = null
+
+    val lists = FakeLists(::listItem) { release ->
+        tracks.filter { it.releaseId == release }.map { it.recordingId }
+    }
+
+    private fun listItem(recording: String, id: String): ListItem {
+        val track = tracks.find { it.recordingId == recording }.found()
+        val release = releases.find { it.id == track.releaseId }
+        return ListItem(
+            id, recording, track.title, track.artist ?: "Low", release?.id, release?.title,
+            track.durationMs, track.playableAssetId != null,
+        )
+    }
 
     private fun <T> call(name: String, answer: () -> T): T {
         failure?.let { throw it }
@@ -401,6 +417,7 @@ class FakeDsotBackend : DsotBackend {
             tracks.filter { matches(it.title) }.map { it.copy(durationMs = null, artist = null, playableAssetId = null) },
             tracks.filter { it.playableAssetId != null }.map { it.recordingId },
             composers.filter { matches(it.name) },
+            lists.playlists.values.map { it.playlist }.filter { matches(it.name) },
         )
     }
 
@@ -543,6 +560,92 @@ class FakeDsotBackend : DsotBackend {
     override fun cancelPlaybackPreparation() {
         calls += "cancelPlaybackPreparation"
         download?.countDown()
+    }
+
+    override fun listPlaylists() = call("listPlaylists") { lists.summaries() }
+
+    override fun getPlaylist(id: String) = call("getPlaylist $id") { lists.playlist(id) }
+
+    override fun createPlaylist(name: String, description: String?, recordingIds: List<String>) =
+        call("createPlaylist $name $description $recordingIds") {
+            lists.create(name, description, recordingIds)
+        }
+
+    override fun updatePlaylist(id: String, name: String?, description: String?) =
+        call("updatePlaylist $id $name '$description'") { lists.rename(id, name, description) }
+
+    override fun deletePlaylist(id: String) =
+        call("deletePlaylist $id") { checkNotNull(lists.playlists.remove(id)).let {} }
+
+    override fun duplicatePlaylist(id: String, name: String?) = call("duplicatePlaylist $id") {
+        val old = lists.playlist(id)
+        val copy = name ?: "${old.playlist.name} (copy)"
+        lists.create(copy, old.playlist.description, old.items.map { it.recordingId })
+    }
+
+    override fun addToPlaylist(id: String, recordingIds: List<String>) =
+        call("addToPlaylist $id $recordingIds") { lists.add(id, recordingIds) }
+
+    override fun addReleaseToPlaylist(id: String, releaseId: String) =
+        call("addReleaseToPlaylist $id $releaseId") {
+            lists.add(id, tracks.filter { it.releaseId == releaseId }.map { it.recordingId })
+        }
+
+    override fun removePlaylistItem(id: String, itemId: String) =
+        call("removePlaylistItem $id $itemId") { lists.remove(id, itemId) }
+
+    override fun reorderPlaylistItem(id: String, itemId: String, newIndex: UInt) =
+        call("reorderPlaylistItem $id $itemId $newIndex") { lists.move(id, itemId, newIndex) }
+
+    override fun listQueues() = call("listQueues") { lists.queueSummaries() }
+
+    override fun activeQueue() = call("activeQueue") { lists.activeId?.let(lists::queue) }
+
+    override fun getQueue(id: String) = call("getQueue $id") { lists.queue(id) }
+
+    override fun startQueue(request: StartQueueRequest) = call("startQueue") { lists.start(request) }
+
+    override fun enqueue(recordingIds: List<String>, next: Boolean) =
+        call("enqueue $recordingIds $next") { lists.enqueue(recordingIds, next) }
+
+    override fun resumeQueue(id: String) = call("resumeQueue $id") {
+        lists.queue(id)
+        lists.activeId = id
+        lists.queue(id)
+    }
+
+    override fun removeQueueItem(id: String, itemId: String) = call("removeQueueItem $id $itemId") {
+        lists.edit(id) { old -> old.copy(items = old.items.filter { it.id != itemId }) }
+    }
+
+    override fun reorderQueueItem(id: String, itemId: String, newIndex: UInt) =
+        call("reorderQueueItem $id $itemId $newIndex") { lists.moveInQueue(id, itemId, newIndex) }
+
+    override fun shuffleQueue(id: String) = call("shuffleQueue $id") { lists.shuffle(id) }
+
+    override fun setQueueLoop(id: String, mode: LoopMode) = call("setQueueLoop $id $mode") {
+        lists.edit(id) { it.copy(queue = it.queue.copy(loopMode = mode)) }
+    }
+
+    override fun setActiveQueueItem(id: String, itemId: String) =
+        call("setActiveQueueItem $id $itemId") { lists.edit(id) { it.copy(activeItemId = itemId) } }
+
+    override fun nextQueueItem(id: String, from: String?, ended: Boolean) =
+        call("nextQueueItem $id $from $ended") { lists.step(id, from, ended, forward = true) }
+
+    override fun previousQueueItem(id: String, from: String?) =
+        call("previousQueueItem $id $from") { lists.step(id, from, ended = false, forward = false) }
+
+    override fun syncQueueToPlaylist(id: String, playlistId: String) =
+        call("syncQueueToPlaylist $id $playlistId") { lists.sync(id, playlistId) }
+
+    override fun saveQueueAsPlaylist(id: String, name: String) = call("saveQueueAsPlaylist $id $name") {
+        lists.create(name, null, lists.queue(id).items.map { it.recordingId })
+    }
+
+    override fun deleteQueue(id: String) = call("deleteQueue $id") {
+        checkNotNull(lists.queues.remove(id))
+        if (lists.activeId == id) lists.activeId = null
     }
 
     override fun getConfigJson() = call("getConfigJson") { config }

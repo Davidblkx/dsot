@@ -83,6 +83,34 @@ class Editor(val config: JsonObject, val model: SettingsViewModel) {
         )
     }
 
+    /** A number that people read in another unit. [parse] is `null` if it is not one. */
+    @Composable
+    fun Converted(
+        label: String,
+        vararg path: String,
+        hint: String,
+        show: (String) -> String,
+        parse: (String) -> Long?,
+    ) {
+        val current = config.text(*path)
+        var text by remember { mutableStateOf(show(current)) }
+        // Changed from outside, not by typing "1." on the way to "1.5".
+        if (parse(text)?.toString() != current && parse(text) != null) text = show(current)
+        OutlinedTextField(
+            text,
+            { typed ->
+                text = typed
+                parse(typed)?.let { model.set(JsonPrimitive(it), *path) }
+            },
+            Modifier.fillMaxWidth(),
+            label = { Text(label) },
+            supportingText = { Text(hint) },
+            isError = parse(text) == null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+        )
+    }
+
     @Composable
     fun Choice(
         label: String,

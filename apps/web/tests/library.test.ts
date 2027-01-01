@@ -20,6 +20,7 @@ const NOTHING: SearchResults = {
   recordings: [],
   tracks: [],
   inbox_items: [],
+  playlists: [],
   playable_recordings: [],
 }
 const track = {
