@@ -23,3 +23,4 @@ Each ADR should include:
 - [ADR 007: Multi-Binary Architecture (CLI/HTTP Server, Svelte Web, Tauri Desktop, Android/UniFFI, and Docker)](./007-multi-binary-architecture-http-api-and-auth.md)
 - [ADR 008: Audio Playback Architecture](./008-audio-playback.md)
 - [ADR 009: Album-First Library Model, Virtual Editions, and Composers](./009-album-first-library-model.md)
+- [ADR 010: First-Party Persistent Queues, Playlists, and Fast Queue Sync](./010-queues-and-playlists.md)
