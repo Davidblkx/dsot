@@ -48,12 +48,19 @@ To avoid the all-or-nothing fallback bug from `main`:
   - `device.name` (human-friendly device label, defaulting to hostname)
   - `log.level`, `log.file`
   - `network.enabled`, `network.lazy`, `network.headless` (always-on home node behavior), `network.relay_urls` (optional list of self-hosted `iroh-relay` URLs; defaults to Iroh's public relays when empty), `network.relay_enabled` (set to `false` for LAN-only operation without relays or public address lookup)
-  - `musicbrainz.contact` (contact email/URL for the required `User-Agent`), `musicbrainz.base_url` (another server with the MusicBrainz API, such as a mirror)
-  - `catalog.providers`, `catalog.deezer.*`, `catalog.discogs.*` including the Discogs token (see ADR 006); their variables leave out `CATALOG`, such as `DSOT_DISCOGS_TOKEN`
+  - `catalog.deezer.base_url`, `catalog.discogs.base_url` (see ADR 006); the variables of single catalogs leave out `CATALOG`, such as `DSOT_DISCOGS_TOKEN`
   - `http.*`: the HTTP API and web interface of `dsot serve` (see ADR 007). Passwords and tokens are not part of it; they are in `<data_dir>/http_auth.json`
   - `storage.*` local volumes, cache limits, and S3 credentials (see ADR 004); `no_metadata` per storage (see ADR 005)
 - **Synced library state (SQLite `sync_cells` — synced across paired devices):**
   - Library metadata, paired device registry (`EndpointId` + label), catalog entities, inbox items, playlists, and library-wide preferences.
+
+**Library-wide settings (amended 2027-01-01, Milestone 18):** `playback.*`, `catalog.providers`, `catalog.deezer.enabled`, `catalog.discogs.enabled`, `catalog.discogs.token`, `musicbrainz.*`, and `github.*` were device-local at first. They now live in the synced table `library_settings`, one row per key with its value as JSON:
+
+- The precedence is `DSOT_*` variable → synced value → `config.toml` → default. `config.toml` stays a fallback for settings that nobody shared yet. Empty variables count as not set for this purpose.
+- The id of a row is a UUIDv5 of its key, so that all devices write to the same row and the last change wins. New shared settings need no migration.
+- User interfaces write these keys to the library and all others to `config.toml`. A setting that is unset there has a row without a value, so that it does not come back from the `config.toml` of some device.
+- The Discogs and GitHub tokens are the only credentials in `dsot.db`. They are shared on purpose, only with paired devices. The file is readable by its owner only. HTTP passwords, API tokens, and S3 credentials are still never synced.
+- A synced value that this version cannot use is skipped with a warning.
 
 ## Consequences
 

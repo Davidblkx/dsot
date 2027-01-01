@@ -32,7 +32,7 @@ import pt.davidpires.dsot.ui.common.plural
 const val LOG_LINES = 200
 
 data class SettingsState(
-    /** As it is in the file. */
+    /** As it is in use. */
     val saved: ConfigView,
     /** As it is on the screen. */
     val edited: JsonObject = saved.config,
@@ -106,7 +106,7 @@ class SettingsViewModel(
         if (load is Load.Ready) Load.Ready(SettingsState(load.value.saved)) else load
     }
 
-    /** Write the changes to `config.toml` and use them. */
+    /** Write the changes to the library or to `config.toml`, and use them. */
     fun save() = act {
         val before = (_state.value as? Load.Ready)?.value?.takeIf { it.hasChanges } ?: return@act
         val answer = repository.write { patchConfigJson(before.patch.toString()) }

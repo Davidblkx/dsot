@@ -65,6 +65,24 @@ Run `dsot sync`, or tap **Sync network** in Desktop, Web, or Android. DSOT start
 
 The **Activity** button shows [running syncs](./artists-and-activity.md#activity), and lets you cancel them.
 
+## Synced Settings
+
+Settings about your library as a whole are synced as well. In the apps, these tabs or sections say **Synced across devices**:
+
+- **Playback:** which [queues](./playback.md#which-queues-are-kept) are kept
+- **Catalogs:** their order, whether Deezer and Discogs are used, the Discogs token, and the MusicBrainz contact and server
+- **GitHub:** the token, repository, labels, and server for reporting issues
+
+Change one of them anywhere, and your other devices use it after the next sync, without a restart. If two devices change the same setting, the last change wins.
+
+Everything about a single device stays there, in its `config.toml`: its name, logging, network, storages (also S3 buckets and their keys), and the HTTP server. Passwords and API tokens of the HTTP server are never synced either.
+
+A device uses the first value it finds: `DSOT_*` environment variable → synced setting → `config.toml` → default. See [Synced Settings](../reference/configuration.md#synced-settings) in the configuration reference for all keys and the CLI commands.
+
+> **Tokens:** The Discogs and GitHub tokens only go to your own paired devices, over end-to-end encrypted connections. A device that you remove keeps the tokens it already has: if you lost it, revoke them at Discogs and GitHub.
+
+When a device joins a network without replacing its library, settings you already changed on it are kept if they are newer than those of the network.
+
 ## Managing Paired Devices
 
 ```bash

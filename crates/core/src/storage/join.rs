@@ -66,11 +66,14 @@ impl DsotStore {
         tx.commit()?;
         self.library_id = library_id;
         self.clock = HlcClock::new(self.clock.node_id(), self.time.clone());
-        Ok(())
+        self.publish_settings()
     }
 
+    /// Settings do not count: nobody should have to replace a library because
+    /// of them. They are merged when this device joins another one.
     pub fn is_empty(&self) -> Result<bool> {
-        let sql = "SELECT NOT EXISTS (SELECT 1 FROM sync_cells)";
+        let sql = "SELECT NOT EXISTS (
+            SELECT 1 FROM sync_cells WHERE table_name <> 'library_settings')";
         Ok(self.conn.query_row(sql, [], |row| row.get(0))?)
     }
 

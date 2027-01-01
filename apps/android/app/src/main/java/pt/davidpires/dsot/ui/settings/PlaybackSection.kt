@@ -12,8 +12,9 @@ private const val MAX_QUEUES = 100_000L
 
 /** Which queues are kept. */
 @Composable
-fun PlaybackSection(editor: Editor) {
+fun PlaybackSection(editor: Editor, overridden: List<String>) {
     Section("Playback") {
+        SyncedNote(overridden, "playback")
         Muted(
             "Every queue is kept, so that you can go on with it later. Starting a new one deletes " +
                 "those that are not worth it, but never one that a device is using.",

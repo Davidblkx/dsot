@@ -1,4 +1,4 @@
-//! Copying permissions to a file that replaces another one.
+//! Permissions of files.
 
 use std::io::{self, ErrorKind};
 use std::path::Path;
@@ -19,6 +19,23 @@ pub(crate) fn allow_permission_refusal(path: &Path, result: io::Result<()>) -> i
         }
         result => result,
     }
+}
+
+/// Keep other users of this computer from reading a file, which is created if
+/// there is none.
+pub(crate) fn make_private(path: &Path) -> io::Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).truncate(false).write(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let file = options.open(path)?;
+    #[cfg(unix)]
+    {
+        let private = std::os::unix::fs::PermissionsExt::from_mode(0o600);
+        allow_permission_refusal(path, file.set_permissions(private))?;
+    }
+    drop(file);
+    Ok(())
 }
 
 #[cfg(test)]

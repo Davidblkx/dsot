@@ -117,10 +117,11 @@ private fun Editor.ListSetting(
 }
 
 @Composable
-fun CatalogSection(editor: Editor) {
+fun CatalogSection(editor: Editor, overridden: List<String>) {
     val chosen = editor.config.texts("catalog", "providers")
     val setChosen = { names: List<String> -> editor.model.set(names, "catalog", "providers") }
     Section("Catalogs") {
+        SyncedNote(overridden, "catalog", "musicbrainz")
         Muted("Albums are looked up in this order until a catalog matches.")
         for ((index, name) in (chosen + (CATALOGS - chosen.toSet())).withIndex()) {
             val isUsed = name in chosen
@@ -144,7 +145,8 @@ fun CatalogSection(editor: Editor) {
             "catalog",
             "discogs",
             "token",
-            hint = "A free personal access token from discogs.com/settings/developers.",
+            hint = "A free personal access token from discogs.com/settings/developers. Only your " +
+                "own paired devices get it.",
         )
         editor.TextSetting(
             "MusicBrainz contact",
@@ -156,8 +158,9 @@ fun CatalogSection(editor: Editor) {
 }
 
 @Composable
-fun GitHubSection(editor: Editor) {
+fun GitHubSection(editor: Editor, overridden: List<String>) {
     Section("GitHub") {
+        SyncedNote(overridden, "github")
         Muted(
             "“Report an issue” creates an issue in this repository. That needs a fine-grained " +
                 "personal access token for it, with the permission Issues: Read and write.",
@@ -166,7 +169,8 @@ fun GitHubSection(editor: Editor) {
             "GitHub token",
             "github",
             "token",
-            hint = "Create one at github.com/settings/personal-access-tokens. It is never synced.",
+            hint = "Create one at github.com/settings/personal-access-tokens. Only your own " +
+                "paired devices get it.",
         )
         editor.TextSetting("Repository", "github", "repo", placeholder = "owner/repo")
         editor.ListSetting(

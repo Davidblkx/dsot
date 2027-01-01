@@ -35,7 +35,13 @@ function start(answers: Record<string, unknown>, supportsUpdates = true) {
     {
       health: health({ core_version: '0.2.0', auth_required: false }),
       listArtists: [],
-      getConfig: { config: config(), warnings: [], config_path: null },
+      getConfig: {
+        config: config(),
+        warnings: [],
+        synced_keys: [],
+        env_overridden_keys: [],
+        config_path: null,
+      },
       ...answers,
     },
     supportsUpdates ? { mode: 'desktop', supportsAuth: false, supportsUpdates } : {},

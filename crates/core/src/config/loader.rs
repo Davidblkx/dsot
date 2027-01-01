@@ -95,7 +95,12 @@ pub fn load(options: &ConfigLoadOptions) -> Result<ConfigLoadResult> {
         config.data_dir.clone_from(dir); // keep non-UTF-8 paths intact
     }
     storage::resolve_default_volume(&mut config);
-    Ok(ConfigLoadResult { config, warnings })
+    Ok(ConfigLoadResult {
+        config,
+        warnings,
+        synced_keys: Vec::new(),
+        env_overridden_keys: env::overridden(&options.env),
+    })
 }
 
 fn read_toml(path: &Path) -> Result<Value> {
@@ -115,7 +120,7 @@ fn read_toml(path: &Path) -> Result<Value> {
     })
 }
 
-fn defaults(options: &ConfigLoadOptions) -> DsotConfig {
+pub(super) fn defaults(options: &ConfigLoadOptions) -> DsotConfig {
     let hostname = options
         .env
         .iter()

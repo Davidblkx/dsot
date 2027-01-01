@@ -24,6 +24,7 @@ mod missing;
 mod playlists;
 mod projector;
 mod queues;
+mod settings;
 mod shared;
 mod sql_types;
 mod writes;
@@ -32,7 +33,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use rusqlite::Connection;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 use uuid::Uuid;
 
 pub use albums::{AlbumSummary, ArtistDiscography};
@@ -58,9 +59,11 @@ pub use playlists::{PlaylistDetails, PlaylistSummary};
 pub(crate) use projector::is_blake3;
 pub use projector::{ColumnKind, ColumnProjector, ColumnSpec, ProjectorRegistry, TableProjector};
 pub use queues::{QueueDetails, QueueOwner, QueueStep, QueueSummary, StartQueueRequest};
+pub use settings::read_synced_settings;
 pub use shared::SharedStore;
 
 use crate::error::Result;
+use crate::model::{LibrarySetting, SyncedSettings};
 use crate::sync::{Hlc, HlcClock, NodeId, SCHEMA_EPOCH, SyncCell, SystemTimeSource, TimeSource};
 
 const LIBRARY_ID_KEY: &str = "library_id";
@@ -76,6 +79,7 @@ pub struct DsotStore {
     schema_epoch: u16,
     projectors: ProjectorRegistry,
     local_changes: Arc<Notify>,
+    settings: watch::Sender<Arc<SyncedSettings>>,
     // Declared last: released only after the connection is closed.
     _lock: Option<DataDirLock>,
 }
@@ -88,6 +92,7 @@ impl DsotStore {
 
     /// Open the database of an already locked data directory.
     pub fn open_locked(lock: DataDirLock, node_id: NodeId) -> Result<Self> {
+        settings::protect(lock.data_dir())?;
         let conn = Connection::open(lock.data_dir().join("dsot.db"))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         let time = Arc::new(SystemTimeSource);
@@ -143,6 +148,7 @@ impl DsotStore {
         if let Some(last) = migrations::meta_parsed::<Hlc>(&tx, LAST_HLC_KEY)? {
             clock.restore(last);
         }
+        let settings = settings::read(&tx)?;
         tx.commit()?;
 
         Ok(Self {
@@ -153,6 +159,7 @@ impl DsotStore {
             schema_epoch,
             projectors,
             local_changes: Arc::default(),
+            settings: watch::Sender::new(Arc::new(settings)),
             _lock: lock,
         })
     }
@@ -247,6 +254,10 @@ impl DsotStore {
         migrations::set_meta(&tx, LAST_HLC_KEY, &next_clock.last().to_string())?;
         tx.commit()?;
         self.clock = next_clock;
+        let is_setting = |row: &AffectedRow| row.table_name == LibrarySetting::TABLE;
+        if affected.iter().any(is_setting) {
+            self.publish_settings()?;
+        }
         Ok(())
     }
 

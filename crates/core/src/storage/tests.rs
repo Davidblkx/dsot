@@ -104,7 +104,7 @@ fn a_database_of_version_5_keeps_its_data_and_shows_newer_cells() {
              DROP TABLE composers; DROP TABLE composers_fts;
              DROP TABLE release_group_composers; DROP TABLE release_group_contributors;
              DROP TABLE playlists; DROP TABLE playlists_fts; DROP TABLE playlist_items;
-             DROP TABLE queues; DROP TABLE queue_items;",
+             DROP TABLE queues; DROP TABLE queue_items; DROP TABLE library_settings;",
         )
         .unwrap();
     migrations::set_meta(&store.conn, "schema_migration_version", "5").unwrap();
@@ -129,7 +129,7 @@ fn a_database_of_version_6_gets_playlists_and_queues() {
         .conn
         .execute_batch(
             "DROP TABLE playlists; DROP TABLE playlists_fts; DROP TABLE playlist_items;
-             DROP TABLE queues; DROP TABLE queue_items;",
+             DROP TABLE queues; DROP TABLE queue_items; DROP TABLE library_settings;",
         )
         .unwrap();
     migrations::set_meta(&store.conn, "schema_migration_version", "6").unwrap();

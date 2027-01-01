@@ -61,18 +61,19 @@ private fun SettingsContent(
     appearance: AppearanceStore,
 ) {
     val editor = Editor(state.edited, model)
+    val overridden = state.saved.overridden
     Page {
         if (state.saved.warnings.isNotEmpty()) {
-            Section("Problems in config.toml") {
+            Section("Problems in the configuration") {
                 for (warning in state.saved.warnings) Muted(warning)
             }
         }
         AppearanceSection(appearance)
         DeviceSection(editor)
         NetworkSection(editor)
-        PlaybackSection(editor)
-        CatalogSection(editor)
-        GitHubSection(editor)
+        PlaybackSection(editor, overridden)
+        CatalogSection(editor, overridden)
+        GitHubSection(editor, overridden)
         VolumesSection(editor, state.saved.config)
         DanglingFilesSection(model)
         AboutSection(model)

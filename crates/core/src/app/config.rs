@@ -1,23 +1,26 @@
 //! Reading and changing the configuration while running.
 
 use std::path::PathBuf;
-use std::sync::{Arc, PoisonError};
 
 use serde::Serialize;
 
 use super::auto_sync::AutoSyncSettings;
-use super::{App, State, aborted};
-use crate::catalog::ProviderChain;
+use super::state::State;
+use super::{App, aborted};
 use crate::config::{ConfigEditor, ConfigLoadResult, ConfigPatch, ConfigWarning, DsotConfig};
 use crate::error::Result;
-use crate::files::LocalStorage;
 
 /// The configuration without its secrets.
 #[derive(Debug, Clone, Serialize)]
 pub struct ConfigView {
     pub config: DsotConfig,
     pub warnings: Vec<ConfigWarning>,
-    /// The file that changes are written to.
+    /// Settings that the devices share at the moment.
+    pub synced_keys: Vec<String>,
+    /// Shared settings that the environment of this device has its own value
+    /// for.
+    pub env_overridden_keys: Vec<String>,
+    /// The file that changes of the other settings are written to.
     pub config_path: Option<PathBuf>,
 }
 
@@ -35,62 +38,74 @@ impl App {
     }
 
     fn view(&self, state: &State) -> ConfigView {
-        let ConfigLoadResult { config, warnings } = (*state.current).clone();
+        let ConfigLoadResult {
+            config,
+            warnings,
+            synced_keys,
+            env_overridden_keys,
+        } = (*state.current).clone();
         let path = ConfigEditor::new(&self.0.sources).path();
         ConfigView {
             config,
             warnings,
+            synced_keys,
+            env_overridden_keys,
             config_path: path.map(PathBuf::from),
         }
     }
 
-    /// Change `config.toml`. Storages, mirroring, catalogs, GitHub and
-    /// automatic syncs are changed right away.
-    pub async fn patch_config(&self, patch: ConfigPatch) -> Result<ConfigChange> {
+    /// Settings that the devices share go to the library, and the others to
+    /// `config.toml`. Nothing is changed if a value is not valid. Storages,
+    /// mirroring, automatic syncs and all shared settings are used right away.
+    pub async fn patch_config(&self, mut patch: ConfigPatch) -> Result<ConfigChange> {
         let _editing = self.0.editing.lock().await;
-        let sources = self.0.sources.clone();
-        let edit = move || ConfigEditor::new(&sources).apply(&patch);
-        let loaded = tokio::task::spawn_blocking(edit).await.map_err(aborted)??;
-
-        let mut state = self.state();
-        let old = std::mem::replace(&mut state.current, Arc::new(loaded));
-        let (old, new) = (&old.config, &state.current.config);
-        if (&old.catalog, &old.musicbrainz) != (&new.catalog, &new.musicbrainz) {
-            state.catalogs = ProviderChain::from_config(new);
+        let shared = patch.take_synced()?;
+        if patch != ConfigPatch::default() {
+            self.patch_file(patch).await?;
         }
-        let auto_sync = AutoSyncSettings::from(&new.network);
-        let mut in_use = new.clone();
-        in_use.data_dir.clone_from(&state.started_with.data_dir);
-        let endpoint_id = self.0.identity.endpoint_id();
-        state.storage = LocalStorage::new(self.0.store.clone(), endpoint_id, &in_use);
-
-        let mirrors_differently = old.storage != new.storage;
-        let is_online = self.node().await.is_some();
-        let renamed = (old.device.name != new.device.name).then(|| new.device.name.clone());
-        let change = ConfigChange {
-            view: self.view(&state),
-            restart_required: needs_restart(&state.started_with, new, is_online),
-        };
-        *self.0.state.write().unwrap_or_else(PoisonError::into_inner) = state;
-        if mirrors_differently {
-            self.0.mirror.restart();
-        }
-        if let Some(new_name) = renamed {
-            if let Some(node) = self.node().await {
-                node.set_device_name(&new_name);
-            }
-            let own = endpoint_id.to_string();
-            self.0
-                .store
-                .with_async(move |store| store.library().sync_own_device_name(&own, &new_name))
+        if !shared.0.is_empty() {
+            self.library(move |library| library.put_settings(&shared))
                 .await?;
         }
+        let is_online = self.node().await.is_some();
+        let state = self.state();
+        Ok(ConfigChange {
+            view: self.view(&state),
+            restart_required: needs_restart(&state.started_with, &state.current.config, is_online),
+        })
+    }
+
+    async fn patch_file(&self, patch: ConfigPatch) -> Result<()> {
+        let sources = self.0.sources.clone();
+        let edit = move || ConfigEditor::new(&sources).apply(&patch);
+        let local = tokio::task::spawn_blocking(edit).await.map_err(aborted)??;
+        let old = self.config();
+        self.use_local(local);
+        let new = self.config();
+
+        if old.storage != new.storage {
+            self.0.mirror.restart();
+        }
+        let auto_sync = AutoSyncSettings::from(&new.network);
         self.0.auto_sync.send_if_modified(|current| {
             let is_new = *current != auto_sync;
             *current = auto_sync;
             is_new
         });
-        Ok(change)
+        if old.device.name != new.device.name {
+            self.rename_device(new.device.name).await?;
+        }
+        Ok(())
+    }
+
+    async fn rename_device(&self, name: String) -> Result<()> {
+        if let Some(node) = self.node().await {
+            node.set_device_name(&name);
+        }
+        let own = self.0.identity.endpoint_id().to_string();
+        self.library(move |library| library.sync_own_device_name(&own, &name))
+            .await?;
+        Ok(())
     }
 }
 

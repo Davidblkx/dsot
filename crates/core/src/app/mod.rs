@@ -21,10 +21,11 @@ mod mirror;
 mod playback;
 mod playlists;
 mod queues;
+mod state;
 mod storage;
 mod tasks;
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, RwLock};
 
 use tokio::sync::{Mutex, Notify, watch};
 use tokio::task::JoinHandle;
@@ -61,12 +62,13 @@ pub use crate::storage::{
 
 use auto_sync::AutoSyncSettings;
 use mirror::Mirror;
+use state::State;
 use tasks::TaskRegistry;
 
 use crate::catalog::ProviderChain;
-use crate::config::{ConfigLoadOptions, ConfigLoadResult, DsotConfig, load};
+use crate::config::{ConfigLoadOptions, ConfigLoadResult, load};
 use crate::error::{DsotError, Result};
-use crate::files::LocalStorage;
+use crate::model::SyncedSettings;
 use crate::network::{DeviceIdentity, DsotNode, open_device};
 use crate::storage::{LibraryService, SharedStore};
 
@@ -79,6 +81,8 @@ struct Inner {
     store: SharedStore,
     sources: ConfigLoadOptions,
     state: RwLock<State>,
+    /// What the devices share, as of now.
+    synced: watch::Receiver<Arc<SyncedSettings>>,
     /// Held while the configuration changes.
     editing: Mutex<()>,
     /// Held by whatever goes through many files, so that only one does.
@@ -99,51 +103,38 @@ struct Online {
     auto_mirror: JoinHandle<()>,
 }
 
-/// What follows from the configuration.
-#[derive(Clone)]
-struct State {
-    /// Used since the start. Some settings only change by a restart.
-    started_with: Arc<DsotConfig>,
-    current: Arc<ConfigLoadResult>,
-    storage: LocalStorage,
-    catalogs: ProviderChain,
-}
-
 impl App {
     /// Load the configuration and open the data directory. Networking stays
     /// off until [`Self::start_network`].
     pub fn open(sources: ConfigLoadOptions) -> Result<Self> {
         let loaded = load(&sources)?;
-        let catalogs = ProviderChain::from_config(&loaded.config);
-        Self::open_with(sources, loaded, catalogs)
+        Self::open_with(sources, loaded, None)
     }
 
     /// Like [`Self::open`] with other catalogs than the configured ones.
     pub fn open_with_catalogs(sources: ConfigLoadOptions, catalogs: ProviderChain) -> Result<Self> {
         let loaded = load(&sources)?;
-        Self::open_with(sources, loaded, catalogs)
+        Self::open_with(sources, loaded, Some(catalogs))
     }
 
     fn open_with(
         sources: ConfigLoadOptions,
         loaded: ConfigLoadResult,
-        catalogs: ProviderChain,
+        catalogs: Option<ProviderChain>,
     ) -> Result<Self> {
         let (identity, store) = open_device(&loaded.config.data_dir)?;
+        let mut synced = store.synced_settings();
+        let shared = synced.borrow_and_update().clone();
         let store = SharedStore::new(store);
         let auto_sync = AutoSyncSettings::from(&loaded.config.network);
-        let storage = LocalStorage::new(store.clone(), identity.endpoint_id(), &loaded.config);
-        storage.prepare_default_volume()?;
+        let state = State::new(&store, identity.endpoint_id(), loaded, shared, catalogs);
+        state.storage.prepare_default_volume()?;
         Ok(Self(Arc::new(Inner {
             identity,
             store,
             sources,
-            state: RwLock::new(State {
-                started_with: Arc::new(loaded.config.clone()),
-                current: Arc::new(loaded),
-                storage,
-                catalogs,
-            }),
+            state: RwLock::new(state),
+            synced,
             editing: Mutex::default(),
             working: Arc::default(),
             syncing: Mutex::default(),
@@ -153,22 +144,6 @@ impl App {
             tasks: TaskRegistry::default(),
             online: tokio::sync::RwLock::default(),
         })))
-    }
-
-    fn state(&self) -> State {
-        let state = self.0.state.read();
-        state.unwrap_or_else(PoisonError::into_inner).clone()
-    }
-
-    /// The configuration as of now, which may be newer than what the network
-    /// runs with.
-    pub fn config(&self) -> DsotConfig {
-        self.state().current.config.clone()
-    }
-
-    /// The configuration this application was started with.
-    pub fn started_with(&self) -> Arc<DsotConfig> {
-        self.state().started_with
     }
 
     /// Run something on the library that needs no data from outside.

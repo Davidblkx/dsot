@@ -56,6 +56,20 @@ class SettingsViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `shared settings are saved without a restart`() = test { model ->
+        assertEquals(emptyList<String>(), model.now.saved.overridden)
+        model.set(JsonPrimitive(7), "playback", "queue_max_saved")
+        backend.config =
+            """{"config":$CONFIG,"warnings":[],"synced_keys":["playback.queue_max_saved"],
+                "env_overridden_keys":["github.repo"],"restart_required":false}"""
+        model.save()
+        advanceUntilIdle()
+        assertTrue(called("""patchConfigJson {"playback":{"queue_max_saved":7}}"""))
+        assertEquals(listOf("github.repo"), model.now.saved.overridden)
+        assertFalse(backend.isClosed)
+    }
+
+    @Test
     fun `updates are looked for when asked`() {
         var answer = """{"version":"0.6.0","notes":"News"}"""
         val updates = UpdateChecker { answer }

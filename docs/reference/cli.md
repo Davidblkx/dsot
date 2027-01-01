@@ -21,8 +21,10 @@ These flags work with every command:
 | `dsot info` | Print `dsot-cli` and `dsot-core` versions |
 | `dsot init [--name <NAME>]` | Initialize data directory, device identity key, SQLite database, and optional config file |
 | `dsot config init` | Write a commented default `config.toml` |
-| `dsot config show` | Print the resolved effective configuration (secrets redacted as `***`) |
-| `dsot config check` | Validate configuration strictly, exiting non-zero on any warning or error |
+| `dsot config show` | Print the resolved effective configuration (secrets redacted as `***`), with `(synced)` or `(environment)` after settings that do not come from `config.toml`. With `--json`, these are in `synced_keys` and `env_overridden_keys` |
+| `dsot config check` | Validate `config.toml` and the environment strictly, exiting non-zero on any warning or error |
+| `dsot config set-shared <KEY> [VALUE]` | Change a [synced setting](./configuration.md#synced-settings) for all your devices. Reads the value from standard input if omitted; an empty one unsets it |
+| `dsot config unset-shared <KEY>` | Stop syncing a setting: every device uses its own `config.toml` again |
 
 ---
 

@@ -29,6 +29,7 @@ services:
       # Optional: omit to choose a password on first visit in the Web UI
       DSOT_HTTP_PASSWORD: ${DSOT_HTTP_PASSWORD:-}
       # Optional: free token from https://www.discogs.com/settings/developers
+      # If empty, the one that your devices share is used
       DSOT_DISCOGS_TOKEN: ${DSOT_DISCOGS_TOKEN:-}
 ```
 

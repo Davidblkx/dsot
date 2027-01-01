@@ -16,6 +16,8 @@ data class ConfigView(
     /** Settings that are ignored, and why. */
     val warnings: List<String>,
     val restartRequired: Boolean,
+    /** Shared settings like `github.repo` that the environment has its own value for. */
+    val overridden: List<String> = emptyList(),
 ) {
     companion object {
         fun parse(json: String): ConfigView {
@@ -24,6 +26,7 @@ data class ConfigView(
                 config = view["config"] as JsonObject,
                 warnings = (view["warnings"] as? JsonArray).orEmpty().map { warning(it.jsonObject) },
                 restartRequired = view.flag("restart_required"),
+                overridden = view.texts("env_overridden_keys"),
             )
         }
 

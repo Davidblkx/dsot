@@ -29,7 +29,13 @@ test('without a token, the way to the settings is shown', async () => {
     health: health(),
     listArtists: [],
     githubStatus: status({ configured: false }),
-    getConfig: { config: config(), warnings: [], config_path: null },
+    getConfig: {
+      config: config(),
+      warnings: [],
+      synced_keys: [],
+      env_overridden_keys: [],
+      config_path: null,
+    },
   })
   render(App, { client, auth: new AuthStore(client) })
   const user = userEvent.setup()
@@ -115,7 +121,13 @@ test('a report is not lost by accident', async () => {
 
 test('labels are separated by commas', async () => {
   router.go('/settings?tab=GitHub')
-  const view = { config: config(), warnings: [], config_path: null }
+  const view = {
+    config: config(),
+    warnings: [],
+    synced_keys: [],
+    env_overridden_keys: [],
+    config_path: null,
+  }
   const client = fakeClient({
     health: health(),
     getConfig: view,

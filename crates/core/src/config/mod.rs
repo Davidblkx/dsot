@@ -12,6 +12,7 @@ mod http;
 mod loader;
 mod playback;
 mod storage;
+mod synced;
 mod template;
 
 use std::fmt;
@@ -31,9 +32,11 @@ pub use storage::{
     CACHE_VOLUME, DEFAULT_LAYOUT, DEFAULT_VOLUME, LocalVolumeConfig, MAX_MIRROR_CONCURRENT,
     PEERS_NAME, S3BackendConfig, Secret, StorageConfig, StorageMode, default_volume_path,
 };
+pub use synced::{SYNCED_KEYS, not_shared, parse_synced_setting};
 pub use template::{DEFAULT_CONFIG_TEMPLATE, write_default_config};
 
-/// Resolved device-local configuration. Never synced to other devices.
+/// The resolved configuration. Most of it belongs to this device, but the keys
+/// in [`SYNCED_KEYS`] can come from the library, which all devices share.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DsotConfig {
     pub data_dir: PathBuf,
@@ -184,6 +187,14 @@ pub enum ConfigWarning {
     UnknownKey { key: String },
 }
 
+impl ConfigWarning {
+    pub fn key(&self) -> &str {
+        match self {
+            Self::InvalidValue { key, .. } | Self::UnknownKey { key } => key,
+        }
+    }
+}
+
 impl fmt::Display for ConfigWarning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -198,6 +209,11 @@ impl fmt::Display for ConfigWarning {
 pub struct ConfigLoadResult {
     pub config: DsotConfig,
     pub warnings: Vec<ConfigWarning>,
+    /// Settings that the devices share at the moment, also if the environment
+    /// has another value.
+    pub synced_keys: Vec<String>,
+    /// Settings that could be shared, but have a value in the environment.
+    pub env_overridden_keys: Vec<String>,
 }
 
 impl DsotConfig {

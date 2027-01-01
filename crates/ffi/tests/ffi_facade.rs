@@ -198,11 +198,29 @@ fn settings_are_changed_as_json() {
     let shown = phone.app.get_config_json().unwrap();
     assert!(shown.contains("Fold") && !shown.contains("s3cret"));
     let text = std::fs::read_to_string(phone.dir.path().join("config.toml")).unwrap();
-    assert!(text.starts_with("# mine\n") && text.contains("s3cret"));
+    assert!(text.starts_with("# mine\n") && !text.contains("s3cret"));
     for patch in ["{", r#"{"devise":{}}"#, r#"{"http":{"bind":"x"}}"#] {
         let error = phone.app.patch_config_json(patch.into()).unwrap_err();
         assert!(matches!(error, FfiError::InvalidInput { .. }), "{error}");
     }
+}
+
+#[test]
+fn shared_settings_are_kept_in_the_library() {
+    let phone = phone();
+    let path = phone.dir.path().join("config.toml");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let patch = r#"{"playback":{"queue_max_saved":7},"github":{"token":"s3cret"}}"#;
+    let change = phone.app.patch_config_json(patch.into()).unwrap();
+    let view: serde_json::Value = serde_json::from_str(&change).unwrap();
+    assert_eq!(view["restart_required"], false);
+    let keys = serde_json::json!(["playback.queue_max_saved", "github.token"]);
+    assert_eq!(view["synced_keys"], keys);
+    assert_eq!(view["env_overridden_keys"], serde_json::json!([]));
+    assert_eq!(view["config"]["playback"]["queue_max_saved"], 7);
+    assert_eq!(view["config"]["github"]["token"], "***");
+    assert!(!change.contains("s3cret"));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
 }
 
 #[test]

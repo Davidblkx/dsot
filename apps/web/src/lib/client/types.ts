@@ -933,6 +933,11 @@ export type ConfigWarning =
 export interface ConfigView {
   config: Config
   warnings: ConfigWarning[]
+  /** Settings like `github.repo` that all devices share at the moment. */
+  synced_keys: string[]
+  /** Settings that could be shared, but have an environment variable here. */
+  env_overridden_keys: string[]
+  /** Where the settings that are not shared are kept. */
   config_path: string | null
 }
 

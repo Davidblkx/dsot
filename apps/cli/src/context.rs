@@ -8,7 +8,7 @@ use dsot_core::config::{self, ConfigLoadOptions, ConfigLoadResult, DsotConfig};
 use dsot_core::files::LocalStorage;
 use dsot_core::logging::{self, LoggingOptions};
 use dsot_core::network::{DeviceIdentity, DsotNode, open_device};
-use dsot_core::storage::{DsotStore, SharedStore};
+use dsot_core::storage::{DsotStore, SharedStore, read_synced_settings};
 use serde::Serialize;
 
 /// Where configuration comes from, as selected by the global flags.
@@ -29,6 +29,19 @@ impl ConfigSources {
 
     pub fn load(&self) -> Result<ConfigLoadResult> {
         Ok(config::load(&self.options)?)
+    }
+
+    /// Like [`Self::load`], with the settings that all devices share. Works
+    /// while another process uses the library.
+    pub fn load_with_synced(&self) -> Result<ConfigLoadResult> {
+        let loaded = self.load()?;
+        Ok(match read_synced_settings(&loaded.config.data_dir) {
+            Ok(settings) => loaded.with_synced(&settings),
+            Err(error) => {
+                eprintln!("warning: cannot read the synced settings: {error}");
+                loaded
+            }
+        })
     }
 
     pub const fn options(&self) -> &ConfigLoadOptions {
@@ -71,7 +84,9 @@ pub struct Context {
 impl Context {
     /// Load configuration leniently and set up logging.
     pub fn load(sources: &ConfigSources, output: Output) -> Result<Self> {
-        let ConfigLoadResult { config, warnings } = sources.load()?;
+        let ConfigLoadResult {
+            config, warnings, ..
+        } = sources.load_with_synced()?;
         for warning in warnings {
             eprintln!("warning: config: {warning}");
         }

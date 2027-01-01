@@ -156,6 +156,51 @@ async fn storages_devices_and_configuration() {
     assert!(text.starts_with("# mine\n") && text.contains("t0ken"));
 }
 
+#[tokio::test]
+async fn shared_settings_are_kept_in_the_library() {
+    let server = Server::open();
+    let path = server.dir.path().join("config.toml");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let patch = json!({
+        "playback": { "queue_max_saved": 7 },
+        "catalog": { "discogs": { "token": "s3cret" } },
+        "github": { "repo": "me/music", "token": "s3cret" },
+    });
+    let (status, change) = server.call("PATCH", "/config", patch).await;
+    assert_eq!((status, &change["restart_required"]), (200, &json!(false)));
+    let shown = server.get("/config").await;
+    let keys = [
+        "playback.queue_max_saved",
+        "catalog.discogs.token",
+        "github.token",
+        "github.repo",
+    ];
+    assert_eq!(shown["synced_keys"], json!(keys));
+    assert_eq!(shown["env_overridden_keys"], json!([]));
+    assert_eq!(shown["config"]["playback"]["queue_max_saved"], 7);
+    assert_eq!(shown["config"]["github"]["repo"], "me/music");
+    assert_eq!(shown["config"]["github"]["token"], "***");
+    assert!(!format!("{change}{shown}").contains("s3cret"));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+
+    // One bad value, and nothing is changed.
+    let patch = json!({ "playback": { "queue_max_saved": 1 }, "github": { "repo": "x" } });
+    let (status, error) = server.call("PATCH", "/config", patch).await;
+    assert!(
+        status == 400
+            && error["error"]["message"]
+                .to_string()
+                .contains("github.repo")
+    );
+    assert_eq!(server.get("/config").await, shown);
+    let patch = json!({ "playback": { "queue_max_saved": 2 }, "device": { "name": "nas" } });
+    let (_, change) = server.call("PATCH", "/config", patch).await;
+    assert_eq!(change["restart_required"], true);
+    assert_eq!(change["config"]["playback"]["queue_max_saved"], 2);
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("nas") && !text.contains("queue_max_saved"));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_library_is_only_replaced_if_asked_to() {
     let online = "[network]\nrelay_enabled = false";

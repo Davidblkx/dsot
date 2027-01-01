@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -140,6 +141,19 @@ class DsotAppScaffoldTest {
         compose.onNodeWithText("Open settings").performClick()
         awaitText("GitHub token")
         destination("Settings").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = OPEN)
+    fun `settings that all devices share say so`() {
+        backend.config =
+            """{"config":$CONFIG,"warnings":[],"env_overridden_keys":["musicbrainz.contact"]}"""
+        awaitText("Low")
+        destination("Settings").performClick()
+        awaitText("Appearance")
+        // Playback, catalogs and GitHub.
+        compose.onAllNodes(hasText("Synced across devices")).assertCountEquals(3)
+        compose.onNodeWithText("synced value of musicbrainz.contact,", substring = true).assertExists()
     }
 
     @Test

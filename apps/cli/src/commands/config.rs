@@ -1,11 +1,15 @@
+use std::io::Read;
+
 use anyhow::{Result, bail};
 use clap::Subcommand;
 use dsot_core::config::{
-    CatalogConfig, DsotConfig, GitHubConfig, LocalVolumeConfig, S3BackendConfig, Secret,
-    StorageConfig, write_default_config,
+    CatalogConfig, ConfigLoadResult, DsotConfig, GitHubConfig, LocalVolumeConfig, PlaybackConfig,
+    S3BackendConfig, SYNCED_KEYS, Secret, StorageConfig, not_shared, parse_synced_setting,
+    write_default_config,
 };
+use serde_json::json;
 
-use crate::context::{ConfigSources, Output};
+use crate::context::{ConfigSources, Context, Output};
 
 #[derive(Debug, Subcommand)]
 pub enum ConfigCommand {
@@ -15,10 +19,20 @@ pub enum ConfigCommand {
         #[arg(long)]
         force: bool,
     },
-    /// Print the resolved configuration.
+    /// Print the resolved configuration, including what your devices share.
     Show,
-    /// Validate the configuration strictly, failing on any problem.
+    /// Validate the configuration file strictly, failing on any problem.
     Check,
+    /// Change a setting for all your devices. They get it with the next sync.
+    SetShared {
+        /// Such as `playback.queue_max_saved`.
+        key: String,
+        /// Lists are separated by commas, and nothing unsets it. Read from
+        /// standard input if omitted, which is better for tokens.
+        value: Option<String>,
+    },
+    /// Stop sharing a setting: every device uses its own configuration again.
+    UnsetShared { key: String },
 }
 
 pub fn run(command: ConfigCommand, sources: &ConfigSources, output: Output) -> Result<()> {
@@ -26,7 +40,48 @@ pub fn run(command: ConfigCommand, sources: &ConfigSources, output: Output) -> R
         ConfigCommand::Init { force } => init(sources, force, output),
         ConfigCommand::Show => show(sources, output),
         ConfigCommand::Check => check(sources, output),
+        ConfigCommand::SetShared { key, value } => set_shared(&key, value, sources, output),
+        ConfigCommand::UnsetShared { key } => unset_shared(&key, sources, output),
     }
+}
+
+fn set_shared(
+    key: &str,
+    value: Option<String>,
+    sources: &ConfigSources,
+    output: Output,
+) -> Result<()> {
+    let value = match value {
+        Some(value) => value,
+        None => {
+            let mut text = String::new();
+            std::io::stdin().read_to_string(&mut text)?;
+            text.trim_end_matches(['\r', '\n']).to_string()
+        }
+    };
+    let setting = parse_synced_setting(key, &value)?;
+    let mut store = Context::load(sources, output)?.open_store()?;
+    store.library().put_settings(&setting)?;
+    // Without the value, which can be a token.
+    output.emit(&json!({ "key": key, "shared": true }), || {
+        format!("{key} is now the same on all your devices")
+    })
+}
+
+fn unset_shared(key: &str, sources: &ConfigSources, output: Output) -> Result<()> {
+    if !SYNCED_KEYS.contains(&key) {
+        return Err(not_shared(key).into());
+    }
+    let mut store = Context::load(sources, output)?.open_store()?;
+    let was_shared = store.library().remove_setting(key)?;
+    let report = json!({ "key": key, "shared": false, "was_shared": was_shared });
+    output.emit(&report, || {
+        if was_shared {
+            format!("{key} is now up to every device")
+        } else {
+            format!("{key} was not shared")
+        }
+    })
 }
 
 fn init(sources: &ConfigSources, force: bool, output: Output) -> Result<()> {
@@ -44,11 +99,33 @@ fn init(sources: &ConfigSources, force: bool, output: Output) -> Result<()> {
 }
 
 fn show(sources: &ConfigSources, output: Output) -> Result<()> {
-    let result = sources.load()?;
+    let result = sources.load_with_synced()?;
     for warning in &result.warnings {
         eprintln!("warning: {warning}");
     }
-    output.emit(&result.config, || describe(&result.config))
+    let mut report = serde_json::to_value(&result.config)?;
+    report["synced_keys"] = json!(result.synced_keys);
+    report["env_overridden_keys"] = json!(result.env_overridden_keys);
+    output.emit(&report, || {
+        let lines = describe(&result.config);
+        let lines = lines.into_iter().map(|line| mark(line, &result));
+        lines.collect::<Vec<_>>().join("\n")
+    })
+}
+
+/// Say where the value of a shared setting comes from.
+fn mark(line: String, result: &ConfigLoadResult) -> String {
+    let has = |keys: &[String]| {
+        let key = line.split_once(" = ").map(|(key, _)| key);
+        keys.iter().any(|other| Some(other.as_str()) == key)
+    };
+    if has(&result.env_overridden_keys) {
+        return format!("{line} (environment)");
+    }
+    if has(&result.synced_keys) {
+        return format!("{line} (synced)");
+    }
+    line
 }
 
 fn check(sources: &ConfigSources, output: Output) -> Result<()> {
@@ -64,7 +141,7 @@ fn check(sources: &ConfigSources, output: Output) -> Result<()> {
     })
 }
 
-fn describe(config: &DsotConfig) -> String {
+fn describe(config: &DsotConfig) -> Vec<String> {
     let unset = || "(not set)".to_string();
     let network = &config.network;
     let log_file = config.log.file.as_ref();
@@ -99,7 +176,21 @@ fn describe(config: &DsotConfig) -> String {
     lines.extend(describe_catalog(&config.catalog));
     lines.extend(describe_storage(&config.storage));
     lines.extend(describe_github(&config.github));
-    lines.join("\n")
+    lines.extend(describe_playback(&config.playback));
+    lines
+}
+
+fn describe_playback(playback: &PlaybackConfig) -> [String; 3] {
+    let duration = playback.queue_prune_min_duration_secs;
+    [
+        ("queue_prune_min_duration_secs", duration.to_string()),
+        (
+            "queue_prune_min_tracks",
+            playback.queue_prune_min_tracks.to_string(),
+        ),
+        ("queue_max_saved", playback.queue_max_saved.to_string()),
+    ]
+    .map(|(key, value)| format!("playback.{key} = {value}"))
 }
 
 fn describe_catalog(catalog: &CatalogConfig) -> Vec<String> {

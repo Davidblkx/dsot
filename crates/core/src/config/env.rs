@@ -2,9 +2,9 @@
 
 use bakunin_config::Value;
 
-use super::ConfigWarning;
 use super::extract::{FIELDS, FieldKind};
 use super::storage::is_credential_variable;
+use super::{ConfigWarning, SYNCED_KEYS};
 
 pub(super) const PREFIX: &str = "DSOT_";
 
@@ -34,7 +34,19 @@ pub(super) fn layer(vars: &[(String, String)], warnings: &mut Vec<ConfigWarning>
     root
 }
 
-fn parse(value: &str, kind: FieldKind) -> Value {
+/// Shared settings with a variable. An empty one does not count, as container
+/// setups often pass on variables that are not set.
+pub(super) fn overridden(vars: &[(String, String)]) -> Vec<String> {
+    let is_set = |key: &&str| {
+        let name = variable_name(key);
+        let mut vars = vars.iter();
+        vars.any(|(other, value)| *other == name && !value.trim().is_empty())
+    };
+    let keys = SYNCED_KEYS.into_iter().filter(is_set);
+    keys.map(str::to_string).collect()
+}
+
+pub(super) fn parse(value: &str, kind: FieldKind) -> Value {
     match kind {
         FieldKind::Bool => match value.trim().to_ascii_lowercase().as_str() {
             "true" | "1" => Value::Boolean(true),
@@ -45,16 +57,14 @@ fn parse(value: &str, kind: FieldKind) -> Value {
             .trim()
             .parse()
             .map_or_else(|_| Value::from(value), Value::Integer),
-        FieldKind::List => Value::Array(
-            value
-                .split(',')
-                .map(str::trim)
-                .filter(|item| !item.is_empty())
-                .map(Value::from)
-                .collect(),
-        ),
+        FieldKind::List => Value::Array(list(value).into_iter().map(Value::from).collect()),
         FieldKind::Text => Value::from(value),
     }
+}
+
+pub(super) fn list(value: &str) -> Vec<&str> {
+    let items = value.split(',').map(str::trim);
+    items.filter(|item| !item.is_empty()).collect()
 }
 
 fn insert(root: &mut Value, path: &str, value: Value) {

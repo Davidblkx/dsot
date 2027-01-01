@@ -36,7 +36,7 @@
   <SecretField
     label="GitHub token"
     bind:value={config.github.token}
-    hint="Stays on this device and is never synced."
+    hint="Only your own paired devices get it, over an encrypted connection."
   />
   <Text
     label="Repository"

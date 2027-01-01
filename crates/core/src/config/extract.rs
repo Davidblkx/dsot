@@ -75,23 +75,29 @@ pub(super) fn apply(
     fields.set("log.level", &mut config.log.level, log_level);
     fields.set("log.file", &mut config.log.file, |v| path(v).map(Some));
     apply_network(&mut fields, &mut config.network);
-    fields.set(
-        "musicbrainz.contact",
-        &mut config.musicbrainz.contact,
-        |v| non_empty_text(v).map(Some),
-    );
-    fields.set(
-        "musicbrainz.base_url",
-        &mut config.musicbrainz.base_url,
-        |v| http_url(v).map(Some),
-    );
-
-    catalog::apply(&mut config.catalog, &raw, warnings);
+    apply_shared(config, &raw, warnings);
     storage::apply(config, &raw, env, warnings);
     http::apply(&mut config.http, &raw, warnings);
-    github::apply(&mut config.github, &raw, warnings);
-    playback::apply(&mut config.playback, &raw, warnings);
     find_unknown_keys(&raw, "", warnings);
+}
+
+/// The sections with settings that all devices share.
+pub(super) fn apply_shared(
+    config: &mut DsotConfig,
+    raw: &Value,
+    warnings: &mut Vec<ConfigWarning>,
+) {
+    let mut fields = Extractor::new(raw, "", warnings);
+    let musicbrainz = &mut config.musicbrainz;
+    fields.set("musicbrainz.contact", &mut musicbrainz.contact, |v| {
+        non_empty_text(v).map(Some)
+    });
+    fields.set("musicbrainz.base_url", &mut musicbrainz.base_url, |v| {
+        http_url(v).map(Some)
+    });
+    catalog::apply(&mut config.catalog, raw, warnings);
+    github::apply(&mut config.github, raw, warnings);
+    playback::apply(&mut config.playback, raw, warnings);
 }
 
 fn apply_network(fields: &mut Extractor<'_>, network: &mut NetworkConfig) {

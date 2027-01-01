@@ -131,8 +131,8 @@ Playlists and queues are answered with their `items`, each with its own `id`, it
 | `POST /api/v1/devices/pair` | Join the library of another device (`{ "ticket": "dsot1...", "replace": false }`), see below |
 | `DELETE /api/v1/devices/{id}` | Unpair a device |
 | `POST /api/v1/sync` | Sync with one device or the whole network (`{ "target": null \| "..." }`); returns `peers_synced`, `peers_unreachable`, `cells_sent`, `cells_received`, and the `outcomes` per device |
-| `GET /api/v1/config` | Read redacted `DsotConfig` and active `ConfigWarning`s |
-| `PATCH /api/v1/config` | Apply a comment-preserving `ConfigPatch` to `config.toml` |
+| `GET /api/v1/config` | The configuration in use (`config`, secrets are `***`), `warnings`, `config_path`, the settings that your devices share at the moment (`synced_keys`), and those that could be shared but have an environment variable here (`env_overridden_keys`) |
+| `PATCH /api/v1/config` | Apply a `ConfigPatch`: [synced settings](./configuration.md#synced-settings) go to the library, and others to `config.toml`, which keeps its comments. Nothing changes if a value is not valid. The answer adds `restart_required` |
 
 If this device already has a library, pairing without `"replace": true` changes nothing and answers `409`. The ticket stays valid:
 

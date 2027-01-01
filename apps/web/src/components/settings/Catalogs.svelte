@@ -56,7 +56,7 @@
   <SecretField
     label="Discogs token"
     bind:value={config.catalog.discogs.token}
-    hint="A free personal access token from discogs.com/settings/developers. Discogs is not used without one."
+    hint="A free personal access token from discogs.com/settings/developers. Discogs is not used without one. Only your own paired devices get it."
   />
   <Text
     label="MusicBrainz contact"

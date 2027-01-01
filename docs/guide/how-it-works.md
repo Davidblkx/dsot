@@ -47,4 +47,5 @@ Every artist, album, and track gets its own internal UUIDv7 ID. External IDs fro
 ## 5. Device-Local Configuration & Security
 
 - Your `config.toml` is **never synced**—every device has its own paths, mounted drives, log level, and HTTP settings.
+- Settings about the library as a whole, such as the catalogs and their tokens, are [shared by your devices](./sync.md#synced-settings) instead. They are part of `dsot.db`, which only your user account can read.
 - HTTP passwords (Argon2id hashes) and API tokens (BLAKE3 hashes) live strictly in a local `<data_dir>/http_auth.json` file (`0600`), completely outside `dsot.db` and never synced.

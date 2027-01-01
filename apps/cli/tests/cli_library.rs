@@ -193,3 +193,67 @@ fn musicbrainz_commands_are_listed() {
     let help = Device::new().text(&["mb", "--help"]);
     assert!(help.contains("search") && help.contains("import"));
 }
+
+#[test]
+fn shared_settings_are_shown_and_changed() {
+    let device = Device::new();
+    device.configure("[playback]\nqueue_max_saved = 9\n");
+    let before = std::fs::read_to_string(device.config_path()).unwrap();
+    let text = device.text(&["config", "show"]);
+    assert!(
+        text.contains("playback.queue_max_saved = 9\n") || text.ends_with("= 9\n"),
+        "{text}"
+    );
+    assert!(!text.contains("(synced)") && !device.path().join("data").exists());
+
+    device.text(&["config", "set-shared", "playback.queue_max_saved", "7"]);
+    device.text(&[
+        "config",
+        "set-shared",
+        "catalog.providers",
+        "discogs, deezer",
+    ]);
+    let said = device.text(&["config", "set-shared", "catalog.discogs.token", "s3cret"]);
+    assert!(!said.contains("s3cret"), "{said}");
+    let text = device.text(&["config", "show"]);
+    for line in [
+        "playback.queue_max_saved = 7 (synced)",
+        "catalog.providers = [discogs, deezer] (synced)",
+        "catalog.discogs.token = *** (synced)",
+    ] {
+        assert!(text.contains(line), "{text}");
+    }
+    let mut show = device.command(&["config", "show"]);
+    let shown = show.env("DSOT_PLAYBACK_QUEUE_MAX_SAVED", "5").output();
+    let shown = String::from_utf8(shown.unwrap().stdout).unwrap();
+    assert!(
+        shown.contains("queue_max_saved = 5 (environment)"),
+        "{shown}"
+    );
+    let shown = device.json(&["config", "show"]);
+    assert_eq!(shown["playback"]["queue_max_saved"], 7);
+    assert_eq!(shown["synced_keys"].as_array().unwrap().len(), 3);
+    assert_eq!(shown["env_overridden_keys"], json!([]));
+    // Other commands use them too.
+    let catalogs = device.json(&["catalog", "providers"]);
+    let discogs = catalogs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "discogs");
+    assert_eq!(discogs.unwrap()["available"], true);
+
+    device.text(&["config", "check"]);
+    device.error(&["config", "set-shared", "github.repo", "nonsense"]);
+    device.error(&["config", "set-shared", "device.name", "x"]);
+    device.error(&["config", "unset-shared", "device.name"]);
+    device.text(&["config", "unset-shared", "playback.queue_max_saved"]);
+    assert_eq!(
+        device.json(&["config", "show"])["playback"]["queue_max_saved"],
+        9
+    );
+    assert_eq!(
+        std::fs::read_to_string(device.config_path()).unwrap(),
+        before
+    );
+}

@@ -6,14 +6,15 @@ mod external_id;
 mod files;
 mod lists;
 mod personal;
+mod settings;
 
 use rusqlite::Row;
 
 use super::projector::{ColumnProjector, ColumnSpec};
 use crate::model::{
     Artist, ArtistAlias, AudioAsset, Composer, EntityId, EntityKind, ExternalId, FileLocation,
-    InboxItem, Mbid, PairedDevice, Playlist, PlaylistItem, Queue, QueueItem, Recording, Release,
-    ReleaseGroup, ReleaseGroupComposer, ReleaseGroupContributor, Track,
+    InboxItem, LibrarySetting, Mbid, PairedDevice, Playlist, PlaylistItem, Queue, QueueItem,
+    Recording, Release, ReleaseGroup, ReleaseGroupComposer, ReleaseGroupContributor, Track,
 };
 use crate::sync::CellValue;
 
@@ -45,7 +46,7 @@ fn projector<E: LibraryEntity>() -> ColumnProjector {
     ColumnProjector::new(E::TABLE, E::COLUMNS)
 }
 
-pub(super) fn projectors() -> [ColumnProjector; 18] {
+pub(super) fn projectors() -> [ColumnProjector; 19] {
     [
         projector::<Artist>(),
         projector::<ArtistAlias>(),
@@ -65,6 +66,7 @@ pub(super) fn projectors() -> [ColumnProjector; 18] {
         projector::<PlaylistItem>(),
         projector::<Queue>(),
         projector::<QueueItem>(),
+        projector::<LibrarySetting>(),
     ]
 }
 

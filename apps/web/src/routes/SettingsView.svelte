@@ -10,10 +10,12 @@
   import Playback from '../components/settings/Playback.svelte'
   import RemoteServer from '../components/settings/RemoteServer.svelte'
   import Server from '../components/settings/Server.svelte'
+  import SyncedNote from '../components/settings/SyncedNote.svelte'
   import Updates from '../components/settings/Updates.svelte'
   import Volumes from '../components/settings/Volumes.svelte'
   import type { Config, ConfigView } from '../lib/client'
   import { configPatch, isEmpty } from '../lib/config/patch'
+  import { isSynced } from '../lib/config/synced'
   import { useClient } from '../lib/context'
   import { Action, Loader } from '../lib/loader.svelte'
   import { router } from '../lib/stores/router.svelte'
@@ -29,6 +31,7 @@
     'Appearance',
     'Updates',
   ] as const
+  const REFRESH_MS = 5000
   const client = useClient()
   const tabs = TABS.filter((name) => name !== 'Updates' || client.capabilities.supportsUpdates)
   // Part of the address, so that links can open one.
@@ -49,6 +52,21 @@
     saved = view
     form = structuredClone(view.config)
   }
+
+  /** Show what another device changed, unless there are changes to save. */
+  async function refresh() {
+    const before = saved
+    const isIdle = () => saved === before && !saving.busy && isEmpty(patch)
+    if (!before || !isIdle()) return
+    // It is tried again soon, so a failure is not worth a message.
+    const view = await client.getConfig().catch(() => null)
+    if (view && isIdle() && JSON.stringify(view) !== JSON.stringify(before)) accept(view)
+  }
+
+  $effect(() => {
+    const timer = setInterval(() => void refresh(), REFRESH_MS)
+    return () => clearInterval(timer)
+  })
 
   async function save(event: SubmitEvent) {
     event.preventDefault()
@@ -110,6 +128,9 @@
       <Updates />
     {:else if form && saved}
       <form class="stack" onsubmit={save}>
+        {#if isSynced(tab)}
+          <SyncedNote {tab} overridden={saved.env_overridden_keys} />
+        {/if}
         {#if tab === 'General'}
           <General bind:config={form} />
         {:else if tab === 'Network'}
@@ -131,7 +152,9 @@
           <button class="button" type="button" disabled={isEmpty(patch)} onclick={reset}>
             Discard changes
           </button>
-          {#if saved.config_path}<span class="mono muted">{saved.config_path}</span>{/if}
+          {#if saved.config_path && !isSynced(tab)}<span class="mono muted">
+              {saved.config_path}
+            </span>{/if}
         </div>
       </form>
       {#if tab === 'Storage'}<DanglingFiles />{/if}

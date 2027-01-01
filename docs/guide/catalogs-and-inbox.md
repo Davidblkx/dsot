@@ -18,11 +18,12 @@ dsot catalog providers
 ```
 
 - **Deezer:** Enabled by default, requires no API key, fast and reliable for mainstream digital releases.
-- **MusicBrainz:** Enabled by default, rate-limited to 1 request/second with automatic retry on `429`/`503`/`509`. Set `musicbrainz.contact = "you@example.com"` in `config.toml` per MusicBrainz etiquette.
+- **MusicBrainz:** Enabled by default, rate-limited to 1 request/second with automatic retry on `429`/`503`/`509`. Set `musicbrainz.contact = "you@example.com"` in `config.toml`, or under **Settings → Catalogs** for all your devices, per MusicBrainz etiquette.
 - **Discogs:** Great for vinyl, physical reissues, and niche editions. Requires a free [Discogs personal access token](https://www.discogs.com/settings/developers):
   ```bash
   export DSOT_DISCOGS_TOKEN="your_token_here"
   ```
+  Or enter it under **Settings → Catalogs**, and all your paired devices [use it](./sync.md#synced-settings).
   Without a token, Discogs is cleanly skipped in the chain.
 
 ## Searching & Importing Metadata Directly

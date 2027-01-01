@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import type { ConfigPatch, ConfigView } from '../src/lib/client'
 import SettingsView from '../src/routes/SettingsView.svelte'
@@ -11,6 +11,8 @@ const open = async (name: string) => userEvent.click(await screen.findByRole('ta
 const view = (changes: Partial<ConfigView> = {}): ConfigView => ({
   config: config(),
   warnings: [],
+  synced_keys: [],
+  env_overridden_keys: [],
   config_path: '/etc/dsot.toml',
   ...changes,
 })
@@ -277,4 +279,55 @@ test('the limits for queues are edited in minutes', async () => {
   expect(client.patchConfig).toHaveBeenCalledWith({ playback })
   expect(await screen.findByText('Saved.')).toBeVisible()
   expect(screen.queryByText(/Restart DSOT/)).toBeNull()
+})
+
+test('shared settings say so', async () => {
+  const env_overridden_keys = ['musicbrainz.contact', 'github.repo']
+  const change = { ...view(), restart_required: false }
+  const client = fakeClient({ getConfig: view({ env_overridden_keys }), patchConfig: change })
+  show(client, SettingsView)
+  for (const name of ['General', 'Network', 'Storage', 'Server']) {
+    await open(name)
+    expect(screen.queryByText('Synced across devices')).toBeNull()
+    expect(screen.getByText('/etc/dsot.toml')).toBeVisible()
+  }
+  for (const [name, overridden] of [
+    ['Playback', null],
+    ['Catalogs', 'musicbrainz.contact'],
+    ['GitHub', 'github.repo'],
+  ] as const) {
+    await open(name)
+    expect(screen.getByText('Synced across devices')).toBeVisible()
+    expect(screen.queryByText('/etc/dsot.toml')).toBeNull()
+    const note = screen.queryByText(/because an environment variable sets it/)
+    if (overridden) expect(note).toHaveTextContent(`value of ${overridden},`)
+    else expect(note).toBeNull()
+  }
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('GitHub token'), 'secret')
+  await user.click(await button('Save'))
+  expect(client.patchConfig).toHaveBeenCalledWith({ github: { token: 'secret' } })
+  expect(await screen.findByText('Saved.')).toBeVisible()
+})
+
+test('changes of other devices show up, but never replace what is typed', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const now = config()
+    const client = fakeClient({ getConfig: () => view({ config: structuredClone(now) }) })
+    show(client, SettingsView)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(await screen.findByRole('tab', { name: 'Playback' }))
+    const most = screen.getByLabelText(/Most queues to keep/)
+    now.playback.queue_max_saved = 7
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(most).toHaveValue(7)
+    await user.clear(most)
+    await user.type(most, '12')
+    now.playback.queue_max_saved = 8
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(most).toHaveValue(12)
+  } finally {
+    vi.useRealTimers()
+  }
 })

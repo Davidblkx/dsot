@@ -261,7 +261,7 @@ async fn settings_change_while_running() {
     assert!(matches!(error, Err(DsotError::ConfigRejected(_))));
     assert_eq!(app.config_view().config.http.bind, "[::1]:1");
     let text = std::fs::read_to_string(setup.dir.path().join("config.toml")).unwrap();
-    assert!(text.contains("# mine") && text.contains("s3cret"));
+    assert!(text.contains("# mine") && !text.contains("s3cret"));
 }
 
 #[tokio::test]

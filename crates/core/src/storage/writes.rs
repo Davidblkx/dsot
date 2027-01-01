@@ -31,6 +31,15 @@ impl Batch {
         Ok(())
     }
 
+    /// Write these columns of an entity, whatever their values are now.
+    pub(super) fn put_row<E: LibraryEntity>(
+        &mut self,
+        id: EntityId,
+        changes: Vec<(&'static str, CellValue)>,
+    ) {
+        self.0.push((E::TABLE, id, changes));
+    }
+
     /// Soft-delete an entity that is known to exist.
     pub(super) fn delete<E: LibraryEntity>(&mut self, id: EntityId) {
         let changes = vec![(DELETED_COLUMN, CellValue::Int(1))];

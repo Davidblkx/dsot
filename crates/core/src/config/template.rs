@@ -7,7 +7,10 @@ use std::path::Path;
 use crate::error::{DsotError, Result};
 
 pub const DEFAULT_CONFIG_TEMPLATE: &str = r#"# DSOT device configuration.
-# Everything here is local to this device and is never synced.
+# This file is local to this device and is never synced. The settings in
+# [musicbrainz], [catalog], [github] and [playback] can also be shared by your
+# devices, in the apps or with `dsot config set-shared`. A shared value is used
+# instead of the one in this file. `dsot config show` marks those as synced.
 # Run `dsot config check` after editing to validate this file.
 # Every setting can be overridden by an environment variable,
 # e.g. DSOT_LOG_LEVEL=debug or DSOT_NETWORK_RELAY_URLS=https://a,https://b

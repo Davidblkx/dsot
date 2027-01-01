@@ -17,6 +17,7 @@ lossless_enum! {
         PlaylistItem = "playlist_item",
         Queue = "queue",
         QueueItem = "queue_item",
+        LibrarySetting = "library_setting",
     }
 }
 

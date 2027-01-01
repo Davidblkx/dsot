@@ -1,18 +1,53 @@
 # Configuration Reference
 
-DSOT uses a **layered, device-local** `config.toml` that is never synced between devices.
+DSOT uses a **layered, device-local** `config.toml`. The file itself is never synced between devices, but some settings can also be kept in your library, which all your devices share: see [Synced Settings](#synced-settings).
 
 ## Precedence Order (Lowest → Highest)
 
 1. Built-in defaults
 2. OS config file (e.g. `~/.config/dsot/config.toml` on Linux, `~/Library/Application Support/dsot/config.toml` on macOS, `%APPDATA%\dsot\config.toml` on Windows)
 3. `--config <PATH>` file (if passed)
-4. `DSOT_*` environment variables
-5. CLI flags (`--data-dir`, `--bind`, `--http`, etc.)
+4. Synced value in the library, only for the [settings below](#synced-settings)
+5. `DSOT_*` environment variables
+6. CLI flags (`--data-dir`, `--bind`, `--http`, etc.)
 
 DSOT validates every field independently: a single invalid value logs a warning and falls back to its default without discarding the rest of your file. Run `dsot config check` to validate strictly.
 
-When edited through the Web, Desktop, or Android Settings UI, DSOT uses a comment-preserving `toml_edit` writer so your hand-written `# comments` stay intact.
+When edited through the Web, Desktop, or Android Settings UI, DSOT uses a comment-preserving `toml_edit` writer so your hand-written `# comments` stay intact. Synced settings go to the library instead and leave the file alone.
+
+---
+
+## Synced Settings
+
+These settings are the same on all your [paired devices](../guide/sync.md#synced-settings):
+
+| Section | Synced keys |
+| --- | --- |
+| [Playback](#playback-playback) | `playback.queue_prune_min_duration_secs`, `playback.queue_prune_min_tracks`, `playback.queue_max_saved` |
+| [Catalogs](#online-catalogs-catalog--musicbrainz) | `catalog.providers`, `catalog.deezer.enabled`, `catalog.discogs.enabled`, `catalog.discogs.token`, `musicbrainz.contact`, `musicbrainz.base_url` |
+| [GitHub](#issue-reporting-github) | `github.token`, `github.repo`, `github.default_labels`, `github.base_url` |
+
+Everything else stays on its device: `data_dir`, `[device]`, `[log]`, `[network]`, `[storage]` with its S3 buckets and keys, `[http]`, the passwords and API tokens in `http_auth.json`, and the `base_url` of Deezer and Discogs.
+
+DSOT looks for each of them in this order, and uses the first value it finds:
+
+1. The `DSOT_*` environment variable of this device (empty variables do not count)
+2. The **synced** value in the library
+3. `config.toml`
+4. The built-in default
+
+A setting is synced from the moment you change it under **Settings** in the Web, Desktop, or Android app, or with the CLI. Until then, every device uses its own `config.toml`:
+
+```bash
+dsot config show                                     # marks values as (synced) or (environment)
+dsot config set-shared playback.queue_max_saved 100
+dsot config set-shared github.token < token.txt      # keeps the token out of your shell history
+dsot config unset-shared playback.queue_max_saved    # every device uses its own value again
+```
+
+Editing a synced setting in `config.toml` has no effect until you run `unset-shared`. Removing a value in the apps, such as a token, removes it on all devices: a value in `config.toml` is not used in its place.
+
+The Discogs and GitHub tokens are stored in `dsot.db`, which only your user account can read, and are sent to your own paired devices over Iroh's end-to-end encrypted connections. They are never shown or logged. A device that you remove keeps what it already has, so revoke the tokens if you lose one.
 
 ---
 
@@ -47,7 +82,7 @@ Automatic syncs only happen while DSOT stays open (Desktop, Android, `dsot serve
 
 ## Playback (`[playback]`)
 
-Which [queues](../guide/playback.md#which-queues-are-kept) are deleted when this device starts a new one. Those that a device is using always stay.
+[Synced](#synced-settings). Which [queues](../guide/playback.md#which-queues-are-kept) are deleted when a device starts a new one. Those that a device is using always stay.
 
 | Key | Type | Default | Env Variable | Description |
 | --- | --- | --- | --- | --- |
@@ -58,6 +93,8 @@ Which [queues](../guide/playback.md#which-queues-are-kept) are deleted when this
 ---
 
 ## Online Catalogs (`[catalog]` & `[musicbrainz]`)
+
+[Synced](#synced-settings), except for the `base_url` of Deezer and Discogs.
 
 | Key | Type | Default | Env Variable | Description |
 | --- | --- | --- | --- | --- |
@@ -137,7 +174,7 @@ secret_access_key = ""               # prefer DSOT_S3_<NAME>_SECRET_ACCESS_KEY
 | `github.default_labels` | List | `[]` | `DSOT_GITHUB_DEFAULT_LABELS` | Labels added to every issue, next to the one of its kind |
 | `github.base_url` | URL? | `None` | `DSOT_GITHUB_BASE_URL` | Custom API base URL (GitHub Enterprise/testing) |
 
-The token stays on this device: it is never synced, shown, or logged. Changes to this section are used without a restart.
+The token is [synced](#synced-settings) to your own paired devices, but never shown or logged. Changes to this section are used without a restart.
 
 Reports include the DSOT version, platform, screen, window size, and browser or phone model. The last 200 lines (at most 32 KiB) of `log.file` are only attached if you ask for it. Tokens and passwords are removed from them, but names of files, folders, and devices are not, so read them first if the repository is public.
 

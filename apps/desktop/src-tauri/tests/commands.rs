@@ -235,6 +235,26 @@ fn storages_devices_and_configuration() {
 }
 
 #[test]
+fn shared_settings_are_kept_in_the_library() {
+    let desktop = Desktop::new();
+    let path = desktop.dir.path().join("config.toml");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let patch = json!({
+        "catalog": { "discogs": { "token": "s3cret" } }, "playback": { "queue_max_saved": 7 },
+    });
+    let change = desktop.ok("patch_config", json!({ "patch": patch }));
+    assert_eq!(change["restart_required"], false);
+    let view = desktop.ok("get_config", json!({}));
+    let keys = json!(["playback.queue_max_saved", "catalog.discogs.token"]);
+    assert_eq!(view["synced_keys"], keys);
+    assert_eq!(view["env_overridden_keys"], json!([]));
+    assert_eq!(view["config"]["playback"]["queue_max_saved"], 7);
+    assert_eq!(view["config"]["catalog"]["discogs"]["token"], "***");
+    assert!(!format!("{change}{view}").contains("s3cret"));
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+}
+
+#[test]
 fn dangling_files_are_deleted_on_request() {
     let desktop = Desktop::new();
     let file = desktop.dir.path().join("music/a.mp3");

@@ -13,6 +13,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("sql/005_external_ids.sql"),
     include_str!("sql/006_album_model.sql"),
     include_str!("sql/007_queues_and_playlists.sql"),
+    include_str!("sql/008_library_settings.sql"),
 ];
 
 const VERSION_KEY: &str = "schema_migration_version";

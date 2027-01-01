@@ -48,7 +48,7 @@ Rule:
 1. Soft-delete non-live queues that have **both** `total_duration < queue_prune_min_duration_secs` **AND** `track_count <= queue_prune_min_tracks` (so a 4-track 45-minute album or a 12-track 20-minute punk album is kept, while throwaway 1–4 track listens are cleaned up). Setting either threshold to `0` disables short-queue pruning.
 2. If more than `queue_max_saved` non-deleted queues remain, soft-delete the oldest non-live queues (by `updated_at_ms`) until `count <= queue_max_saved` (`0` = unlimited).
 
-*(Note: Pruning settings live in device-local `config.toml` for now; a future synced `library_settings` table can make them network-wide if desired.)*
+*(Note: Since Milestone 18, these settings are shared by all devices in the synced `library_settings` table, with `config.toml` as a fallback. See [ADR 002](./002-configuration.md).)*
 
 ### 4. Fast Queue Sync & Live Reload Over Existing Iroh Sync
 
