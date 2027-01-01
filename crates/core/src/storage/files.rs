@@ -98,6 +98,7 @@ impl LibraryService<'_> {
     }
 
     /// Every complete place of a recording in the catalog, oldest entry first.
+    /// Virtual editions come last, as the files belong to the other releases.
     pub(crate) fn placements_of(&self, recording_id: EntityId) -> Result<Vec<Placement>> {
         let mut placements = Vec::new();
         for track in self.tracks_with(recording_id)? {
@@ -112,6 +113,7 @@ impl LibraryService<'_> {
                 });
             }
         }
+        placements.sort_by_key(|placement| placement.release.is_virtual());
         Ok(placements)
     }
 

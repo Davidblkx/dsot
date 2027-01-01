@@ -14,6 +14,13 @@ pub struct Release {
     pub release_date: Option<String>,
     pub format: Option<String>,
     pub label: Option<String>,
+    /// Where it was released, such as `JP`.
+    #[serde(default)]
+    pub country: Option<String>,
+    /// Set for a virtual edition: a track list of its own that plays the
+    /// recordings, and so the files, of this other release.
+    #[serde(default)]
+    pub derived_from_release_id: Option<EntityId>,
     #[serde(default)]
     pub deleted: bool,
 }
@@ -29,7 +36,14 @@ impl Release {
             release_date: None,
             format: None,
             label: None,
+            country: None,
+            derived_from_release_id: None,
             deleted: false,
         }
+    }
+
+    /// Whether it only borrows the files of another release.
+    pub const fn is_virtual(&self) -> bool {
+        self.derived_from_release_id.is_some()
     }
 }

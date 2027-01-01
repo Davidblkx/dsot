@@ -3,21 +3,29 @@ package pt.davidpires.dsot
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import pt.davidpires.dsot.data.DsotBackend
+import pt.davidpires.dsot.ffi.AlbumSummary
 import pt.davidpires.dsot.ffi.Artist
 import pt.davidpires.dsot.ffi.ArtistDetails
+import pt.davidpires.dsot.ffi.ArtistDiscography
 import pt.davidpires.dsot.ffi.ArtistSummary
 import pt.davidpires.dsot.ffi.CacheStats
 import pt.davidpires.dsot.ffi.CatalogArtist
 import pt.davidpires.dsot.ffi.CatalogArtistDetails
 import pt.davidpires.dsot.ffi.CatalogArtistSearchReport
+import pt.davidpires.dsot.ffi.CatalogEdition
 import pt.davidpires.dsot.ffi.CatalogHit
 import pt.davidpires.dsot.ffi.CatalogProvider
 import pt.davidpires.dsot.ffi.CatalogSearchReport
+import pt.davidpires.dsot.ffi.Composer
+import pt.davidpires.dsot.ffi.ComposerDetails
+import pt.davidpires.dsot.ffi.ComposerSummary
 import pt.davidpires.dsot.ffi.DanglingFile
 import pt.davidpires.dsot.ffi.DanglingFilesReport
 import pt.davidpires.dsot.ffi.DeleteDanglingReport
 import pt.davidpires.dsot.ffi.DeviceInfo
 import pt.davidpires.dsot.ffi.DuplicateArtistGroup
+import pt.davidpires.dsot.ffi.EditionCandidate
+import pt.davidpires.dsot.ffi.EditionCandidatesReport
 import pt.davidpires.dsot.ffi.EnrichArtistReport
 import pt.davidpires.dsot.ffi.EnrichArtistRequest
 import pt.davidpires.dsot.ffi.FfiCreateGitHubIssue
@@ -35,6 +43,7 @@ import pt.davidpires.dsot.ffi.ImportedRelease
 import pt.davidpires.dsot.ffi.InboxItem
 import pt.davidpires.dsot.ffi.InboxStatus
 import pt.davidpires.dsot.ffi.LocalDataSummary
+import pt.davidpires.dsot.ffi.MatchConfidence
 import pt.davidpires.dsot.ffi.MergeArtistsReport
 import pt.davidpires.dsot.ffi.OrganizeReport
 import pt.davidpires.dsot.ffi.PairedDevice
@@ -46,6 +55,8 @@ import pt.davidpires.dsot.ffi.RecordingDetails
 import pt.davidpires.dsot.ffi.Release
 import pt.davidpires.dsot.ffi.ReleaseDetails
 import pt.davidpires.dsot.ffi.ReleaseGroup
+import pt.davidpires.dsot.ffi.ReleaseGroupDetails
+import pt.davidpires.dsot.ffi.ReleaseGroupPatch
 import pt.davidpires.dsot.ffi.ScanReport
 import pt.davidpires.dsot.ffi.SearchResults
 import pt.davidpires.dsot.ffi.StorageStatus
@@ -55,6 +66,9 @@ import pt.davidpires.dsot.ffi.TaskInfo
 import pt.davidpires.dsot.ffi.TaskKind
 import pt.davidpires.dsot.ffi.TaskStatus
 import pt.davidpires.dsot.ffi.Track
+import pt.davidpires.dsot.ffi.TrackMatch
+import pt.davidpires.dsot.ffi.VirtualEditionPreview
+import pt.davidpires.dsot.ffi.VirtualTrackInput
 
 /** A small library in memory: "Trust" and "Hey What" by Low, and Björk without releases. */
 class FakeDsotBackend : DsotBackend {
@@ -82,6 +96,11 @@ class FakeDsotBackend : DsotBackend {
         track("t2", "trust", 2u, "Candy Girl", "Low & Friends"),
         track("t3", "trust", 3u, "Time Is the Diamond", null).copy(playableAssetId = null),
     )
+    val composers = mutableListOf(Composer("satie", "Satie", "Satie, Erik"))
+
+    /** The ids of composers and artists for each album. */
+    val composerLinks = mutableMapOf<String, List<String>>()
+    val contributorLinks = mutableMapOf<String, List<String>>()
     val inbox = mutableListOf(InboxItem("i1", "note", "Buy tickets", InboxStatus.PENDING, null, null))
     var online = false
     var paired = listOf(PairedDevice("abc", "Laptop", null))
@@ -137,7 +156,7 @@ class FakeDsotBackend : DsotBackend {
             val target = artists.find { it.id == targetId }.found()
             artists.removeIf { it.id in sourceIds }
             groups.replaceAll { if (it.artistId in sourceIds) it.copy(artistId = targetId) else it }
-            MergeArtistsReport(target, sourceIds.size.toUInt(), 1u, 0u, 0u, 0u)
+            MergeArtistsReport(target, sourceIds.size.toUInt(), 1u, 0u, 0u, 0u, 0u)
         }
 
     override fun searchCatalogArtists(query: String, provider: String?, limit: UInt?) =
@@ -173,7 +192,158 @@ class FakeDsotBackend : DsotBackend {
 
     override fun getArtist(id: String) = call("getArtist $id") {
         val artist = artists.find { it.id == id }.found()
-        ArtistDetails(artist, listOf("Alias of ${artist.name}"), groups.filter { it.artistId == id })
+        ArtistDetails(artist, listOf("Alias of ${artist.name}"), groups.filter { it.artistId == id }, discography(id))
+    }
+
+    private fun summary(group: ReleaseGroup): AlbumSummary {
+        val own = editions(group.id)
+        val default = own.find { it.id == group.defaultReleaseId } ?: own.singleOrNull()
+        return AlbumSummary(
+            id = group.id,
+            title = group.title,
+            artistId = group.artistId,
+            artistName = artists.find { it.id == group.artistId }?.name.orEmpty(),
+            primaryType = group.primaryType,
+            releaseCount = own.size.toUInt(),
+            effectiveReleaseId = default?.id,
+            effectiveYear = group.firstReleaseYear ?: own.firstOrNull()?.releaseDate?.take(4)?.toInt(),
+            composers = composersOf(group.id),
+        )
+    }
+
+    private fun editions(group: String) =
+        releases.filter { it.releaseGroupId == group }.sortedBy { it.releaseDate }
+
+    private fun composersOf(group: String) =
+        composers.filter { it.id in composerLinks[group].orEmpty() }
+
+    private fun contributorsOf(group: String) =
+        artists.filter { it.id in contributorLinks[group].orEmpty() }
+
+    private fun discography(artist: String): ArtistDiscography {
+        val own = groups.filter { it.artistId == artist }.map(::summary)
+        val (live, others) = own.partition { it.primaryType == "live" }
+        val guest = groups.filter { artist in contributorLinks[it.id].orEmpty() }.map(::summary)
+        return ArtistDiscography(albums = others, liveAlbums = live, appearsOn = guest)
+    }
+
+    override fun listAlbums() = call("listAlbums") { groups.map(::summary) }
+
+    override fun getReleaseGroup(id: String) = call("getReleaseGroup $id") {
+        val group = groups.find { it.id == id }.found()
+        val album = summary(group)
+        ReleaseGroupDetails(
+            group, artists.find { it.id == group.artistId }, editions(id), album.effectiveReleaseId,
+            album.effectiveYear, composersOf(id), contributorsOf(id),
+        )
+    }
+
+    override fun updateReleaseGroup(id: String, patch: ReleaseGroupPatch) =
+        call("updateReleaseGroup $id") {
+            val index = groups.indexOfFirst { it.id == id }
+            val old = groups[index]
+            groups[index] = old.copy(
+                title = patch.title ?: old.title,
+                primaryType = patch.primaryType ?: old.primaryType,
+                firstReleaseYear = (patch.firstReleaseYear ?: old.firstReleaseYear)
+                    .takeUnless { patch.clearFirstReleaseYear },
+                defaultReleaseId = (patch.defaultReleaseId ?: old.defaultReleaseId)
+                    .takeUnless { patch.clearDefaultRelease },
+            )
+            groups[index]
+        }
+
+    override fun setAlbumComposers(id: String, composerIds: List<String>) =
+        call("setAlbumComposers $id $composerIds") {
+            composerLinks[id] = composerIds
+            composersOf(id)
+        }
+
+    override fun addAlbumContributor(id: String, artistId: String) =
+        call("addAlbumContributor $id $artistId") {
+            contributorLinks[id] = contributorLinks[id].orEmpty() + artistId
+            contributorsOf(id)
+        }
+
+    override fun removeAlbumContributor(id: String, artistId: String) =
+        call("removeAlbumContributor $id $artistId") {
+            contributorLinks[id] = contributorLinks[id].orEmpty() - artistId
+            contributorsOf(id)
+        }
+
+    private fun albumsBy(composer: String) =
+        groups.filter { composer in composerLinks[it.id].orEmpty() }.map(::summary)
+
+    override fun listComposers() = call("listComposers") {
+        composers.map { ComposerSummary(it, albumsBy(it.id).size.toUInt()) }
+    }
+
+    override fun getComposer(id: String) = call("getComposer $id") {
+        ComposerDetails(composers.find { it.id == id }.found(), albumsBy(id))
+    }
+
+    override fun createComposer(name: String, sortName: String?, disambiguation: String?) =
+        call("createComposer $name") {
+            Composer("new", name, sortName, disambiguation).also { composers += it }
+        }
+
+    override fun updateComposer(id: String, name: String?, sortName: String?, disambiguation: String?) =
+        call("updateComposer $id $name '$sortName' '$disambiguation'") {
+            composers.find { it.id == id }.found()
+        }
+
+    override fun deleteComposer(id: String) =
+        call("deleteComposer $id") { check(composers.removeIf { it.id == id }) }
+
+    override fun editionCandidates(releaseId: String) = call("editionCandidates $releaseId") {
+        val candidate = { id: String, date: String?, isHere: Boolean ->
+            EditionCandidate("musicbrainz", id, "Trust", date, "US", 2u, "CD", null, isHere)
+        }
+        val found = listOf(candidate("m1", "2002-09-24", false), candidate("m2", "2012", true))
+        EditionCandidatesReport(found, listOf(Problem("discogs", "needs a token")))
+    }
+
+    override fun previewVirtualEdition(releaseId: String, provider: String, externalId: String) =
+        call("previewVirtualEdition $releaseId $provider $externalId") {
+            val edition =
+                CatalogEdition(provider, externalId, "Trust", null, "2002-09-24", "US", "CD", null, null)
+            val matches = listOf(
+                TrackMatch(1u, 1u, "Canada", 200_000u, "t1-recording", MatchConfidence.EXACT),
+                TrackMatch(1u, 2u, "Amazing Grace", null, null, MatchConfidence.UNMATCHED),
+            )
+            VirtualEditionPreview(edition, tracks.filter { it.releaseId == releaseId }, matches)
+        }
+
+    override fun createVirtualEdition(
+        releaseId: String,
+        edition: CatalogEdition,
+        tracks: List<VirtualTrackInput>,
+        setAsDefault: Boolean,
+    ) = call("createVirtualEdition $releaseId ${tracks.map { it.recordingId }} $setAsDefault") {
+        val source = releases.find { it.id == releaseId }.found()
+        val new = source.copy(
+            id = "virtual", title = edition.title, country = edition.country,
+            derivedFromReleaseId = releaseId,
+        )
+        releases += new
+        if (setAsDefault) {
+            groups.replaceAll { if (it.id == new.releaseGroupId) it.copy(defaultReleaseId = new.id) else it }
+        }
+        details(new)
+    }
+
+    private fun details(release: Release): ReleaseDetails {
+        val group = groups.first { it.id == release.releaseGroupId }
+        return ReleaseDetails(
+            release = release,
+            artist = artists.find { it.id == group.artistId },
+            tracks = tracks.filter { it.releaseId == release.id },
+            releaseGroup = group,
+            editions = editions(group.id),
+            derivedFrom = releases.find { it.id == release.derivedFromReleaseId },
+            composers = composersOf(group.id),
+            contributors = contributorsOf(group.id),
+        )
     }
 
     override fun createArtist(name: String, sortName: String?, disambiguation: String?) =
@@ -203,10 +373,7 @@ class FakeDsotBackend : DsotBackend {
     }
 
     override fun getRelease(id: String) = call("getRelease $id") {
-        val release = releases.find { it.id == id }.found()
-        val group = groups.first { it.id == release.releaseGroupId }
-        val artist = artists.find { it.id == group.artistId }
-        ReleaseDetails(release, artist, tracks.filter { it.releaseId == id })
+        details(releases.find { it.id == id }.found())
     }
 
     override fun deleteRelease(id: String) =
@@ -233,6 +400,7 @@ class FakeDsotBackend : DsotBackend {
             tracks.filter { matches(it.title) }.map { Recording(it.recordingId, it.title, null) },
             tracks.filter { matches(it.title) }.map { it.copy(durationMs = null, artist = null, playableAssetId = null) },
             tracks.filter { it.playableAssetId != null }.map { it.recordingId },
+            composers.filter { matches(it.name) },
         )
     }
 

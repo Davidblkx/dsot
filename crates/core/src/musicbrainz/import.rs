@@ -6,9 +6,12 @@
 use music_brainz::entities as mb;
 use music_brainz::model::artist::ArtistCredit;
 use music_brainz::model::release::{ReleaseMedia, ReleaseTrack};
-use music_brainz::model::release_group::ReleaseGroupType as MbType;
+use music_brainz::model::release_group::{
+    ReleaseGroupSubType as SubType, ReleaseGroupType as MbType,
+};
 
 use super::MusicBrainzProvider;
+use crate::catalog::text::year_of;
 use crate::error::{DsotError, Result};
 use crate::model::{
     Artist, ArtistAlias, EntityId, Mbid, Recording, Release, ReleaseGroup, ReleaseGroupType, Track,
@@ -72,6 +75,7 @@ pub async fn import_release<P: MusicBrainzProvider>(
     refresh(&mut release.barcode, source.barcode.as_deref());
     refresh(&mut release.release_date, source.date.as_deref());
     refresh(&mut release.format, Some(&formats(media)));
+    refresh(&mut release.country, source.country.as_deref());
     let labels = source.label_info.as_deref().unwrap_or_default();
     let label = labels.iter().find_map(|info| info.label.as_ref());
     refresh(&mut release.label, label.map(|label| label.name.as_str()));
@@ -158,9 +162,9 @@ fn save_release_group(
     group.mbid = Some(parse_mbid(&source.id)?);
     group.artist_id = artist_id;
     group.title.clone_from(&source.title);
-    if let Some(primary) = &source.primary_type {
-        group.primary_type = group_type(primary).unwrap_or(group.primary_type);
-    }
+    group.primary_type = album_type(source).unwrap_or(group.primary_type);
+    let year = source.date.as_deref().and_then(year_of);
+    group.first_release_year = year.or(group.first_release_year);
     library.put(&group)?;
     Ok(group)
 }
@@ -182,8 +186,18 @@ fn save_recording(
     Ok(recording)
 }
 
-pub(crate) fn group_type(primary: &MbType) -> Option<ReleaseGroupType> {
-    Some(match primary {
+/// MusicBrainz calls a live album or a compilation an album too, and tells them
+/// apart by a second type.
+pub(crate) fn album_type(group: &mb::ReleaseGroup) -> Option<ReleaseGroupType> {
+    let also = group.secondary_types.as_deref().unwrap_or_default();
+    Some(match group.primary_type.as_ref()? {
+        MbType::Album if also.iter().any(|x| matches!(x, SubType::Soundtrack)) => {
+            ReleaseGroupType::Soundtrack
+        }
+        MbType::Album if also.iter().any(|x| matches!(x, SubType::Compilation)) => {
+            ReleaseGroupType::Compilation
+        }
+        MbType::Album if also.iter().any(|x| matches!(x, SubType::Live)) => ReleaseGroupType::Live,
         MbType::Album => ReleaseGroupType::Album,
         MbType::Single => ReleaseGroupType::Single,
         MbType::EP => ReleaseGroupType::Ep,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ALBUM_TYPES } from '../lib/albums'
   import type { Release, ReleaseGroup } from '../lib/client'
   import { useClient } from '../lib/context'
   import { optional } from '../lib/format'
@@ -12,7 +13,6 @@
   }
   let { artist, groups, onclose, onsaved }: Props = $props()
   const client = useClient()
-  const TYPES = ['album', 'ep', 'single', 'live', 'broadcast', 'other']
   let title = $state('')
   let group = $state('')
   let type = $state('album')
@@ -39,11 +39,11 @@
   }
 </script>
 
-<FormModal title="Add release" {onclose} action={save}>
+<FormModal title="Add album release" {onclose} action={save}>
   <label class="field"><span>Title</span><input bind:value={title} required /></label>
   <div class="fields">
     <label class="field">
-      <span>Release group</span>
+      <span>Album</span>
       <select bind:value={group}>
         <option value="">New, with this title</option>
         {#each groups as { id, title } (id)}<option value={id}>{title}</option>{/each}
@@ -52,7 +52,9 @@
     <label class="field">
       <span>Type</span>
       <select bind:value={type} disabled={group !== ''}>
-        {#each TYPES as name (name)}<option>{name}</option>{/each}
+        {#each Object.entries(ALBUM_TYPES) as [value, name] (value)}<option {value}>
+            {name}
+          </option>{/each}
       </select>
     </label>
     <label class="field">

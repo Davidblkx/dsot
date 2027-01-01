@@ -92,6 +92,12 @@ impl ProviderChain {
         Ok(Self::new([self.usable(name)?.clone()]))
     }
 
+    /// This chain without one of its catalogs.
+    pub(crate) fn without(mut self, name: &str) -> Self {
+        self.entries.retain(|entry| entry.status.name != name);
+        self
+    }
+
     /// The catalog and the id there that a reference means. With a catalog
     /// given, the id can stand alone.
     pub fn resolve(

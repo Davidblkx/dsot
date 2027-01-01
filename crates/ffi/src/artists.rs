@@ -52,6 +52,7 @@ pub struct MergeArtistsReport {
     pub release_groups_moved: u32,
     pub recordings_moved: u32,
     pub external_ids_moved: u32,
+    pub contributions_moved: u32,
 }
 
 /// An artist in an online catalog.
@@ -159,6 +160,7 @@ impl DsotApp {
             release_groups_moved: count(report.release_groups_moved),
             recordings_moved: count(report.recordings_moved),
             external_ids_moved: count(report.external_ids_moved),
+            contributions_moved: count(report.contributions_moved),
         })
     }
 

@@ -89,6 +89,14 @@ fn show(context: &Context, id: EntityId) -> Result<()> {
             ("Id", Some(id.to_string())),
             ("Title", Some(group.title.clone())),
             ("Type", Some(group.primary_type.to_string())),
+            (
+                "Year",
+                group.first_release_year.map(|year| year.to_string()),
+            ),
+            (
+                "Default release",
+                group.default_release_id.map(|id| id.to_string()),
+            ),
             ("Artist", artist.map(|artist| artist.name)),
             ("MusicBrainz", group.mbid.map(|mbid| mbid.to_string())),
         ]);

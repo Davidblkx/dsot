@@ -157,7 +157,9 @@ fn find_or_create_release(
         return Ok(release);
     }
     let group = find_or_create_group(library, tags, album)?;
-    let mut releases = library.releases_of(group.id)?.into_iter();
+    let mut releases = library.releases_of(group.id)?;
+    releases.sort_by_key(Release::is_virtual);
+    let mut releases = releases.into_iter();
     if let Some(release) =
         releases.find(|r| same(&r.title, album) && compatible(r.mbid, tags.release_mbid))
     {

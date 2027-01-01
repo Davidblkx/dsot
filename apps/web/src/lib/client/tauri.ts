@@ -67,6 +67,26 @@ export class TauriDsotClient implements DsotClient {
   getRelease = (id: T.Id) => call<T.ReleaseDetails>('get_release', { id })
   createRelease = (input: T.ReleaseInput) => call<T.Release>('create_release', { input })
   deleteRelease = (id: T.Id) => call<void>('delete_release', { id })
+  listAlbums = () => call<T.AlbumSummary[]>('list_albums')
+  updateReleaseGroup = (id: T.Id, patch: T.ReleaseGroupPatch) =>
+    call<T.ReleaseGroup>('update_release_group', { id, patch })
+  setAlbumComposers = (id: T.Id, composerIds: T.Id[]) =>
+    call<T.Composer[]>('set_album_composers', { id, composerIds })
+  addAlbumContributor = (id: T.Id, artistId: T.Id) =>
+    call<T.Artist[]>('add_album_contributor', { id, artistId })
+  removeAlbumContributor = (id: T.Id, artistId: T.Id) =>
+    call<T.Artist[]>('remove_album_contributor', { id, artistId })
+  listComposers = () => call<T.ComposerSummary[]>('list_composers')
+  getComposer = (id: T.Id) => call<T.ComposerDetails>('get_composer', { id })
+  createComposer = (input: T.ComposerInput) => call<T.Composer>('create_composer', { input })
+  updateComposer = (id: T.Id, patch: Partial<T.ComposerInput>) =>
+    call<T.Composer>('update_composer', { id, patch })
+  deleteComposer = (id: T.Id) => call<void>('delete_composer', { id })
+  editionCandidates = (id: T.Id) => call<T.EditionCandidatesReport>('edition_candidates', { id })
+  previewVirtualEdition = (id: T.Id, provider: string, externalId: string) =>
+    call<T.VirtualEditionPreview>('preview_virtual_edition', { id, provider, externalId })
+  createVirtualEdition = (id: T.Id, request: T.CreateVirtualEditionRequest) =>
+    call<T.ReleaseDetails>('create_virtual_edition', { id, request })
   listRecordings = () => call<T.Recording[]>('list_recordings')
   getRecording = (id: T.Id) => call<T.RecordingDetails>('get_recording', { id })
   createRecording = (input: T.RecordingInput) => call<T.Recording>('create_recording', { input })

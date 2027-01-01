@@ -53,7 +53,7 @@ fun InboxScreen(services: Services) {
         button = {
             ExtendedFloatingActionButton(
                 text = { Text("Add entry") },
-                icon = { Icon(DsotIcons.Add, null) },
+                icon = { Icon(DsotIcons.Add, "Add entry") },
                 onClick = { capturing = true },
             )
         },
@@ -61,7 +61,7 @@ fun InboxScreen(services: Services) {
         ListDetail(
             nothing = "Choose an entry.",
             list = { selected, open -> InboxList(model, selected, open) },
-            detail = { id, close ->
+            detail = { id, _, close ->
                 Loaded(items, model::retry) { all ->
                     val item = all.find { it.id == id }
                     if (item == null) Muted("This entry was moved or deleted.", Modifier.padding(16.dp))

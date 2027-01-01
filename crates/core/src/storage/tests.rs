@@ -85,6 +85,37 @@ fn databases_from_newer_versions_are_refused() {
 }
 
 #[test]
+fn a_database_of_version_5_keeps_its_data_and_shows_newer_cells() {
+    let dir = tempfile::tempdir().unwrap();
+    let node = NodeId::new([1; 8]);
+    let group = crate::model::ReleaseGroup::new(EntityId::new(), "Trust");
+    let mut store = DsotStore::open(dir.path(), node).unwrap();
+    store.library().put(&group).unwrap();
+    // Received from a newer device back then.
+    let year = vec![("first_release_year", CellValue::Int(2002))];
+    store.write_local("release_groups", group.id, year).unwrap();
+    store
+        .conn
+        .execute_batch(
+            "ALTER TABLE release_groups DROP COLUMN first_release_year;
+             ALTER TABLE release_groups DROP COLUMN default_release_id;
+             ALTER TABLE releases DROP COLUMN country;
+             ALTER TABLE releases DROP COLUMN derived_from_release_id;
+             DROP TABLE composers; DROP TABLE composers_fts;
+             DROP TABLE release_group_composers; DROP TABLE release_group_contributors;",
+        )
+        .unwrap();
+    migrations::set_meta(&store.conn, "schema_migration_version", "5").unwrap();
+    drop(store);
+    let mut store = DsotStore::open(dir.path(), node).unwrap();
+    let groups = store.library().list::<crate::model::ReleaseGroup>();
+    let groups = groups.unwrap();
+    assert_eq!((groups.len(), &*groups[0].title), (1, "Trust"));
+    assert_eq!(groups[0].first_release_year, Some(2002));
+    assert_eq!(store.schema_epoch(), 1);
+}
+
+#[test]
 fn application_order_does_not_matter() {
     let (a, b) = (EntityId::new(), EntityId::new());
     let day = 86_400_000;

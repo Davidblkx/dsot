@@ -10,6 +10,9 @@ lossless_enum! {
         Release = "release",
         Recording = "recording",
         Track = "track",
+        Composer = "composer",
+        ReleaseGroupComposer = "release_group_composer",
+        ReleaseGroupContributor = "release_group_contributor",
     }
 }
 

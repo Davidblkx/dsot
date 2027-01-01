@@ -1,6 +1,7 @@
 <script lang="ts">
   import Loading from '../components/Loading.svelte'
   import PlayButton from '../components/PlayButton.svelte'
+  import { openAlbum, releaseFacts, typeName } from '../lib/albums'
   import type { SearchResults } from '../lib/client'
   import { useClient } from '../lib/context'
   import { duration } from '../lib/format'
@@ -37,21 +38,32 @@
         })),
       },
       {
-        name: 'Release groups',
-        hits: found.release_groups.map((group) => ({
-          id: group.id,
-          href: `/artists/${group.artist_id}`,
-          title: group.title,
-          note: group.primary_type,
+        name: 'Composers',
+        hits: found.composers.map((composer) => ({
+          id: composer.id,
+          href: `/composers/${composer.id}`,
+          title: composer.name,
+          note: composer.disambiguation,
         })),
       },
       {
-        name: 'Releases',
+        name: 'Albums',
+        hits: found.release_groups.map((group) => ({
+          id: group.id,
+          href: openAlbum(group),
+          title: group.title,
+          note: [typeName(group.primary_type), group.first_release_year]
+            .filter(Boolean)
+            .join(' · '),
+        })),
+      },
+      {
+        name: 'Album releases',
         hits: found.releases.map((release) => ({
           id: release.id,
           href: `/releases/${release.id}`,
           title: release.title,
-          note: [release.release_date, release.format].filter(Boolean).join(' · '),
+          note: releaseFacts(release),
         })),
       },
       {
@@ -91,7 +103,9 @@
 <Loading of={results}>
   {#snippet children(found)}
     {#if found === null}
-      <p class="muted">Type in the search field to find artists, releases and recordings.</p>
+      <p class="muted">
+        Type in the search field to find artists, composers, albums and recordings.
+      </p>
     {:else}
       {#each groups(found) as { name, hits } (name)}
         <section class="stack tight">

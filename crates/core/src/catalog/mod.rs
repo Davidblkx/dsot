@@ -51,6 +51,9 @@ pub struct CatalogReleaseGroup {
     pub title: String,
     /// `None` if the catalog does not say.
     pub primary_type: Option<ReleaseGroupType>,
+    /// When the music first came out. `None` if the catalog only knows the
+    /// date of the release.
+    pub first_release_year: Option<i32>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -89,6 +92,8 @@ pub struct CatalogRelease {
     pub barcode: Option<String>,
     pub format: Option<String>,
     pub label: Option<String>,
+    /// Where it was released, as the catalog writes it.
+    pub country: Option<String>,
     pub tracks: Vec<CatalogTrack>,
 }
 
@@ -100,6 +105,9 @@ pub struct CatalogReleaseSummary {
     pub artist: Option<String>,
     pub release_date: Option<String>,
     pub track_count: Option<u32>,
+    pub country: Option<String>,
+    pub format: Option<String>,
+    pub label: Option<String>,
 }
 
 /// An artist found by its name.
@@ -151,6 +159,15 @@ pub trait CatalogProvider: Send + Sync {
         &'a self,
         query: &'a CatalogSearchQuery,
     ) -> BoxFuture<'a, Result<Vec<CatalogReleaseSummary>>>;
+
+    /// All releases of an album, in any order. None if the catalog does not
+    /// know albums by their MBID.
+    fn list_group_releases<'a>(
+        &'a self,
+        _release_group: Mbid,
+    ) -> BoxFuture<'a, Result<Vec<CatalogReleaseSummary>>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
 
     fn lookup_release<'a>(&'a self, external_id: &'a str) -> BoxFuture<'a, Result<CatalogRelease>>;
 

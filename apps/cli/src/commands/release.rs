@@ -3,8 +3,8 @@ use clap::{Args, Subcommand};
 use dsot_core::model::{EntityId, Mbid, Release, ReleaseGroup, Track};
 use serde::Serialize;
 
-use super::{delete, fields, print_list, save, track, with_children};
-use crate::context::Context;
+use super::{delete, edition, fields, print_list, save, track, with_children};
+use crate::context::{ConfigSources, Context};
 
 #[derive(Debug, Subcommand)]
 pub enum ReleaseCommand {
@@ -20,6 +20,8 @@ pub enum ReleaseCommand {
     Show { id: EntityId },
     /// Delete a release.
     Delete { id: EntityId },
+    /// Add another edition of the album that plays the files of this release.
+    CreateEdition(edition::CreateEditionArgs),
 }
 
 #[derive(Debug, Args)]
@@ -51,11 +53,15 @@ struct ReleaseView {
 }
 
 pub fn line(release: &Release) -> String {
-    let details: Vec<_> = [&release.release_date, &release.format, &release.label]
-        .into_iter()
-        .flatten()
-        .map(String::as_str)
-        .collect();
+    let details = [
+        &release.release_date,
+        &release.country,
+        &release.format,
+        &release.label,
+    ];
+    let details = details.into_iter().flatten().map(String::as_str);
+    let details = details.chain(release.is_virtual().then_some("virtual edition"));
+    let details: Vec<_> = details.collect();
     let details = match details.as_slice() {
         [] => String::new(),
         some => format!(" ({})", some.join(", ")),
@@ -63,7 +69,11 @@ pub fn line(release: &Release) -> String {
     format!("{}  {}{details}", release.id, release.title)
 }
 
-pub fn run(command: ReleaseCommand, context: &Context) -> Result<()> {
+pub async fn run(
+    command: ReleaseCommand,
+    sources: &ConfigSources,
+    context: &Context,
+) -> Result<()> {
     match command {
         ReleaseCommand::Add(args) => {
             let group = args.release_group;
@@ -92,6 +102,7 @@ pub fn run(command: ReleaseCommand, context: &Context) -> Result<()> {
         }
         ReleaseCommand::Show { id } => show(context, id),
         ReleaseCommand::Delete { id } => delete::<Release>(context, id),
+        ReleaseCommand::CreateEdition(args) => edition::create(args, sources, context).await,
     }
 }
 
@@ -108,10 +119,15 @@ fn show(context: &Context, id: EntityId) -> Result<()> {
             ("Id", Some(id.to_string())),
             ("Title", Some(release.title.clone())),
             ("Date", release.release_date.clone()),
+            ("Country", release.country.clone()),
             ("Format", release.format.clone()),
             ("Label", release.label.clone()),
             ("Barcode", release.barcode.clone()),
             ("MusicBrainz", release.mbid.map(|mbid| mbid.to_string())),
+            (
+                "Uses files of release",
+                release.derived_from_release_id.map(|id| id.to_string()),
+            ),
         ]);
         with_children(header, "Tracks", &view.tracks, track::line)
     })

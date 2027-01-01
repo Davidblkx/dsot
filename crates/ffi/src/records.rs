@@ -2,6 +2,9 @@
 
 use dsot_core::{app, model, storage};
 
+use crate::albums::ArtistDiscography;
+use crate::composers::Composer;
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct Artist {
     pub id: String,
@@ -31,6 +34,12 @@ pub struct ReleaseGroup {
     pub title: String,
     /// Like `album`.
     pub primary_type: String,
+    /// When the music first came out.
+    #[uniffi(default = None)]
+    pub first_release_year: Option<i32>,
+    /// The release that opens for the album, if one was chosen.
+    #[uniffi(default = None)]
+    pub default_release_id: Option<String>,
 }
 
 impl From<model::ReleaseGroup> for ReleaseGroup {
@@ -40,6 +49,8 @@ impl From<model::ReleaseGroup> for ReleaseGroup {
             artist_id: group.artist_id.to_string(),
             title: group.title,
             primary_type: group.primary_type.into(),
+            first_release_year: group.first_release_year,
+            default_release_id: group.default_release_id.map(|id| id.to_string()),
         }
     }
 }
@@ -54,6 +65,11 @@ pub struct Release {
     pub format: Option<String>,
     pub label: Option<String>,
     pub barcode: Option<String>,
+    #[uniffi(default = None)]
+    pub country: Option<String>,
+    /// Set for a virtual edition, which plays the files of this release.
+    #[uniffi(default = None)]
+    pub derived_from_release_id: Option<String>,
 }
 
 impl From<model::Release> for Release {
@@ -66,6 +82,8 @@ impl From<model::Release> for Release {
             format: release.format,
             label: release.label,
             barcode: release.barcode,
+            country: release.country,
+            derived_from_release_id: release.derived_from_release_id.map(|id| id.to_string()),
         }
     }
 }
@@ -137,6 +155,8 @@ pub struct ArtistDetails {
     pub artist: Artist,
     pub aliases: Vec<String>,
     pub release_groups: Vec<ReleaseGroup>,
+    /// The same albums by kind, and those of others the artist is on.
+    pub discography: ArtistDiscography,
 }
 
 impl From<app::ArtistDetails> for ArtistDetails {
@@ -145,6 +165,7 @@ impl From<app::ArtistDetails> for ArtistDetails {
             artist: details.artist.into(),
             aliases: details.aliases.into_iter().map(|a| a.name).collect(),
             release_groups: convert(details.release_groups),
+            discography: details.discography.into(),
         }
     }
 }
@@ -155,6 +176,20 @@ pub struct ReleaseDetails {
     /// `None` if it was deleted.
     pub artist: Option<Artist>,
     pub tracks: Vec<Track>,
+    /// The album it is an edition of. `None` if it was deleted.
+    #[uniffi(default = None)]
+    pub release_group: Option<ReleaseGroup>,
+    /// All releases of the album with this one, oldest first.
+    #[uniffi(default = [])]
+    pub editions: Vec<Release>,
+    /// Whose files a virtual edition plays. `None` if it was deleted.
+    #[uniffi(default = None)]
+    pub derived_from: Option<Release>,
+    #[uniffi(default = [])]
+    pub composers: Vec<Composer>,
+    /// Artists who take part in the album, apart from the main one.
+    #[uniffi(default = [])]
+    pub contributors: Vec<Artist>,
 }
 
 impl From<app::ReleaseDetails> for ReleaseDetails {
@@ -163,6 +198,11 @@ impl From<app::ReleaseDetails> for ReleaseDetails {
             release: details.release.into(),
             artist: details.artist.map(Into::into),
             tracks: convert(details.tracks),
+            release_group: details.release_group.map(Into::into),
+            editions: convert(details.editions),
+            derived_from: details.derived_from.map(Into::into),
+            composers: convert(details.composers),
+            contributors: convert(details.contributors),
         }
     }
 }
@@ -199,6 +239,8 @@ pub struct SearchResults {
     /// Recordings among these, or on these tracks, that have a file.
     #[uniffi(default = [])]
     pub playable_recordings: Vec<String>,
+    #[uniffi(default = [])]
+    pub composers: Vec<Composer>,
 }
 
 impl From<storage::SearchResults> for SearchResults {
@@ -207,6 +249,7 @@ impl From<storage::SearchResults> for SearchResults {
         Self {
             playable_recordings: playable.collect(),
             artists: convert(found.artists),
+            composers: convert(found.composers),
             release_groups: convert(found.release_groups),
             releases: convert(found.releases),
             recordings: convert(found.recordings),

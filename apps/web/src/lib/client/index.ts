@@ -45,6 +45,33 @@ export interface DsotClient {
   getRelease(id: T.Id): Promise<T.ReleaseDetails>
   createRelease(input: T.ReleaseInput): Promise<T.Release>
   deleteRelease(id: T.Id): Promise<void>
+  listAlbums(): Promise<T.AlbumSummary[]>
+  updateReleaseGroup(id: T.Id, patch: T.ReleaseGroupPatch): Promise<T.ReleaseGroup>
+  /** Replace the composers of an album. Returns the new ones. */
+  setAlbumComposers(id: T.Id, composerIds: T.Id[]): Promise<T.Composer[]>
+  /** Returns all contributors of the album. */
+  addAlbumContributor(id: T.Id, artistId: T.Id): Promise<T.Artist[]>
+  /** Returns the contributors that are left. */
+  removeAlbumContributor(id: T.Id, artistId: T.Id): Promise<T.Artist[]>
+  listComposers(): Promise<T.ComposerSummary[]>
+  getComposer(id: T.Id): Promise<T.ComposerDetails>
+  createComposer(input: T.ComposerInput): Promise<T.Composer>
+  /** An empty text removes an optional value. */
+  updateComposer(id: T.Id, patch: Partial<T.ComposerInput>): Promise<T.Composer>
+  deleteComposer(id: T.Id): Promise<void>
+  /** Other releases of the same album in the catalogs. */
+  editionCandidates(release: T.Id): Promise<T.EditionCandidatesReport>
+  /** Match the tracks of an edition with those of a release. Saves nothing. */
+  previewVirtualEdition(
+    release: T.Id,
+    provider: string,
+    externalId: string,
+  ): Promise<T.VirtualEditionPreview>
+  /** Add an edition that plays the files of a release. No file is copied. */
+  createVirtualEdition(
+    release: T.Id,
+    request: T.CreateVirtualEditionRequest,
+  ): Promise<T.ReleaseDetails>
   listRecordings(): Promise<T.Recording[]>
   getRecording(id: T.Id): Promise<T.RecordingDetails>
   createRecording(input: T.RecordingInput): Promise<T.Recording>

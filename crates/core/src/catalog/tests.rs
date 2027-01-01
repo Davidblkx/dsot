@@ -29,10 +29,12 @@ fn fixture() -> mb::Release {
     };
     let source = json!({
         "id": RELEASE, "title": "Hits", "date": "2002-09-24", "barcode": "",
-        "status": "Official", "artist-credit": credit("Various Artists", 9),
+        "status": "Official", "country": "US", "artist-credit": credit("Various Artists", 9),
         "label-info": [{ "catalog-number": "X", "label": null },
                        { "label": { "id": "l", "name": "Kranky" } }],
-        "release-group": { "id": uuid(9, 4), "title": "Hits", "primary-type": "Album" },
+        "release-group": { "id": uuid(9, 4), "title": "Hits", "primary-type": "Album",
+                           "secondary-types": ["Live", "Compilation"],
+                           "first-release-date": "1999-05" },
         "media": [
             { "position": 1, "format": "CD", "track-count": 1,
               "tracks": [track(1, "Canada", credit("Low", 1))] },
@@ -52,6 +54,8 @@ fn responses_become_neutral_releases() {
     let hit = summary(fixture());
     assert_eq!(hit.track_count, Some(3));
     assert_eq!(hit.artist.as_deref(), Some("Various Artists"));
+    let known = [&hit.country, &hit.format, &hit.label].map(Option::as_deref);
+    assert_eq!(known, [Some("US"), Some("CD"), Some("Kranky")]);
 
     let release = convert(fixture()).unwrap();
     assert_eq!(release.external_id, RELEASE);
@@ -64,8 +68,10 @@ fn responses_become_neutral_releases() {
     assert_eq!(release.format.as_deref(), Some("CD"));
     assert_eq!(
         release.release_group.primary_type,
-        Some(ReleaseGroupType::Album)
+        Some(ReleaseGroupType::Compilation)
     );
+    assert_eq!(release.release_group.first_release_year, Some(1999));
+    assert_eq!(release.country.as_deref(), Some("US"));
     let places: Vec<_> = release
         .tracks
         .iter()
@@ -99,6 +105,8 @@ fn saving_a_release_twice_changes_nothing() {
     let by = library.artists_named("Low").unwrap().remove(0);
     assert_eq!(saved.tracks[0].1.artist_id, Some(by.id));
     assert_eq!(saved.release.release_date.as_deref(), Some("2002-09-24"));
+    assert_eq!(saved.release.country.as_deref(), Some("US"));
+    assert_eq!(saved.release_group.first_release_year, Some(1999));
 }
 
 #[test]

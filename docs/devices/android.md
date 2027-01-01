@@ -21,7 +21,7 @@ DSOT adapts automatically to your screen size and hinge posture:
 - **Folded / Phone screen (Compact):** Bottom navigation bar and single-pane views for one-handed use.
 - **Unfolded Z Fold / Tablet (≥ 600 dp):** Switches to a left Navigation Rail and a side-by-side **List–Detail** two-pane layout (Artists + Artist details, Inbox + Resolution, Storage + Controls) while avoiding the fold/hinge crease. Your selected item stays open as you fold and unfold.
 
-The button next to the search switches the library between a **list** and **cards** with the number of releases. Wide screens get more columns.
+The button next to the search switches the library between a **list** and **cards**. The tabs below choose between **Artists**, **Albums**, and **Composers**; see [Albums, Editions & Composers](../guide/albums-and-composers.md). Wide screens get more columns.
 
 ## Importing Music Folders on Android
 
@@ -47,6 +47,7 @@ Under **Settings → Device & Logging**, you can enable file logging (`<filesDir
 
 DSOT registers a Media3 `MediaLibraryService` so your car head unit can **browse Artists and Albums, run full-text Search, and play tracks** directly from your local DSOT library.
 
+- Albums open their [default edition](../guide/albums-and-composers.md#the-default-edition). Without one, each edition is listed.
 - Only DSOT itself, Android Auto, Android Automotive, and trusted system media controllers are allowed to connect.
 - Choosing a track plays it, one at a time. Tracks without an audio file are not listed. See [Playing Music](../guide/playback.md).
 - "Play … on DSOT" by voice is not supported yet.

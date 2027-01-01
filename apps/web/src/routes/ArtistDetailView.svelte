@@ -1,31 +1,33 @@
 <script lang="ts">
+  import AlbumList from '../components/AlbumList.svelte'
   import ArtistEnrichModal from '../components/ArtistEnrichModal.svelte'
   import ArtistForm from '../components/ArtistForm.svelte'
   import Confirm from '../components/Confirm.svelte'
   import FormModal from '../components/FormModal.svelte'
   import Loading from '../components/Loading.svelte'
-  import ReleaseCard from '../components/ReleaseCard.svelte'
   import ReleaseForm from '../components/ReleaseForm.svelte'
+  import type { ArtistDiscography } from '../lib/client'
   import { useClient } from '../lib/context'
   import { Loader } from '../lib/loader.svelte'
   import { router } from '../lib/stores/router.svelte'
 
   let { id }: { id: string } = $props()
   const client = useClient()
-  const page = new Loader(async () => {
-    const [artist, releases] = await Promise.all([
-      client.getArtist(id),
-      client.listReleases({ artist: id }),
-    ])
-    return { artist, releases }
-  })
+  const page = new Loader(() => client.getArtist(id))
+  const SECTIONS: [keyof ArtistDiscography, string][] = [
+    ['albums', 'Albums'],
+    ['live_albums', 'Live Albums'],
+    ['eps_and_singles', 'EPs & Singles'],
+    ['compilations_and_soundtracks', 'Compilations & Soundtracks'],
+    ['appears_on', 'Appears On'],
+  ]
   let form = $state<'edit' | 'enrich' | 'alias' | 'release' | null>(null)
   let alias = $state('')
   const close = () => (form = null)
 </script>
 
 <Loading of={page}>
-  {#snippet children({ artist, releases })}
+  {#snippet children(artist)}
     <div class="row between">
       <div>
         <h1>{artist.name}</h1>
@@ -51,37 +53,19 @@
       {#each artist.aliases as { id, name } (id)}<span class="badge">{name}</span>{/each}
       <button class="button plain small" onclick={() => (form = 'alias')}>Add alias</button>
     </div>
-    <div class="row between">
-      <h2>Releases</h2>
-      <button class="button small" onclick={() => (form = 'release')}>Add release</button>
+    <div>
+      <button class="button small" onclick={() => (form = 'release')}>Add album release</button>
     </div>
-    {#each artist.release_groups as group (group.id)}
-      {const own = $derived(releases.filter((release) => release.release_group_id === group.id))}
-      <section class="stack tight" aria-label={group.title}>
-        <div class="row">
-          <h3 class="grow">{group.title} <span class="badge">{group.primary_type}</span></h3>
-          {#if own.length === 0}
-            <Confirm
-              label="Delete"
-              title="Delete {group.title}?"
-              action={async () => {
-                await client.deleteReleaseGroup(group.id)
-                await page.reload()
-              }}
-            >
-              This release group has no releases.
-            </Confirm>
-          {/if}
-        </div>
-        {#each own as release (release.id)}<ReleaseCard {release} />{/each}
-      </section>
-    {:else}
+    {#each SECTIONS as [section, title] (section)}
+      <AlbumList {title} albums={artist.discography[section]} artists={section === 'appears_on'} />
+    {/each}
+    {#if SECTIONS.every(([section]) => artist.discography[section].length === 0)}
       <p class="muted">
-        No releases yet. <a href="/catalog?artist={encodeURIComponent(artist.name)}">
+        No albums yet. <a href="/catalog?artist={encodeURIComponent(artist.name)}">
           Find some in the catalog
         </a>
       </p>
-    {/each}
+    {/if}
     {#if form === 'edit'}
       <ArtistForm {artist} onclose={close} onsaved={page.reload} />
     {:else if form === 'enrich'}

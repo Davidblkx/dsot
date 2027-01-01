@@ -7,8 +7,8 @@ use tokio::task::JoinSet;
 
 use super::{App, aborted, optional, required};
 use crate::catalog::{
-    CatalogProvider, CatalogReleaseSummary, CatalogSearchQuery, ImportedRelease, ProviderStatus,
-    import_release,
+    CatalogProvider, CatalogReleaseSummary, CatalogSearchQuery, ImportedRelease, ProviderChain,
+    ProviderStatus, import_release,
 };
 use crate::error::{DsotError, Result};
 use crate::files::BoxFuture;
@@ -40,6 +40,20 @@ pub struct CatalogHit {
 pub struct ProviderProblem {
     pub provider: String,
     pub message: String,
+}
+
+impl ProviderProblem {
+    pub(super) fn new(provider: &str, error: &DsotError) -> Self {
+        let message = match error {
+            // The provider is a field of its own.
+            DsotError::Catalog { message, .. } => message.clone(),
+            error => error.to_string(),
+        };
+        Self {
+            provider: provider.to_string(),
+            message,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -92,26 +106,7 @@ impl App {
         if let Some(name) = optional(provider) {
             chain = chain.only(&name)?;
         }
-        let names: Vec<_> = chain.providers().map(|p| p.name().to_string()).collect();
-        if names.is_empty() {
-            let message = "no catalog is available; see the catalog settings";
-            return Err(DsotError::InvalidInput(message.to_string()));
-        }
-        let query = Arc::new(query);
-        let mut searches = JoinSet::new();
-        for (index, name) in names.iter().cloned().enumerate() {
-            let (chain, query) = (chain.clone(), query.clone());
-            searches.spawn(async move {
-                let found = async { search(chain.get(&name)?, &query).await };
-                (index, found.await)
-            });
-        }
-        let mut answers = Vec::new();
-        while let Some(answer) = searches.join_next().await {
-            answers.push(answer.map_err(aborted)?);
-        }
-        answers.sort_by_key(|(index, _)| *index);
-        combine(&names, answers)
+        ask(chain, query, search).await
     }
 
     /// Add a release with its tracks, or update it. `release_ref` is like
@@ -123,8 +118,41 @@ impl App {
     }
 }
 
+/// Ask all available catalogs of a chain at the same time.
+pub(super) async fn ask<Q, T>(
+    chain: ProviderChain,
+    query: Q,
+    search: Search<Q, T>,
+) -> Result<Answers<T>>
+where
+    Q: Send + Sync + 'static,
+    T: Send + 'static,
+{
+    let names: Vec<_> = chain.providers().map(|p| p.name().to_string()).collect();
+    if names.is_empty() {
+        let message = "no catalog is available; see the catalog settings";
+        return Err(DsotError::InvalidInput(message.to_string()));
+    }
+    let query = Arc::new(query);
+    let mut searches = JoinSet::new();
+    for (index, name) in names.iter().cloned().enumerate() {
+        let (chain, query) = (chain.clone(), query.clone());
+        searches.spawn(async move {
+            let found = async { search(chain.get(&name)?, &query).await };
+            (index, found.await)
+        });
+    }
+    let mut answers = Vec::new();
+    while let Some(answer) = searches.join_next().await {
+        answers.push(answer.map_err(aborted)?);
+    }
+    answers.sort_by_key(|(index, _)| *index);
+    combine(&names, answers)
+}
+
 /// One kind of search that every catalog offers.
-type Search<Q, T> = for<'a> fn(&'a dyn CatalogProvider, &'a Q) -> BoxFuture<'a, Result<Vec<T>>>;
+pub(super) type Search<Q, T> =
+    for<'a> fn(&'a dyn CatalogProvider, &'a Q) -> BoxFuture<'a, Result<Vec<T>>>;
 
 pub(super) struct Answers<T> {
     /// With the names of the catalogs, in the configured order.
@@ -142,15 +170,7 @@ fn combine<T>(names: &[String], answers: Vec<(usize, Result<Vec<T>>)>) -> Result
         match answer {
             Ok(results) => found.extend(results.into_iter().map(|x| (provider.clone(), x))),
             Err(error) => {
-                // The provider is a field of its own.
-                let message = match &error {
-                    DsotError::Catalog { message, .. } => message.clone(),
-                    error => error.to_string(),
-                };
-                problems.push(ProviderProblem {
-                    provider: provider.clone(),
-                    message,
-                });
+                problems.push(ProviderProblem::new(provider, &error));
                 last_error = Some(error);
             }
         }

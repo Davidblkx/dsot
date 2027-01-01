@@ -21,9 +21,9 @@
     found === null
       ? []
       : [
-          ...found.releases.map(({ id, title }) => ({ id, label: `Release: ${title}` })),
+          ...found.releases.map(({ id, title }) => ({ id, label: `Album release: ${title}` })),
           ...found.artists.map(({ id, name }) => ({ id, label: `Artist: ${name}` })),
-          ...found.release_groups.map(({ id, title }) => ({ id, label: `Group: ${title}` })),
+          ...found.release_groups.map(({ id, title }) => ({ id, label: `Album: ${title}` })),
           ...found.recordings.map(({ id, title }) => ({ id, label: `Recording: ${title}` })),
         ],
   )

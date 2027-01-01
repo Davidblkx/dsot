@@ -140,6 +140,7 @@ impl Saver<'_, '_> {
         let is_new = found.is_none();
         let mut group = found.unwrap_or_else(|| ReleaseGroup::new(artist, &source.title));
         fill(&mut group.mbid, &source.mbid);
+        fill(&mut group.first_release_year, &source.first_release_year);
         if let Some(primary) = &source.primary_type
             && (is_new || group.primary_type == Default::default())
         {
@@ -166,6 +167,7 @@ impl Saver<'_, '_> {
         fill(&mut release.release_date, &source.release_date);
         fill(&mut release.format, &source.format);
         fill(&mut release.label, &source.label);
+        fill(&mut release.country, &source.country);
         self.put(&release, external_id)?;
         Ok(release)
     }

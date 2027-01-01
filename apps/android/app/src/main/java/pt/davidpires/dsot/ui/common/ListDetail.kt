@@ -18,6 +18,7 @@ import androidx.compose.material3.adaptive.layout.MutableThreePaneScaffoldState
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
@@ -45,9 +46,11 @@ fun paneDirective(info: WindowAdaptiveInfo): PaneScaffoldDirective =
 @Composable
 fun ListDetail(
     nothing: String,
+    /** Going back leads to what was shown before, as details lead to each other. */
+    hasHistory: Boolean = false,
     directive: PaneScaffoldDirective = paneDirective(currentWindowAdaptiveInfo()),
     list: @Composable (selected: String?, open: (String) -> Unit) -> Unit,
-    detail: @Composable (id: String, close: () -> Unit) -> Unit,
+    detail: @Composable (id: String, open: (String) -> Unit, close: () -> Unit) -> Unit,
 ) {
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(directive)
     LaunchedEffect(directive) {
@@ -56,14 +59,20 @@ fun ListDetail(
             ?.snapTo(navigator.scaffoldValue)
     }
     val scope = rememberCoroutineScope()
+    val back =
+        if (hasHistory) BackNavigationBehavior.PopUntilContentChange
+        else BackNavigationBehavior.PopUntilScaffoldValueChange
     val selected = navigator.currentDestination?.contentKey
     val isAlone =
         navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Hidden
     val close: () -> Unit = {
         scope.launch {
-            if (navigator.canNavigateBack()) navigator.navigateBack()
+            if (navigator.canNavigateBack(back)) navigator.navigateBack(back)
             else navigator.navigateTo(ListDetailPaneScaffoldRole.List, null)
         }
+    }
+    val open: (String) -> Unit = { id ->
+        scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) }
     }
     NavigableListDetailPaneScaffold(
         navigator,
@@ -73,9 +82,7 @@ fun ListDetail(
                     // The first thing in a new pane gets the focus. In a text field, that would
                     // open the keyboard.
                     Spacer(Modifier.size(1.dp).focusable())
-                    list(selected) { id ->
-                        scope.launch { navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id) }
-                    }
+                    list(selected, open)
                 }
             }
         },
@@ -88,10 +95,11 @@ fun ListDetail(
                         if (isAlone) {
                             IconButton(close) { Icon(DsotIcons.Back, "Back") }
                         }
-                        detail(selected, close)
+                        detail(selected, open, close)
                     }
                 }
             }
         },
+        defaultBackBehavior = back,
     )
 }

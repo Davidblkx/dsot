@@ -2,12 +2,15 @@
 //!
 //! Handlers only translate between HTTP and [`App`].
 
+mod albums;
 mod artists;
 pub mod auth;
 mod auth_routes;
 mod catalog;
+mod composers;
 mod config;
 mod devices;
+mod editions;
 mod error;
 mod extract;
 mod files;
@@ -72,6 +75,9 @@ pub fn build_router(state: AppState) -> Router {
         .merge(auth_routes::private())
         .merge(library::routes())
         .merge(artists::routes())
+        .merge(albums::routes())
+        .merge(composers::routes())
+        .merge(editions::routes())
         .merge(tasks::routes())
         .merge(catalog::routes())
         .merge(inbox::routes())

@@ -118,6 +118,54 @@ fn the_interface_and_the_app_have_the_same_commands() {
 }
 
 #[test]
+fn albums_composers_and_editions_are_managed() {
+    let desktop = Desktop::new();
+    let create =
+        |command: &str, input: Value| desktop.ok(command, json!({ "input": input }))["id"].clone();
+    let artist = create("create_artist", json!({ "name": "Low" }));
+    let album = json!({ "artist_id": artist, "title": "Trust" });
+    let album = create("create_release_group", album);
+    let release = json!({ "release_group_id": album, "title": "Trust" });
+    let release = create("create_release", release);
+    let patch = json!({ "first_release_year": 2002, "default_release_id": release });
+    desktop.ok(
+        "update_release_group",
+        json!({ "id": album, "patch": patch }),
+    );
+    let albums = desktop.ok("list_albums", json!({}));
+    assert_eq!(albums[0]["effective_year"], 2002);
+    assert_eq!(albums[0]["default_release_id"], release);
+
+    let guest = create("create_artist", json!({ "name": "Guest" }));
+    let link = json!({ "id": album, "artistId": guest });
+    let added = desktop.ok("add_album_contributor", link.clone());
+    assert_eq!(added[0]["id"], guest);
+    assert_eq!(desktop.ok("remove_album_contributor", link), json!([]));
+
+    let composer = create("create_composer", json!({ "name": "Satie" }));
+    let patch = json!({ "id": composer, "patch": { "sort_name": "Satie, Erik" } });
+    desktop.ok("update_composer", patch);
+    let link = json!({ "id": album, "composerIds": [composer] });
+    desktop.ok("set_album_composers", link);
+    let listed = desktop.ok("list_composers", json!({}));
+    assert_eq!(listed[0]["album_count"], 1);
+    let shown = desktop.ok("get_composer", json!({ "id": composer }));
+    assert_eq!(shown["albums"][0]["id"], album);
+    desktop.ok("delete_composer", json!({ "id": composer }));
+
+    let chosen = json!({ "id": release, "provider": "bogus", "externalId": "1" });
+    desktop.call("preview_virtual_edition", chosen).unwrap_err();
+    let request = json!({ "title": "Trust", "release_date": "2002", "set_as_default": true,
+        "tracks": [{ "disc_number": 1, "position": 1, "title": "Canada" }] });
+    let request = json!({ "id": release, "request": request });
+    let edition = desktop.ok("create_virtual_edition", request);
+    assert_eq!(edition["derived_from"]["id"], release);
+    // Nothing is asked for an edition that cannot have others.
+    let unknown = desktop.call("edition_candidates", json!({ "id": artist }));
+    assert_eq!(unknown.unwrap_err()["status"], 404);
+}
+
+#[test]
 fn the_library_is_managed() {
     let desktop = Desktop::new();
     let health = desktop.ok("health", json!({}));

@@ -27,7 +27,7 @@
     { path: '/settings', icon: 'settings', label: 'Settings' },
   ]
   let version = $derived(auth.health?.cli_version ?? auth.health?.core_version)
-  const LIBRARY = ['artists', 'releases', 'recordings', undefined]
+  const LIBRARY = ['artists', 'albums', 'composers', 'releases', 'recordings', undefined]
   let reporting = $state(false)
   let showsActivity = $state(false)
   let collapsed = $state(localStorage.getItem('dsot.sidebar') === 'collapsed')

@@ -4,9 +4,12 @@
 //! indexes are derived from it. Every write updates all of them in one
 //! transaction.
 
+mod albums;
 mod artists;
 mod cells;
+mod composers;
 mod devices;
+mod editions;
 mod entities;
 mod external_ids;
 mod files;
@@ -29,6 +32,7 @@ use rusqlite::Connection;
 use tokio::sync::Notify;
 use uuid::Uuid;
 
+pub use albums::{AlbumSummary, ArtistDiscography};
 pub use artists::{
     ArtistSummary, DuplicateArtistGroup, EnrichArtistReport, EnrichArtistRequest, ExternalIdInput,
     MergeArtistsReport, MergeArtistsRequest,
@@ -37,6 +41,8 @@ pub use artists::{
 use cells::MAX_VALUE_BYTES;
 pub(crate) use cells::cursor_after;
 pub use cells::{AffectedRow, CellPage, apply_cells_in_tx};
+pub use composers::ComposerSummary;
+pub use editions::{CreateVirtualEditionRequest, VirtualTrackInput};
 pub use entities::{LibraryEntity, MbidEntity, SearchableEntity};
 pub(crate) use files::Placement;
 pub use join::LocalDataSummary;

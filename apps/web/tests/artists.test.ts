@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import type { MergeArtistsReport } from '../src/lib/client'
 import ArtistAggregatorView from '../src/routes/ArtistAggregatorView.svelte'
 import ArtistDetailView from '../src/routes/ArtistDetailView.svelte'
-import { artist, fakeClient, show } from './fakes'
+import { artist, discography, fakeClient, show } from './fakes'
 
 const acdc = artist('a1', 'AC/DC', { release_count: 4 })
 const other = artist('a2', 'ACDC', { release_count: 1 })
@@ -15,7 +15,7 @@ const ALIASES: Record<string, string[]> = { a1: ['Acca Dacca'], a2: ['acca dacca
 const details = (id: string) => {
   const found = [acdc, other, low].find((artist) => artist.id === id)
   const aliases = (ALIASES[id] ?? []).map((name) => ({ id: name, artist_id: id, name }))
-  return { ...found, aliases, release_groups: [] }
+  return { ...found, aliases, release_groups: [], discography: discography() }
 }
 const report = (changes: Partial<MergeArtistsReport> = {}): MergeArtistsReport => ({
   target: acdc,
@@ -24,6 +24,7 @@ const report = (changes: Partial<MergeArtistsReport> = {}): MergeArtistsReport =
   release_groups_moved: 1,
   recordings_moved: 10,
   external_ids_moved: 0,
+  contributions_moved: 0,
   ...changes,
 })
 const aggregator = () =>

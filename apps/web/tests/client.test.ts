@@ -37,6 +37,37 @@ describe('HTTP', () => {
     ])
   })
 
+  test('albums, composers and editions are managed', async () => {
+    const { client, fetch } = server(200, [])
+    await client.listAlbums()
+    await client.updateReleaseGroup('g', { first_release_year: null })
+    await client.setAlbumComposers('g', ['c'])
+    await client.addAlbumContributor('g', 'a')
+    await client.removeAlbumContributor('g', 'a')
+    await client.createComposer({ name: 'Satie' })
+    await client.updateComposer('c', { sort_name: '' })
+    await client.deleteComposer('c')
+    await client.editionCandidates('r')
+    await client.previewVirtualEdition('r', 'deezer', '5')
+    const calls = fetch.mock.calls.map(([url, init]) => [init.method, url, init.body])
+    expect(calls).toEqual([
+      ['GET', '/api/v1/albums', undefined],
+      ['PATCH', '/api/v1/release-groups/g', '{"first_release_year":null}'],
+      ['PUT', '/api/v1/release-groups/g/composers', '{"composer_ids":["c"]}'],
+      ['POST', '/api/v1/release-groups/g/contributors', '{"artist_id":"a"}'],
+      ['DELETE', '/api/v1/release-groups/g/contributors/a', undefined],
+      ['POST', '/api/v1/composers', '{"name":"Satie"}'],
+      ['PATCH', '/api/v1/composers/c', '{"sort_name":""}'],
+      ['DELETE', '/api/v1/composers/c', undefined],
+      ['GET', '/api/v1/releases/r/edition-candidates', undefined],
+      [
+        'POST',
+        '/api/v1/releases/r/virtual-edition/preview',
+        '{"provider":"deezer","external_id":"5"}',
+      ],
+    ])
+  })
+
   test('requests have the right method, path and body', async () => {
     const { client, fetch } = server(200, {})
     await client.search('a&b')

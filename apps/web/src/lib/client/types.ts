@@ -26,6 +26,10 @@ export interface ReleaseGroup {
   artist_id: Id
   title: string
   primary_type: string
+  /** When the music first came out. */
+  first_release_year: number | null
+  /** The release to open for this album. It may be gone by now. */
+  default_release_id: Id | null
 }
 
 export interface Release {
@@ -37,6 +41,50 @@ export interface Release {
   release_date: string | null
   format: string | null
   label: string | null
+  country: string | null
+  /** Set for a virtual edition, which plays the files of this release. */
+  derived_from_release_id: Id | null
+}
+
+export interface Composer {
+  id: Id
+  mbid: string | null
+  name: string
+  sort_name: string | null
+  disambiguation: string | null
+}
+
+export interface ComposerSummary extends Composer {
+  album_count: number
+}
+
+export interface ComposerDetails extends Composer {
+  /** By year. */
+  albums: AlbumSummary[]
+}
+
+export type ComposerInput = ArtistInput
+
+/** An album in a list. */
+export interface AlbumSummary extends ReleaseGroup {
+  /** Empty if the artist was deleted. */
+  artist_name: string
+  release_count: number
+  /** The release to open: the default one, or else the only one. */
+  effective_release_id: Id | null
+  /** The original year, or else that of the earliest release. */
+  effective_year: number | null
+  composers: Composer[]
+}
+
+/** The albums of an artist by kind, each of them by year. */
+export interface ArtistDiscography {
+  albums: AlbumSummary[]
+  live_albums: AlbumSummary[]
+  eps_and_singles: AlbumSummary[]
+  compilations_and_soundtracks: AlbumSummary[]
+  /** Albums of others. */
+  appears_on: AlbumSummary[]
 }
 
 export interface Recording {
@@ -61,11 +109,25 @@ export interface Track {
 export interface ArtistDetails extends Artist {
   aliases: ArtistAlias[]
   release_groups: ReleaseGroup[]
+  discography: ArtistDiscography
 }
 
 export interface ReleaseGroupDetails extends ReleaseGroup {
   artist: Artist | null
+  /** Oldest first. */
   releases: Release[]
+  effective_release_id: Id | null
+  effective_year: number | null
+  composers: Composer[]
+  contributors: Artist[]
+}
+
+/** Fields left out stay as they are, and `null` removes a value. */
+export interface ReleaseGroupPatch {
+  title?: string
+  primary_type?: string
+  first_release_year?: number | null
+  default_release_id?: Id | null
 }
 
 export interface TrackDetails extends Track {
@@ -81,6 +143,95 @@ export interface ReleaseDetails extends Release {
   artist: Artist | null
   external_ids: { provider: string; external_id: string }[]
   tracks: TrackDetails[]
+  /** All releases of the album with this one, oldest first. */
+  editions: Release[]
+  /** Whose files a virtual edition plays. `null` if it was deleted. */
+  derived_from: Release | null
+  composers: Composer[]
+  contributors: Artist[]
+}
+
+/** A release of a catalog that may be another edition of an album. */
+export interface EditionCandidate {
+  provider: string
+  external_id: string
+  title: string
+  artist: string | null
+  release_date: string | null
+  track_count: number | null
+  country: string | null
+  format: string | null
+  label: string | null
+  /** It cannot be added again. */
+  in_library: boolean
+}
+
+export interface EditionCandidatesReport {
+  /** Oldest first. */
+  candidates: EditionCandidate[]
+  /** Catalogs that did not answer. */
+  problems: ProviderProblem[]
+}
+
+export interface CatalogTrack {
+  disc_number: number
+  position: number
+  title: string
+  recording: { title: string; duration_ms: number | null }
+}
+
+export interface CatalogRelease {
+  external_id: string
+  mbid: string | null
+  title: string
+  release_date: string | null
+  barcode: string | null
+  format: string | null
+  label: string | null
+  country: string | null
+  tracks: CatalogTrack[]
+}
+
+export type MatchConfidence = 'exact' | 'likely' | 'unmatched'
+
+/** A track of an edition with the recording to play for it. */
+export interface TrackMatchSuggestion {
+  catalog_track: CatalogTrack
+  suggested_recording_id: Id | null
+  confidence: MatchConfidence
+}
+
+/** What a virtual edition would look like. */
+export interface VirtualEditionPreview {
+  provider: string
+  catalog_release: CatalogRelease
+  /** What there is to choose from. */
+  source_tracks: TrackDetails[]
+  /** One for each track of the catalog. */
+  matches: TrackMatchSuggestion[]
+}
+
+export interface VirtualTrackInput {
+  disc_number: number
+  position: number
+  title: string
+  /** Without one, the track is listed but cannot be played. */
+  recording_id: Id | null
+  duration_ms: number | null
+}
+
+export interface CreateVirtualEditionRequest {
+  title: string
+  release_date: string | null
+  country: string | null
+  format: string | null
+  label: string | null
+  barcode: string | null
+  mbid: string | null
+  provider: string
+  external_id: string
+  tracks: VirtualTrackInput[]
+  set_as_default: boolean
 }
 
 export interface RecordingDetails extends Recording {
@@ -133,6 +284,7 @@ export interface ReleaseFilter {
 
 export interface SearchResults {
   artists: Artist[]
+  composers: Composer[]
   release_groups: ReleaseGroup[]
   releases: Release[]
   recordings: Recording[]
@@ -219,6 +371,7 @@ export interface MergeArtistsReport {
   release_groups_moved: number
   recordings_moved: number
   external_ids_moved: number
+  contributions_moved: number
 }
 
 export interface CatalogArtistSummary {

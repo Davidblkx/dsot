@@ -40,7 +40,12 @@ class ListDetailTest {
                 nothing = "Nothing chosen",
                 directive = paneDirective(info),
                 list = { _, open -> TextButton({ open("one") }) { Text("Open one") } },
-                detail = { id, _ -> Text("Detail of $id") },
+                hasHistory = true,
+                detail = { id, open, close ->
+                    Text("Detail of $id")
+                    TextButton({ open("two") }) { Text("Open two") }
+                    TextButton(close) { Text("Go back") }
+                },
             )
         }
     }
@@ -56,6 +61,18 @@ class ListDetailTest {
         resize(600)
         compose.onNodeWithText("Nothing chosen").assertIsDisplayed()
         compose.onNodeWithText("Open one").assertIsDisplayed()
+    }
+
+    @Test
+    fun `going back leads through the details`() {
+        compose.onNodeWithText("Open one").performClick()
+        compose.onNodeWithText("Open two").performClick()
+        compose.onNodeWithText("Detail of two").assertIsDisplayed()
+        compose.onNodeWithText("Go back").performClick()
+        compose.onNodeWithText("Detail of one").assertIsDisplayed()
+        compose.onNodeWithText("Go back").performClick()
+        compose.onNodeWithText("Open one").assertIsDisplayed()
+        compose.onNodeWithText("Detail of one").assertDoesNotExist()
     }
 
     @Test

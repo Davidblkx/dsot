@@ -1,9 +1,12 @@
 //! One module per top-level command.
 
+pub mod album;
 pub mod artist;
 pub mod catalog;
+pub mod composer;
 pub mod config;
 pub mod device;
+mod edition;
 pub mod file;
 mod format;
 pub mod http;

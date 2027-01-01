@@ -73,7 +73,7 @@ class CurationViewModelTest : ViewModelTest() {
             model.merged("low", listOf("other"))
             model.merged("low", listOf("bjork"))
             advanceUntilIdle()
-            assertEquals(listOf("low"), opened)
+            assertEquals(listOf("Artist:low"), opened)
         }
 
     @Test

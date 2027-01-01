@@ -42,6 +42,10 @@ async fn every_route_but_the_login_is_private() {
         "/catalog/artists/deezer/115",
         "/tasks",
         "/release-groups",
+        "/albums",
+        "/composers",
+        "/composers/0193c8a0-0000-7000-8000-000000000000",
+        "/releases/0193c8a0-0000-7000-8000-000000000000/edition-candidates",
         "/releases",
         "/recordings",
         "/tracks",
@@ -71,6 +75,21 @@ async fn every_route_but_the_login_is_private() {
     ] {
         let (status, _) = server.call("POST", path, Value::Null).await;
         assert_eq!(status, 401, "{path}");
+    }
+    const ID: &str = "0193c8a0-0000-7000-8000-000000000000";
+    for (method, path) in [
+        ("POST", "/composers".to_string()),
+        ("PATCH", format!("/composers/{ID}")),
+        ("DELETE", format!("/composers/{ID}")),
+        ("PATCH", format!("/release-groups/{ID}")),
+        ("PUT", format!("/release-groups/{ID}/composers")),
+        ("POST", format!("/release-groups/{ID}/contributors")),
+        ("DELETE", format!("/release-groups/{ID}/contributors/{ID}")),
+        ("POST", format!("/releases/{ID}/virtual-edition")),
+        ("POST", format!("/releases/{ID}/virtual-edition/preview")),
+    ] {
+        let (status, _) = server.call(method, &path, Value::Null).await;
+        assert_eq!(status, 401, "{method} {path}");
     }
     let request = Request::post("/api/v1/auth/setup")
         .header(CONTENT_TYPE, "application/json")

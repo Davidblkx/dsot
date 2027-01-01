@@ -6,7 +6,7 @@ import App from '../src/App.svelte'
 import type { TaskInfo } from '../src/lib/client'
 import { AuthStore } from '../src/lib/stores/auth.svelte'
 import { router } from '../src/lib/stores/router.svelte'
-import { artist, fakeClient, health, task } from './fakes'
+import { artist, discography, fakeClient, health, task } from './fakes'
 
 function start(answers: Record<string, unknown>) {
   const client = fakeClient({ health: health(), listArtists: [], ...answers })
@@ -75,8 +75,13 @@ test('finished tasks are explained and cleared', async () => {
 })
 
 test('only the library uses the whole width', async () => {
-  const low = { ...artist('a1', 'Low'), aliases: [], release_groups: [] }
-  start({ getArtist: low, listReleases: [], duplicateArtistGroups: [] })
+  const low = {
+    ...artist('a1', 'Low'),
+    aliases: [],
+    release_groups: [],
+    discography: discography(),
+  }
+  start({ getArtist: low, duplicateArtistGroups: [] })
   expect(await screen.findByRole('main')).toHaveClass('wide')
   router.go('/artists/a1')
   expect(await screen.findByRole('heading', { name: 'Low' })).toBeVisible()

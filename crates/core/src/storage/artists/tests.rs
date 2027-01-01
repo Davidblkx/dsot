@@ -4,6 +4,7 @@ use super::*;
 use crate::DsotError;
 use crate::model::{
     ArtistAlias, EntityId, EntityKind, ExternalId, Recording, Release, ReleaseGroup,
+    ReleaseGroupContributor,
 };
 use crate::storage::DsotStore;
 use crate::sync::NodeId;
@@ -205,6 +206,41 @@ fn merging_keeps_everything() {
     assert_eq!(library.list::<ExternalId>().unwrap().len(), 3);
     let by_mbid = library.find_by_external_id::<Artist>("musicbrainz", OTHER_MBID);
     assert_eq!(by_mbid.unwrap().unwrap().id, target.id);
+}
+
+#[test]
+fn merged_artists_contribute_to_an_album_once() {
+    let mut store = store();
+    let mut library = store.library();
+    let target = add(&mut library, "AC/DC", 1);
+    let first = add(&mut library, "ACDC", 1);
+    let second = add(&mut library, "ac dc", 0);
+    let other = add(&mut library, "Other", 3);
+    let groups = library.release_groups_of(other.id).unwrap();
+    let own = library.release_groups_of(target.id).unwrap().remove(0);
+    let theirs = library.release_groups_of(first.id).unwrap().remove(0);
+    for (group, artist) in [
+        (&groups[0], &target),
+        (&groups[0], &first),
+        (&groups[1], &first),
+        (&groups[1], &second),
+        // None of these makes sense once they are the same artist.
+        (&own, &first),
+        (&theirs, &target),
+        (&theirs, &second),
+    ] {
+        let link = ReleaseGroupContributor::new(group.id, artist.id);
+        library.put(&link).unwrap();
+    }
+    let report = merge(&mut library, &target, &[first.id, second.id]).unwrap();
+    assert_eq!(report.contributions_moved, 1);
+    let links: Vec<ReleaseGroupContributor> = library.list().unwrap();
+    assert!(links.iter().all(|link| link.artist_id == target.id));
+    let mut albums: Vec<_> = links.iter().map(|link| link.release_group_id).collect();
+    albums.sort();
+    let mut expected = vec![groups[0].id, groups[1].id];
+    expected.sort();
+    assert_eq!(albums, expected);
 }
 
 #[test]

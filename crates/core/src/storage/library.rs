@@ -10,8 +10,8 @@ use super::cells;
 use super::entities::{LibraryEntity, MbidEntity, SearchableEntity};
 use crate::error::{DsotError, Result};
 use crate::model::{
-    Artist, ArtistAlias, EntityId, InboxItem, InboxStatus, Mbid, Recording, Release, ReleaseGroup,
-    Track,
+    Artist, ArtistAlias, Composer, EntityId, InboxItem, InboxStatus, Mbid, Recording, Release,
+    ReleaseGroup, Track,
 };
 use crate::sync::{CellValue, DELETED_COLUMN};
 
@@ -22,6 +22,7 @@ const SEARCH_LIMIT: u32 = 50;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct SearchResults {
     pub artists: Vec<Artist>,
+    pub composers: Vec<Composer>,
     pub release_groups: Vec<ReleaseGroup>,
     pub releases: Vec<Release>,
     pub recordings: Vec<Recording>,
@@ -146,6 +147,7 @@ impl<'a> LibraryService<'a> {
         Ok(SearchResults {
             playable_recordings: self.with_files(ids.collect())?,
             artists: self.search_in(&query)?,
+            composers: self.search_in(&query)?,
             release_groups: self.search_in(&query)?,
             releases: self.search_in(&query)?,
             recordings,

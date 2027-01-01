@@ -7,8 +7,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use dsot_core::model::{
-    Artist, ArtistAlias, AudioAsset, AudioCodec, BackendKind, EntityId, EntityKind, ExternalId,
-    FileLocation, Recording,
+    Artist, ArtistAlias, AudioAsset, AudioCodec, BackendKind, Composer, EntityId, EntityKind,
+    ExternalId, FileLocation, Recording, Release, ReleaseGroup, ReleaseGroupComposer,
+    ReleaseGroupContributor, ReleaseGroupType,
 };
 use dsot_core::storage::{
     ColumnKind, ColumnProjector, ColumnSpec, DsotStore, LibraryEntity, SharedStore, TableProjector,
@@ -474,6 +475,99 @@ async fn milestone_3_devices_relay_external_ids() {
     assert_eq!(ids, [id]);
     let found = c.with(|s| s.library().find_by_external_id::<Artist>("deezer", "1165"));
     assert_eq!(found.unwrap(), Some(artist));
+}
+
+/// Turn a store into one of Milestone 15: albums without their new columns,
+/// and no composers or contributors.
+fn downgrade_albums(store: &SharedStore) {
+    let old = |columns: &[ColumnSpec], new: &[&str]| -> Vec<ColumnSpec> {
+        let old = columns.iter().filter(|column| !new.contains(&column.name));
+        old.copied().collect()
+    };
+    let groups = ["first_release_year", "default_release_id"];
+    let groups = old(ReleaseGroup::COLUMNS, &groups);
+    let releases = old(Release::COLUMNS, &["country", "derived_from_release_id"]);
+    let ignored = |table| Arc::new(Unprojected(table)) as Arc<dyn TableProjector>;
+    let sql = "ALTER TABLE release_groups DROP COLUMN first_release_year;
+         ALTER TABLE release_groups DROP COLUMN default_release_id;
+         ALTER TABLE releases DROP COLUMN country;
+         ALTER TABLE releases DROP COLUMN derived_from_release_id;
+         DROP TABLE composers; DROP TABLE release_group_composers;
+         DROP TABLE release_group_contributors;";
+    let projectors = vec![
+        Arc::new(ColumnProjector::new("release_groups", &groups)) as Arc<dyn TableProjector>,
+        Arc::new(ColumnProjector::new("releases", &releases)),
+        ignored("composers"),
+        ignored("release_group_composers"),
+        ignored("release_group_contributors"),
+    ];
+    store.with(|s| s.upgrade_schema(sql, projectors)).unwrap();
+}
+
+#[tokio::test]
+async fn milestone_15_devices_relay_the_album_model() {
+    let lab = Lab::new();
+    let (a, old, c) = (lab.peer(1), lab.peer(2), lab.peer(3));
+    downgrade_albums(&old);
+    let (artist, guest) = (Artist::new("Miles Davis"), Artist::new("John Coltrane"));
+    let mut group = ReleaseGroup {
+        primary_type: ReleaseGroupType::Compilation,
+        first_release_year: Some(1959),
+        ..ReleaseGroup::new(artist.id, "Kind of Blue")
+    };
+    let source = Release::new(group.id, "50th Anniversary");
+    let release = Release {
+        country: Some("US".into()),
+        derived_from_release_id: Some(source.id),
+        ..Release::new(group.id, "Kind of Blue")
+    };
+    group.default_release_id = Some(release.id);
+    let composer = Composer::new("Bill Evans");
+    let link = ReleaseGroupComposer::new(group.id, composer.id);
+    let contributor = ReleaseGroupContributor::new(group.id, guest.id);
+    put(&a, &artist);
+    put(&a, &guest);
+    put(&a, &group);
+    put(&a, &source);
+    put(&a, &release);
+    put(&a, &composer);
+    put(&a, &link);
+    put(&a, &contributor);
+
+    sync(&a, &old).await;
+    assert_eq!(
+        query(&old, "SELECT title FROM release_groups"),
+        ["Kind of Blue"]
+    );
+    // An edit on the old version keeps what it does not know.
+    old.with(|s| {
+        let title = vec![("title", text("Kind Of Blue"))];
+        s.write_local("release_groups", group.id, title)
+    })
+    .unwrap();
+    group.title = "Kind Of Blue".into();
+    sync(&c, &old).await;
+    sync(&a, &old).await;
+    for store in [&a, &c] {
+        store
+            .with(|s| {
+                let library = s.library();
+                assert_eq!(
+                    library.list::<ReleaseGroup>()?,
+                    std::slice::from_ref(&group)
+                );
+                assert_eq!(library.require::<Release>(release.id)?, release);
+                assert_eq!(library.list::<Composer>()?, std::slice::from_ref(&composer));
+                let links = library.list::<ReleaseGroupComposer>()?;
+                assert_eq!(links, std::slice::from_ref(&link));
+                let contributors = library.list::<ReleaseGroupContributor>()?;
+                assert_eq!(contributors, std::slice::from_ref(&contributor));
+                assert_eq!(library.search("evans")?.composers.len(), 1);
+                Ok::<_, DsotError>(())
+            })
+            .unwrap();
+    }
+    assert_eq!(root(&a), root(&c));
 }
 
 #[tokio::test]

@@ -10,10 +10,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pt.davidpires.dsot.ViewModelTest
 import pt.davidpires.dsot.ffi.FfiException
+import pt.davidpires.dsot.ffi.Release
 import pt.davidpires.dsot.ui.common.Load
 import pt.davidpires.dsot.ui.common.valueOrNull
-import pt.davidpires.dsot.ui.library.ArtistForm
+import pt.davidpires.dsot.ui.library.AlbumOrder
+import pt.davidpires.dsot.ui.library.LibraryKind
 import pt.davidpires.dsot.ui.library.LibraryViewModel
+import pt.davidpires.dsot.ui.library.PersonForm
+import pt.davidpires.dsot.ui.library.about
+import pt.davidpires.dsot.ui.library.key
+import pt.davidpires.dsot.ui.library.parseKey
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModelTest : ViewModelTest() {
@@ -54,45 +60,69 @@ class LibraryViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `an artist is shown with releases and their tracks`() = test { model ->
-        watch(model.page, model.expanded)
+    fun `an artist is shown with albums by kind`() = test { model ->
+        backend.groups.replaceAll { if (it.id == "hey-group") it.copy(primaryType = "live") else it }
+        backend.contributorLinks["trust-group"] = listOf("bjork")
+        watch(model.page)
         model.show("low")
-        model.toggle("trust")
         advanceUntilIdle()
-        assertEquals(listOf("trust", "hey"), model.page.value.valueOrNull?.releases?.map { it.id })
-        assertEquals(3, model.expanded.value.valueOrNull?.get("trust")?.tracks?.size)
-        model.toggle("trust")
+        val own = model.page.value.valueOrNull!!.discography
+        assertEquals(listOf("Trust"), own.albums.map { it.title })
+        assertEquals(listOf("Hey What"), own.liveAlbums.map { it.title })
+        model.show("bjork")
         advanceUntilIdle()
-        assertEquals(emptyMap<String, Any>(), model.expanded.value.valueOrNull)
+        val guest = model.page.value.valueOrNull!!.discography
+        assertEquals(listOf("Trust"), guest.appearsOn.map { it.title })
     }
 
     @Test
-    fun `search results open their artist with the tracks`() = test { model ->
-        watch(model.expanded)
+    fun `albums are sorted, and open their edition`() = test { model ->
+        backend.releases += Release("deluxe", "trust-group", "Trust (Deluxe)", "2012", null, null, null)
+        watch(model.albums)
+        val albums = model.albums.value.valueOrNull!!
+        val titles = { order: AlbumOrder -> order.sort(albums).map { it.title } }
+        assertEquals(listOf("Hey What", "Trust"), titles(AlbumOrder.Title))
+        assertEquals(listOf("Trust", "Hey What"), titles(AlbumOrder.Year))
+        assertEquals(listOf("Trust", "Hey What"), titles(AlbumOrder.Recent))
+        assertEquals(listOf("Album:trust-group", "Release:hey"), albums.map { it.key })
+        assertEquals("Low · 2002 · 2 editions", albums[0].about())
+        assertEquals("2021", albums[1].about(withArtist = false))
+    }
+
+    @Test
+    fun `search results open what they belong to`() = test { model ->
         val opened = collect(model.opened)
-        model.openRelease("hey")
-        advanceUntilIdle()
         model.openRecording("t1-recording")
         advanceUntilIdle()
-        model.openReleaseGroup("trust-group", "low")
+        model.openAlbum("trust-group")
         advanceUntilIdle()
-        assertEquals(listOf("low", "low", "low"), opened)
-        assertEquals(setOf("hey", "trust"), model.expanded.value.valueOrNull?.keys)
-        model.deleteRelease("hey")
+        assertEquals(listOf("Release:trust", "Release:trust"), opened)
+        assertEquals(LibraryKind.Release to "trust", parseKey(opened[0]))
+        assertNull(parseKey("Genre:1"))
+    }
+
+    @Test
+    fun `composers are created and listed`() = test { model ->
+        watch(model.composers)
+        val opened = collect(model.opened)
+        model.createComposer(PersonForm("Ravel", " ", ""))
         advanceUntilIdle()
-        assertEquals(setOf("trust"), model.expanded.value.valueOrNull?.keys)
+        assertEquals(listOf("Composer:new"), opened)
+        val names = model.composers.value.valueOrNull?.map { it.composer.name }
+        assertEquals(listOf("Ravel", "Satie"), names)
+        assertNull(backend.composers.last().sortName)
     }
 
     @Test
     fun `artists are created, changed and deleted`() = test { model ->
         watch(model.artists, model.page)
         val opened = collect(model.opened)
-        model.create(ArtistForm(" Mimi Parker ", "", " "))
+        model.create(PersonForm(" Mimi Parker ", "", " "))
         advanceUntilIdle()
-        assertEquals("new", opened.single())
+        assertEquals("Artist:new", opened.single())
         assertEquals(3, model.artists.value.valueOrNull?.size)
         assertNull(backend.artists.last().disambiguation)
-        model.update("low", ArtistForm("Low", "", "band"))
+        model.update("low", PersonForm("Low", "", "band"))
         advanceUntilIdle()
         assertTrue(called("updateArtist low Low '' 'band'"))
         model.show("low")
@@ -108,7 +138,7 @@ class LibraryViewModelTest : ViewModelTest() {
     @Test
     fun `a failed change is told and does not block the next one`() = test { model ->
         backend.failure = FfiException.InvalidInput("name must not be empty")
-        model.create(ArtistForm("x"))
+        model.create(PersonForm("x"))
         advanceUntilIdle()
         assertEquals(listOf("name must not be empty"), messages)
         assertFalse(model.busy.value)

@@ -68,13 +68,14 @@ pub fn merge(target_id: EntityId, source_ids: Vec<EntityId>, context: &Context) 
     let report = context.open_store()?.library().merge_artists(&request)?;
     context.output.emit(&report, || {
         format!(
-            "merged {} artists into {}\nmoved {} release groups, {} recordings and {} \
-             external ids, and added {} aliases",
+            "merged {} artists into {}\nmoved {} release groups, {} recordings, {} external \
+             ids and {} contributions, and added {} aliases",
             report.merged_count,
             line(&report.target),
             report.release_groups_moved,
             report.recordings_moved,
             report.external_ids_moved,
+            report.contributions_moved,
             report.aliases_added
         )
     })

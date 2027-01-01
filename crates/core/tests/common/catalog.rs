@@ -8,6 +8,7 @@ use dsot_core::catalog::{
     CatalogSearchQuery, CatalogTrack, ProviderChain,
 };
 use dsot_core::files::BoxFuture;
+use dsot_core::model::Mbid;
 use dsot_core::{DsotError, Result};
 
 #[derive(Clone)]
@@ -81,6 +82,26 @@ impl CatalogProvider for FakeCatalog {
                 external_id: release.external_id.clone(),
                 title: release.title.clone(),
                 track_count: u32::try_from(release.tracks.len()).ok(),
+                release_date: release.release_date.clone(),
+                country: release.country.clone(),
+                ..Default::default()
+            });
+            Ok(releases.collect())
+        })
+    }
+
+    fn list_group_releases<'a>(
+        &'a self,
+        release_group: Mbid,
+    ) -> BoxFuture<'a, Result<Vec<CatalogReleaseSummary>>> {
+        Box::pin(async move {
+            self.check(format!("album {release_group}"))?;
+            let releases = self.releases.iter();
+            let releases = releases.filter(|x| x.release_group.mbid == Some(release_group));
+            let releases = releases.map(|release| CatalogReleaseSummary {
+                external_id: release.external_id.clone(),
+                title: release.title.clone(),
+                release_date: release.release_date.clone(),
                 ..Default::default()
             });
             Ok(releases.collect())

@@ -3,14 +3,19 @@ import type { Component } from 'svelte'
 import { vi, type Mock } from 'vitest'
 
 import type {
+  AlbumSummary,
+  ArtistDetails,
   ArtistSummary,
   Capabilities,
   Config,
+  Composer,
   DsotClient,
   Health,
   InboxEntry,
   MirrorStatus,
   Release,
+  ReleaseDetails,
+  ReleaseGroup,
   StorageStatus,
   TaskInfo,
 } from '../src/lib/client'
@@ -107,7 +112,73 @@ export const task = (changes: Partial<TaskInfo> = {}): TaskInfo => ({
   ...changes,
 })
 
-export const release = (id: string, title: string): Release => ({
+export const discography = (
+  changes: Partial<ArtistDetails['discography']> = {},
+): ArtistDetails['discography'] => ({
+  albums: [],
+  live_albums: [],
+  eps_and_singles: [],
+  compilations_and_soundtracks: [],
+  appears_on: [],
+  ...changes,
+})
+
+export const composer = (id: string, name: string, changes: Partial<Composer> = {}): Composer => ({
+  id,
+  name,
+  mbid: null,
+  sort_name: null,
+  disambiguation: null,
+  ...changes,
+})
+
+export const group = (
+  id: string,
+  title: string,
+  changes: Partial<ReleaseGroup> = {},
+): ReleaseGroup => ({
+  id,
+  title,
+  mbid: null,
+  artist_id: 'a1',
+  primary_type: 'album',
+  first_release_year: null,
+  default_release_id: null,
+  ...changes,
+})
+
+/** An album with a single release, which has the id `r-<id>`. */
+export const album = (
+  id: string,
+  title: string,
+  changes: Partial<AlbumSummary> = {},
+): AlbumSummary => ({
+  ...group(id, title),
+  artist_name: 'Low',
+  release_count: 1,
+  effective_release_id: `r-${id}`,
+  effective_year: null,
+  composers: [],
+  ...changes,
+})
+
+export const releaseDetails = (
+  of: Release,
+  changes: Partial<ReleaseDetails> = {},
+): ReleaseDetails => ({
+  ...of,
+  release_group: group(of.release_group_id, of.title),
+  artist: artist('a1', 'Low'),
+  external_ids: [],
+  tracks: [],
+  editions: [of],
+  derived_from: null,
+  composers: [],
+  contributors: [],
+  ...changes,
+})
+
+export const release = (id: string, title: string, changes: Partial<Release> = {}): Release => ({
   id,
   title,
   mbid: null,
@@ -116,6 +187,9 @@ export const release = (id: string, title: string): Release => ({
   release_date: '2002-09-24',
   format: 'CD',
   label: null,
+  country: null,
+  derived_from_release_id: null,
+  ...changes,
 })
 
 export const inboxEntry = (changes: Partial<InboxEntry> = {}): InboxEntry => ({

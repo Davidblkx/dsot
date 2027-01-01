@@ -48,7 +48,7 @@ fn release() -> Value {
     let mut guest = track("A2", "Canada", "3:45");
     guest["artists"] = json!([{ "id": 7, "name": "Someone (12)", "join": "" }]);
     json!({
-        "id": 249504, "title": "Trust", "master_id": 4300, "year": 2002,
+        "id": 249504, "title": "Trust", "master_id": 4300, "year": 2002, "country": "US",
         "released": "2002-09-00", "artists": [{ "id": 66852, "name": "Low (2)", "join": "" }],
         "labels": [{ "name": "Kranky", "catno": "krank052" }, { "name": "Other" }],
         "formats": [{ "name": "Vinyl", "qty": "2", "descriptions": ["LP"] }],
@@ -61,7 +61,10 @@ fn release() -> Value {
 #[tokio::test]
 async fn searches_are_authorized() {
     let server = MockHttp::start(|_, _| {
-        let result = |id: u32, title: &str| json!({ "id": id, "title": title, "year": "2002" });
+        let result = |id: u32, title: &str| {
+            json!({ "id": id, "title": title, "year": "2002",
+            "country": "Europe", "format": ["Vinyl", "LP"], "label": ["Kranky", "Other"] })
+        };
         Response::json(&json!({ "pagination": {}, "results": [
             result(249504, "Low (2) - Trust - Live"), result(1, "Untitled") ] }))
     });
@@ -72,6 +75,8 @@ async fn searches_are_authorized() {
     assert_eq!(found[0].title, "Trust - Live");
     assert_eq!(found[0].artist.as_deref(), Some("Low"));
     assert_eq!(found[0].release_date.as_deref(), Some("2002"));
+    let known = [&found[0].country, &found[0].format, &found[0].label].map(Option::as_deref);
+    assert_eq!(known, [Some("Europe"), Some("Vinyl"), Some("Kranky")]);
     assert_eq!(
         (&found[1].artist, found[1].title.as_str()),
         (&None, "Untitled")
@@ -113,6 +118,7 @@ async fn releases_are_converted_and_saved_once() {
     assert_eq!(release.barcode.as_deref(), Some("796441805215"));
     assert_eq!(release.format.as_deref(), Some("Vinyl"));
     assert_eq!(release.label.as_deref(), Some("Kranky"));
+    assert_eq!(release.country.as_deref(), Some("US"));
     let tracks: Vec<_> = release
         .tracks
         .iter()

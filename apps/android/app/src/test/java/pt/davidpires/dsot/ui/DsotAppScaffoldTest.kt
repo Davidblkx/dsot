@@ -32,6 +32,7 @@ import pt.davidpires.dsot.FakePlayer
 import pt.davidpires.dsot.Services
 import pt.davidpires.dsot.data.AppearanceStore
 import pt.davidpires.dsot.data.DsotRepository
+import pt.davidpires.dsot.data.LibraryTab
 import pt.davidpires.dsot.ffi.Artist
 import pt.davidpires.dsot.ffi.TaskStatus
 import pt.davidpires.dsot.task
@@ -149,7 +150,6 @@ class DsotAppScaffoldTest {
         row("Low").performClick()
         awaitText("Also known as Alias of Low")
         row("Björk").assertIsDisplayed()
-        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("test", 0)
         assertTrue(AppearanceStore(preferences).appearance.value.libraryGrid)
         compose.onNodeWithContentDescription("Show as list").performClick()
         compose.onNodeWithText("2 releases").assertDoesNotExist()
@@ -162,7 +162,7 @@ class DsotAppScaffoldTest {
         compose.onNodeWithContentDescription("Stop").assertDoesNotExist()
         row("Low").performClick()
         awaitText("Trust")
-        compose.onAllNodes(hasClickAction() and hasText("Trust"))[0].performScrollTo().performClick()
+        row("Trust").performScrollTo().performClick()
         awaitText("Time Is the Diamond")
         compose.onNodeWithContentDescription("Play Time Is the Diamond").assertDoesNotExist()
         compose.onNodeWithContentDescription("Play Candy Girl").performScrollTo().performClick()
@@ -180,6 +180,56 @@ class DsotAppScaffoldTest {
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasContentDescription("Stop")).fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    private val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("test", 0)
+
+    @Test
+    @Config(qualifiers = CLOSED)
+    fun `albums and composers are listed, and lead to each other`() {
+        backend.composerLinks["trust-group"] = listOf("satie")
+        awaitText("Low")
+        destination("Composers").performClick()
+        awaitText("1 album")
+        compose.onNodeWithContentDescription("Add composer").assertIsDisplayed()
+        destination("Albums").performClick()
+        awaitText("Low · 2002")
+        assertEquals(LibraryTab.Albums, AppearanceStore(preferences).appearance.value.libraryTab)
+        compose.onNodeWithContentDescription("Add artist").assertDoesNotExist()
+        row("Trust").performClick()
+        awaitText("Composed by Satie")
+        compose.onNodeWithText("Composed by Satie").performScrollTo().performClick()
+        awaitText("Composer")
+        row("Trust").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        awaitText("Composed by Satie")
+        compose.onNodeWithText("Low").performScrollTo().performClick()
+        awaitText("Also known as Alias of Low")
+    }
+
+    @Test
+    @Config(qualifiers = OPEN)
+    fun `another edition is created from a catalog and becomes the default`() {
+        awaitText("Low")
+        destination("Albums").performClick()
+        awaitText("Low · 2002")
+        row("Trust").performClick()
+        awaitText("Create edition from catalog")
+        compose.onNodeWithText("Create edition from catalog").performScrollTo().performClick()
+        awaitText("2002-09-24  Trust")
+        awaitText("Discogs did not answer: needs a token")
+        compose.onNodeWithText("2002-09-24  Trust").performScrollTo().performClick()
+        awaitText("1 track of 2 cannot be played.")
+        compose.onNodeWithText("Plays nothing").performScrollTo().performClick()
+        compose.onNode(hasText("1.2 Candy Girl (3:20)") and hasClickAction()).performClick()
+        awaitText("chosen by you")
+        compose.onNodeWithText("Create edition").performClick()
+        awaitText("Editions (2)")
+        assertTrue("createVirtualEdition trust [t1-recording, t2-recording] true" in backend.calls)
+        compose.onNodeWithText("Plays the files of Trust").assertExists()
+        compose.onNodeWithText("Create edition from catalog").assertDoesNotExist()
+        compose.onNodeWithText("Set as default").performScrollTo().performClick()
+        compose.waitUntil(5_000) { backend.groups[0].defaultReleaseId == "trust" }
     }
 
     @Test

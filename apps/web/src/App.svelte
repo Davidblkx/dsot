@@ -7,9 +7,11 @@
   import type { AuthStore } from './lib/stores/auth.svelte'
   import { router } from './lib/stores/router.svelte'
   import { theme } from './lib/stores/theme.svelte'
+  import AlbumView from './routes/AlbumView.svelte'
   import ArtistAggregatorView from './routes/ArtistAggregatorView.svelte'
   import ArtistDetailView from './routes/ArtistDetailView.svelte'
   import CatalogView from './routes/CatalogView.svelte'
+  import ComposerDetailView from './routes/ComposerDetailView.svelte'
   import DevicesView from './routes/DevicesView.svelte'
   import InboxView from './routes/InboxView.svelte'
   import LibraryView from './routes/LibraryView.svelte'
@@ -37,6 +39,8 @@
   }
   const details: Record<string, Component<{ id: string }>> = {
     artists: ArtistDetailView,
+    albums: AlbumView,
+    composers: ComposerDetailView,
     releases: ReleaseView,
     recordings: RecordingView,
   }

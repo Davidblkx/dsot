@@ -8,8 +8,8 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 use commands::{
-    artist, catalog, config, device, file, http as http_auth, inbox, init, mb, play, recording,
-    release, release_group, search, serve, storage, sync, track, web,
+    album, artist, catalog, composer, config, device, file, http as http_auth, inbox, init, mb,
+    play, recording, release, release_group, search, serve, storage, sync, track, web,
 };
 use context::{ConfigSources, Context, Output};
 
@@ -48,6 +48,12 @@ enum Command {
     /// Manage artists.
     #[command(subcommand)]
     Artist(artist::ArtistCommand),
+    /// List albums, and set their year, default release and composers.
+    #[command(subcommand)]
+    Album(album::AlbumCommand),
+    /// Manage composers, such as those of classical music.
+    #[command(subcommand)]
+    Composer(composer::ComposerCommand),
     /// Manage release groups (albums, singles, EPs…).
     #[command(subcommand)]
     ReleaseGroup(release_group::ReleaseGroupCommand),
@@ -127,8 +133,10 @@ async fn run(command: Command, sources: &ConfigSources, context: &Context) -> Re
         Command::Info | Command::Config(_) => Ok(()), // handled without a context
         Command::Init(args) => init::run(args, sources, context),
         Command::Artist(command) => artist::run(command, context).await,
+        Command::Album(command) => album::run(command, sources, context).await,
+        Command::Composer(command) => composer::run(command, sources, context).await,
         Command::ReleaseGroup(command) => release_group::run(command, context),
-        Command::Release(command) => release::run(command, context),
+        Command::Release(command) => release::run(command, sources, context).await,
         Command::Recording(command) => recording::run(command, context),
         Command::Track(command) => track::run(command, context),
         Command::Inbox(command) => inbox::run(command, context),

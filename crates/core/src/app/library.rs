@@ -44,6 +44,7 @@ impl App {
                 artist: library.require(id)?,
                 aliases: library.aliases_of(id)?,
                 release_groups: library.release_groups_of(id)?,
+                discography: library.artist_discography(id)?,
             })
         })
         .await
@@ -98,9 +99,14 @@ impl App {
     pub async fn release_group(&self, id: EntityId) -> Result<ReleaseGroupDetails> {
         self.library(move |library| {
             let release_group: ReleaseGroup = library.require(id)?;
+            let album = library.album(id)?;
             Ok(ReleaseGroupDetails {
                 artist: library.get(release_group.artist_id)?,
-                releases: library.releases_of(id)?,
+                releases: library.editions_of(id)?,
+                effective_release_id: album.as_ref().and_then(|a| a.effective_release_id),
+                effective_year: album.and_then(|album| album.effective_year),
+                composers: library.composers_of(id)?,
+                contributors: library.contributors_of(id)?,
                 release_group,
             })
         })
@@ -153,9 +159,14 @@ impl App {
             };
             let tracks = library.tracks_of(id)?.into_iter();
             let tracks = tracks.map(|track| describe_track(library, track, artist.as_ref()));
+            let source = release.derived_from_release_id;
             Ok(ReleaseDetails {
                 tracks: tracks.collect::<Result<_>>()?,
                 external_ids: library.external_ids_of(&EntityKind::Release, id)?,
+                editions: library.editions_of(release.release_group_id)?,
+                derived_from: source.map_or(Ok(None), |source| library.get(source))?,
+                composers: library.composers_of(release.release_group_id)?,
+                contributors: library.contributors_of(release.release_group_id)?,
                 release,
                 release_group,
                 artist,
@@ -244,7 +255,7 @@ impl App {
     }
 }
 
-fn describe_track(
+pub(super) fn describe_track(
     library: &LibraryService<'_>,
     track: Track,
     release_artist: Option<&Artist>,

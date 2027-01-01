@@ -148,7 +148,10 @@ async fn release_group_import_links_its_artist() {
     assert_eq!(group.primary_type, ReleaseGroupType::Unknown);
     assert_eq!(group.artist_id, only::<Artist>(&mut store).id);
 
+    assert_eq!(group.first_release_year, None);
+
     fixture.0["primary-type"] = json!("EP");
+    fixture.0["first-release-date"] = json!("1979-11-30");
     let again = import_release_group(&mut store, &fixture, id(GROUP))
         .await
         .unwrap();
@@ -156,6 +159,18 @@ async fn release_group_import_links_its_artist() {
         (again.id, again.primary_type),
         (group.id, ReleaseGroupType::Ep)
     );
+    assert_eq!(again.first_release_year, Some(1979));
+    for (second, expected) in [
+        ("Live", ReleaseGroupType::Live),
+        ("Compilation", ReleaseGroupType::Compilation),
+        ("Soundtrack", ReleaseGroupType::Soundtrack),
+        ("Remix", ReleaseGroupType::Album),
+    ] {
+        fixture.0["primary-type"] = json!("Album");
+        fixture.0["secondary-types"] = json!([second]);
+        let group = import_release_group(&mut store, &fixture, id(GROUP)).await;
+        assert_eq!(group.unwrap().primary_type, expected);
+    }
     only::<Artist>(&mut store);
 
     fixture.0["artist-credit"] = Value::Null;

@@ -10,10 +10,11 @@ import ArtistDetailView from '../src/routes/ArtistDetailView.svelte'
 import LibraryView from '../src/routes/LibraryView.svelte'
 import ReleaseView from '../src/routes/ReleaseView.svelte'
 import SearchView from '../src/routes/SearchView.svelte'
-import { artist, fakeClient, release, show } from './fakes'
+import { artist, discography, fakeClient, group, release, releaseDetails, show } from './fakes'
 
 const NOTHING: SearchResults = {
   artists: [],
+  composers: [],
   release_groups: [],
   releases: [],
   recordings: [],
@@ -33,14 +34,10 @@ const track = {
   artist: null,
   playable_asset_id: null,
 }
-const group = { id: 'g1', mbid: null, artist_id: 'a1', title: 'Trust', primary_type: 'album' }
-const details = {
-  ...release('r1', 'Trust'),
-  release_group: group,
-  artist: artist('a1', 'Low'),
+const details = releaseDetails(release('r1', 'Trust'), {
   external_ids: [{ provider: 'deezer', external_id: '302127' }],
   tracks: [track],
-}
+})
 
 test('numbers are formatted', () => {
   expect([duration(223_000), duration(3_661_000), duration(null)]).toEqual(['3:43', '1:01:01', '–'])
@@ -93,12 +90,11 @@ test('an artist is shown, changed and deleted', async () => {
   const low = {
     ...artist('a1', 'Low', { sort_name: 'Low' }),
     aliases: [{ id: 'l1', artist_id: 'a1', name: 'LOW' }],
-    release_groups: [group],
+    release_groups: [group('g1', 'Trust')],
+    discography: discography(),
   }
   const client = fakeClient({
     getArtist: low,
-    listReleases: [release('r1', 'Trust')],
-    getRelease: details,
     updateArtist: low,
     addArtistAlias: {},
     deleteArtist: undefined,
@@ -106,10 +102,7 @@ test('an artist is shown, changed and deleted', async () => {
   show(client, ArtistDetailView, { id: 'a1' })
   const user = userEvent.setup()
   expect(await screen.findByText('LOW')).toBeVisible()
-  expect(client.getRelease).not.toHaveBeenCalled()
-  await user.click(screen.getByText('Trust', { selector: 'strong' }))
-  expect(await screen.findByText('Canada')).toBeInTheDocument()
-  expect(screen.getByText('3:43')).toBeInTheDocument()
+  expect(screen.getByText(/No albums yet/)).toBeVisible()
 
   await user.click(screen.getByRole('button', { name: 'Edit' }))
   await user.type(screen.getByLabelText('Disambiguation'), 'Duluth')

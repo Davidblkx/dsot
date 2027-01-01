@@ -1124,7 +1124,7 @@ dependencies = [
 
 [[package]]
 name = "dsot-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "bakunin_config",
  "bao-tree",
@@ -1160,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "dsot-desktop"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "dsot-core",
  "lofty",

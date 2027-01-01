@@ -9,6 +9,7 @@ use crate::catalog::MUSICBRAINZ;
 use crate::error::{DsotError, Result};
 use crate::model::{
     Artist, ArtistAlias, EntityId, EntityKind, ExternalId, Mbid, Recording, ReleaseGroup,
+    ReleaseGroupContributor,
 };
 use crate::storage::LibraryService;
 use crate::storage::writes::Batch;
@@ -30,6 +31,8 @@ pub struct MergeArtistsReport {
     pub release_groups_moved: usize,
     pub recordings_moved: usize,
     pub external_ids_moved: usize,
+    /// Albums of others that the artists took part in.
+    pub contributions_moved: usize,
 }
 
 struct Merge<'a, 'b> {
@@ -86,6 +89,7 @@ impl<'a, 'b> Merge<'a, 'b> {
                 release_groups_moved: 0,
                 recordings_moved: 0,
                 external_ids_moved: 0,
+                contributions_moved: 0,
             },
             names,
             ids: ids
@@ -96,6 +100,7 @@ impl<'a, 'b> Merge<'a, 'b> {
     }
 
     fn run(mut self, sources: Vec<Artist>) -> Result<(Batch, MergeArtistsReport)> {
+        self.move_contributions(&sources)?;
         for source in sources {
             self.fill_target(&source);
             self.add_names(&source)?;
@@ -148,6 +153,29 @@ impl<'a, 'b> Merge<'a, 'b> {
             recording.artist_id = Some(target);
             self.batch.put(self.library, &recording)?;
             self.report.recordings_moved += 1;
+        }
+        Ok(())
+    }
+
+    /// Afterwards the target contributes to an album once, and to none of its
+    /// own albums.
+    fn move_contributions(&mut self, sources: &[Artist]) -> Result<()> {
+        let target = self.report.target.id;
+        let merged = std::iter::once(target).chain(sources.iter().map(|source| source.id));
+        let merged: Vec<_> = merged.collect();
+        let mut albums = HashSet::new();
+        for artist in &merged {
+            for mut link in self.library.contributions_of(*artist)? {
+                let album: Option<ReleaseGroup> = self.library.get(link.release_group_id)?;
+                let is_own = album.is_some_and(|album| merged.contains(&album.artist_id));
+                if is_own || !albums.insert(link.release_group_id) {
+                    self.batch.delete::<ReleaseGroupContributor>(link.id);
+                } else if link.artist_id != target {
+                    link.artist_id = target;
+                    self.batch.put(self.library, &link)?;
+                    self.report.contributions_moved += 1;
+                }
+            }
         }
         Ok(())
     }

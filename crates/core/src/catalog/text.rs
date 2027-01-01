@@ -34,6 +34,53 @@ pub(super) fn known_date(date: &str) -> Option<String> {
     (!known.is_empty()).then(|| known.join("-"))
 }
 
+/// The year of a date such as `1959-08-17`.
+pub(crate) fn year_of(date: &str) -> Option<i32> {
+    let year = date.trim().split('-').next()?;
+    year.parse()
+        .ok()
+        .filter(|year| (1000..=9999).contains(year))
+}
+
+/// A title without what editions add to it, such as `(Deluxe Edition)` or
+/// ` - Remastered 2009`.
+pub(crate) fn plain_title(title: &str) -> &str {
+    let mut plain = title.trim();
+    loop {
+        let open = match plain.chars().last() {
+            Some(')') => plain.rfind('('),
+            Some(']') => plain.rfind('['),
+            _ => plain.rfind(" - ").filter(|at| names_edition(&plain[*at..])),
+        };
+        match open.map(|open| plain[..open].trim_end()) {
+            Some(rest) if !rest.is_empty() => plain = rest,
+            _ => return plain,
+        }
+    }
+}
+
+/// Whether something added to a title is about the edition, and not part of
+/// the name like the movement of a sonata.
+pub(crate) fn names_edition(text: &str) -> bool {
+    const WORDS: &[&str] = &[
+        "bonus",
+        "deluxe",
+        "demo",
+        "edition",
+        "ep",
+        "live",
+        "mix",
+        "mono",
+        "remaster",
+        "remastered",
+        "single",
+        "stereo",
+        "take",
+        "version",
+    ];
+    normalize(text).split(' ').any(|word| WORDS.contains(&word))
+}
+
 /// `None` for text that says nothing.
 pub(super) fn present(text: Option<String>) -> Option<String> {
     text.filter(|text| !text.trim().is_empty())
@@ -140,6 +187,33 @@ mod tests {
             ("Unknown", None),
         ] {
             assert_eq!(known_date(date).as_deref(), known);
+        }
+    }
+
+    #[test]
+    fn years_are_taken_from_dates() {
+        for (date, year) in [
+            ("1959-08-17", Some(1959)),
+            ("1959", Some(1959)),
+            ("0000", None),
+            ("", None),
+            ("Unknown", None),
+        ] {
+            assert_eq!(year_of(date), year, "{date}");
+        }
+    }
+
+    #[test]
+    fn titles_lose_what_editions_add() {
+        for (title, plain) in [
+            ("So What (Live) [2009 Remaster]", "So What"),
+            ("So What - Remastered", "So What"),
+            ("(Nice Dream)", "(Nice Dream)"),
+            ("Jay-Z", "Jay-Z"),
+            ("Sonata No. 14 - I. Adagio", "Sonata No. 14 - I. Adagio"),
+            ("So What", "So What"),
+        ] {
+            assert_eq!(plain_title(title), plain);
         }
     }
 

@@ -3,9 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 use crate::model::{
-    Artist, ArtistAlias, EntityId, ExternalId, Mbid, Recording, Release, ReleaseGroup,
+    Artist, ArtistAlias, Composer, EntityId, ExternalId, Mbid, Recording, Release, ReleaseGroup,
     ReleaseGroupType, Track,
 };
+use crate::storage::ArtistDiscography;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -94,6 +95,8 @@ pub struct ArtistDetails {
     pub artist: Artist,
     pub aliases: Vec<ArtistAlias>,
     pub release_groups: Vec<ReleaseGroup>,
+    /// The same albums by kind, and those of others the artist is on.
+    pub discography: ArtistDiscography,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -102,7 +105,15 @@ pub struct ReleaseGroupDetails {
     pub release_group: ReleaseGroup,
     /// `None` if it was deleted.
     pub artist: Option<Artist>,
+    /// Oldest first.
     pub releases: Vec<Release>,
+    /// The release to open: the default one, or else the only one.
+    pub effective_release_id: Option<EntityId>,
+    /// The original year, or else that of the earliest release.
+    pub effective_year: Option<i32>,
+    pub composers: Vec<Composer>,
+    /// Artists who take part, apart from the main one.
+    pub contributors: Vec<Artist>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -112,6 +123,13 @@ pub struct ReleaseDetails {
     pub release_group: Option<ReleaseGroup>,
     pub artist: Option<Artist>,
     pub external_ids: Vec<ExternalId>,
+    /// All releases of the album with this one, oldest first.
+    pub editions: Vec<Release>,
+    /// Whose files a virtual edition plays. `None` if it was deleted.
+    pub derived_from: Option<Release>,
+    pub composers: Vec<Composer>,
+    /// Artists who take part in the album, apart from the main one.
+    pub contributors: Vec<Artist>,
     pub tracks: Vec<TrackDetails>,
 }
 

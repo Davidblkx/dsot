@@ -21,6 +21,8 @@ Metadata is tiny (megabytes for tens of thousands of tracks), while lossless aud
 
 Because audio files are tracked by content hash, DSOT can move, copy, cache, or remap a drive without duplicating or losing track of your music.
 
+A `ReleaseGroup` is what the apps call an [album](./albums-and-composers.md), and each `Release` of it is an edition. Several tracks can point to the same `Recording`, so a virtual edition plays the files of another one.
+
 ## 3. Storage Priorities & Health
 
 Every device resolves audio files in **ascending priority order**:

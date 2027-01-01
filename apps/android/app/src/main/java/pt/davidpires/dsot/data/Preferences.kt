@@ -8,12 +8,16 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { Dark, Light, System }
 
+/** What the library lists. */
+enum class LibraryTab { Artists, Albums, Composers }
+
 data class Appearance(
     val theme: ThemeMode = ThemeMode.Dark,
     /** Colors of the wallpaper instead of those of DSOT. */
     val dynamicColor: Boolean = false,
-    /** Artists as cards instead of rows. */
+    /** Cards instead of rows. */
     val libraryGrid: Boolean = false,
+    val libraryTab: LibraryTab = LibraryTab.Artists,
 )
 
 /** What only matters to the app on this device, so it is not in `config.toml`. */
@@ -24,6 +28,8 @@ class AppearanceStore(private val preferences: SharedPreferences) {
                 ?: ThemeMode.Dark,
             dynamicColor = preferences.getBoolean(DYNAMIC, false),
             libraryGrid = preferences.getBoolean(GRID, false),
+            libraryTab = LibraryTab.entries.find { it.name == preferences.getString(TAB, null) }
+                ?: LibraryTab.Artists,
         ),
     )
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
@@ -33,6 +39,7 @@ class AppearanceStore(private val preferences: SharedPreferences) {
             putString(THEME, appearance.theme.name)
             putBoolean(DYNAMIC, appearance.dynamicColor)
             putBoolean(GRID, appearance.libraryGrid)
+            putString(TAB, appearance.libraryTab.name)
         }
         _appearance.value = appearance
     }
@@ -41,5 +48,6 @@ class AppearanceStore(private val preferences: SharedPreferences) {
         const val THEME = "theme"
         const val DYNAMIC = "dynamic_color"
         const val GRID = "library_grid"
+        const val TAB = "library_tab"
     }
 }

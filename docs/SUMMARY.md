@@ -15,6 +15,7 @@
 - [Pairing & Syncing Devices](./guide/sync.md)
 - [Storage Volumes & Cloud Backends](./guide/storage.md)
 - [Importing, Organizing & Tagging Music](./guide/importing-and-organizing.md)
+- [Albums, Editions & Composers](./guide/albums-and-composers.md)
 - [Playing Music](./guide/playback.md)
 - [Catalog Providers & Inbox Triage](./guide/catalogs-and-inbox.md)
 - [Cleaning Up Artists & Watching Activity](./guide/artists-and-activity.md)
@@ -39,3 +40,4 @@
   - [ADR 006: Multi-Provider Catalogs & External IDs](./adr/006-multi-provider-catalog-and-external-ids.md)
   - [ADR 007: Multi-Binary Architecture & HTTP Auth](./adr/007-multi-binary-architecture-http-api-and-auth.md)
   - [ADR 008: Audio Playback Architecture](./adr/008-audio-playback.md)
+  - [ADR 009: Album-First Library Model](./adr/009-album-first-library-model.md)

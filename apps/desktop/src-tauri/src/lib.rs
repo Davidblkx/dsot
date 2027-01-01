@@ -43,11 +43,21 @@ fn open_windows<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
 
 /// Every command of `apps/web/src/lib/client/tauri.ts`.
 pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
+    let (library, others) = (library_handler(), device_handler());
+    move |invoke| {
+        // A handler takes the call even if it does not know the command.
+        let same = Invoke {
+            message: invoke.message.clone(),
+            resolver: invoke.resolver.clone(),
+            acl: invoke.acl.clone(),
+        };
+        library(same) || others(invoke)
+    }
+}
+
+/// What is in the library, and in the catalogs.
+fn library_handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        commands::app::health,
-        commands::app::open_remote_server,
-        commands::app::get_config,
-        commands::app::patch_config,
         commands::library::search,
         commands::library::list_artists,
         commands::library::get_artist,
@@ -75,6 +85,32 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         commands::artists::enrich_artist,
         commands::artists::search_catalog_artists,
         commands::artists::lookup_catalog_artist,
+        commands::albums::list_albums,
+        commands::albums::update_release_group,
+        commands::albums::set_album_composers,
+        commands::albums::add_album_contributor,
+        commands::albums::remove_album_contributor,
+        commands::composers::list_composers,
+        commands::composers::get_composer,
+        commands::composers::create_composer,
+        commands::composers::update_composer,
+        commands::composers::delete_composer,
+        commands::editions::edition_candidates,
+        commands::editions::preview_virtual_edition,
+        commands::editions::create_virtual_edition,
+        commands::catalog::catalog_providers,
+        commands::catalog::catalog_search,
+        commands::catalog::catalog_import,
+    ]
+}
+
+/// The app itself, and everything about this device.
+fn device_handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        commands::app::health,
+        commands::app::open_remote_server,
+        commands::app::get_config,
+        commands::app::patch_config,
         commands::playback::playback_play,
         commands::playback::playback_play_recording,
         commands::playback::playback_pause,
@@ -87,9 +123,6 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
         commands::tasks::list_tasks,
         commands::tasks::cancel_task,
         commands::tasks::clear_finished_tasks,
-        commands::catalog::catalog_providers,
-        commands::catalog::catalog_search,
-        commands::catalog::catalog_import,
         commands::inbox::list_inbox,
         commands::inbox::create_inbox_item,
         commands::inbox::resolve_inbox_item,

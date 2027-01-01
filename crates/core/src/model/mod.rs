@@ -10,6 +10,7 @@ mod lossless_enum;
 
 mod artist;
 mod audio_asset;
+mod composer;
 mod device;
 mod external_id;
 mod file_location;
@@ -23,6 +24,7 @@ mod track;
 pub use artist::{Artist, ArtistAlias};
 pub(crate) use audio_asset::RAW_AAC;
 pub use audio_asset::{AudioAsset, AudioCodec};
+pub use composer::{Composer, ReleaseGroupComposer, ReleaseGroupContributor};
 pub use device::PairedDevice;
 pub use external_id::{EntityKind, ExternalId};
 pub use file_location::{BackendKind, FileLocation};

@@ -105,6 +105,30 @@ export class HttpDsotClient implements DsotClient {
   getRelease = (id: T.Id) => this.get<T.ReleaseDetails>(at('/releases', id))
   createRelease = (input: T.ReleaseInput) => this.post<T.Release>('/releases', input)
   deleteRelease = (id: T.Id) => this.delete('/releases', id)
+  listAlbums = () => this.get<T.AlbumSummary[]>('/albums')
+  updateReleaseGroup = (id: T.Id, patch: T.ReleaseGroupPatch) =>
+    this.request<T.ReleaseGroup>('PATCH', at('/release-groups', id), patch)
+  setAlbumComposers = (id: T.Id, composer_ids: T.Id[]) =>
+    this.request<T.Composer[]>('PUT', `${at('/release-groups', id)}/composers`, { composer_ids })
+  addAlbumContributor = (id: T.Id, artist_id: T.Id) =>
+    this.post<T.Artist[]>(`${at('/release-groups', id)}/contributors`, { artist_id })
+  removeAlbumContributor = (id: T.Id, artistId: T.Id) =>
+    this.request<T.Artist[]>('DELETE', at(`${at('/release-groups', id)}/contributors`, artistId))
+  listComposers = () => this.get<T.ComposerSummary[]>('/composers')
+  getComposer = (id: T.Id) => this.get<T.ComposerDetails>(at('/composers', id))
+  createComposer = (input: T.ComposerInput) => this.post<T.Composer>('/composers', input)
+  updateComposer = (id: T.Id, patch: Partial<T.ComposerInput>) =>
+    this.request<T.Composer>('PATCH', at('/composers', id), patch)
+  deleteComposer = (id: T.Id) => this.delete('/composers', id)
+  editionCandidates = (release: T.Id) =>
+    this.get<T.EditionCandidatesReport>(`${at('/releases', release)}/edition-candidates`)
+  previewVirtualEdition = (release: T.Id, provider: string, external_id: string) =>
+    this.post<T.VirtualEditionPreview>(`${at('/releases', release)}/virtual-edition/preview`, {
+      provider,
+      external_id,
+    })
+  createVirtualEdition = (release: T.Id, request: T.CreateVirtualEditionRequest) =>
+    this.post<T.ReleaseDetails>(`${at('/releases', release)}/virtual-edition`, request)
   listRecordings = () => this.get<T.Recording[]>('/recordings')
   getRecording = (id: T.Id) => this.get<T.RecordingDetails>(at('/recordings', id))
   createRecording = (input: T.RecordingInput) => this.post<T.Recording>('/recordings', input)

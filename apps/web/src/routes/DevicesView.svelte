@@ -26,8 +26,8 @@
   let losing = $state.raw<LocalDataSummary | null>(null)
   const COUNTS: [keyof LocalDataSummary, string, string?][] = [
     ['artists', 'artist'],
-    ['release_groups', 'release group'],
-    ['releases', 'release'],
+    ['release_groups', 'album'],
+    ['releases', 'album release'],
     ['recordings', 'recording'],
     ['inbox_items', 'inbox entry', 'inbox entries'],
     ['paired_devices', 'paired device'],

@@ -114,7 +114,7 @@ async fn albums_are_complete_and_saved_once() {
     assert_eq!(release.label.as_deref(), Some("Kranky"));
     assert_eq!(release.release_date.as_deref(), Some("2002-09-24"));
     let kind = release.release_group.primary_type.clone();
-    assert_eq!(kind, Some(ReleaseGroupType::Album));
+    assert_eq!(kind, Some(ReleaseGroupType::Compilation));
     let places: Vec<_> = release
         .tracks
         .iter()

@@ -102,6 +102,7 @@ test('entries are resolved by hand, and reopened', async () => {
   const found = {
     artists: [],
     release_groups: [],
+    composers: [],
     releases: [release('r1', 'Trust')],
     recordings: [],
   }
@@ -117,7 +118,7 @@ test('entries are resolved by hand, and reopened', async () => {
   await user.click(await button('Resolve'))
   expect(await screen.findByRole('alert')).toHaveTextContent('Search for an entry')
   await user.type(screen.getByLabelText('Search'), 'trust{Tab}')
-  await screen.findByRole('option', { name: 'Release: Trust' })
+  await screen.findByRole('option', { name: 'Album release: Trust' })
   await user.click(await button('Resolve'))
   await user.click(await button('Reopen'))
   expect(client.resolveInboxItem).toHaveBeenCalledWith('i1', 'r1')

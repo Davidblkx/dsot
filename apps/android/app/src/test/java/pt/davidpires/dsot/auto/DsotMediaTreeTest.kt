@@ -16,6 +16,7 @@ import org.robolectric.annotation.Config
 import pt.davidpires.dsot.FakeDsotBackend
 import pt.davidpires.dsot.data.DsotRepository
 import pt.davidpires.dsot.ffi.FfiException
+import pt.davidpires.dsot.ffi.Release
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class)
@@ -61,6 +62,29 @@ class DsotMediaTreeTest {
         val albums = tree.children("albums")!!
         assertEquals(listOf("release:hey", "release:trust"), ids(albums))
         assertEquals("Low", albums[0].mediaMetadata.artist)
+    }
+
+    @Test
+    fun `an album opens its default edition, or offers all of them`() = test { tree ->
+        backend.releases += Release("deluxe", "trust-group", "Trust (Deluxe)", "2012", null, null, null)
+        backend.contributorLinks["hey-group"] = listOf("bjork")
+        assertEquals(listOf("release:trust", "release:deluxe", "release:hey"), ids(tree.children("artist:low")))
+        backend.groups.replaceAll {
+            if (it.id == "trust-group") it.copy(defaultReleaseId = "deluxe", firstReleaseYear = 2001) else it
+        }
+        val albums = tree.children("artist:low")!!
+        assertEquals(listOf("release:deluxe", "release:hey"), ids(albums))
+        assertEquals("Trust", albums[0].mediaMetadata.title)
+        assertEquals(2001, albums[0].mediaMetadata.releaseYear)
+        assertEquals(listOf("release:hey", "release:deluxe"), ids(tree.children("albums")))
+        val guest = tree.children("artist:bjork")!!
+        assertEquals(listOf("release:hey" to "Low"), guest.map { it.mediaId to it.mediaMetadata.artist })
+    }
+
+    @Test
+    fun `tracks that editions share are found once`() = test { tree ->
+        backend.tracks += backend.tracks[0].copy(id = "t9", releaseId = "hey")
+        assertEquals(listOf("track:t1"), ids(tree.search("canada")))
     }
 
     @Test

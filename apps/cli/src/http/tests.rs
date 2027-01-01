@@ -1,5 +1,6 @@
 //! Requests to the router, without a network.
 
+mod albums;
 mod api;
 mod artists;
 mod auth;

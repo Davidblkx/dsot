@@ -50,10 +50,19 @@ Every error returns a consistent JSON envelope:
 | `POST /api/v1/artists/{id}/enrich` | Change an artist and remember where the data is from: `name`, `sort_name`, `disambiguation`, `mbid`, `add_aliases`, `external_id` (`{ "provider": "deezer", "external_id": "115" }`), all optional |
 | `GET`, `PATCH`, `DELETE /api/v1/artists/{id}` | Read / update / delete an artist |
 | `POST /api/v1/artists/{id}/aliases` | Add an alias to an artist |
+| `GET /api/v1/albums` | All albums, each with its artist, `effective_year`, `release_count`, `effective_release_id` (the default or only release, or `null`), and composers |
+| `GET`, `POST /api/v1/composers` | List (each with its number of albums) / create composers (`name`, optional `sort_name`, `disambiguation`, `mbid`) |
+| `GET`, `PATCH`, `DELETE /api/v1/composers/{id}` | Read (with albums) / update / delete a composer |
 | `GET`, `POST /api/v1/release-groups` | List / create release groups |
-| `GET`, `DELETE /api/v1/release-groups/{id}` | Read / delete a release group |
+| `GET`, `PATCH`, `DELETE /api/v1/release-groups/{id}` | Read (with releases, composers, and contributors) / update / delete a release group. `PATCH` takes `title`, `primary_type`, `first_release_year`, and `default_release_id`, all optional; `null` clears the last two |
+| `PUT /api/v1/release-groups/{id}/composers` | Replace the composers (`{ "composer_ids": ["..."] }`) |
+| `POST /api/v1/release-groups/{id}/contributors` | Add a contributing artist (`{ "artist_id": "..." }`) |
+| `DELETE /api/v1/release-groups/{id}/contributors/{artist_id}` | Remove a contributing artist |
 | `GET`, `POST /api/v1/releases` | List / create releases |
 | `GET`, `DELETE /api/v1/releases/{id}` | Read (with tracks) / delete a release. `playable_asset_id` of a track is its best audio file, or `null` |
+| `GET /api/v1/releases/{id}/edition-candidates` | Other releases of the same album in the catalogs, the oldest first; `problems` are the providers that did not answer |
+| `POST /api/v1/releases/{id}/virtual-edition/preview` | Which recording each track of a catalog release would play (`{ "provider": "deezer", "external_id": "..." }`) |
+| `POST /api/v1/releases/{id}/virtual-edition` | Create a virtual edition from a preview |
 | `GET`, `POST /api/v1/recordings` | List / create recordings |
 | `GET`, `DELETE /api/v1/recordings/{id}` | Read / delete a recording. `playable_asset_id` is its best audio file, or `null` |
 | `GET`, `POST /api/v1/tracks` | List / create tracks |

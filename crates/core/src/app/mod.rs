@@ -4,11 +4,14 @@
 //! [`App`]. All methods can be called from any task, never block it, and take
 //! and return plain data.
 
+mod albums;
 mod artists;
 mod auto_sync;
 mod catalog;
+mod composers;
 mod config;
 mod devices;
+mod editions;
 mod files;
 mod github;
 mod inbox;
@@ -24,10 +27,16 @@ use std::sync::{Arc, PoisonError, RwLock};
 use tokio::sync::{Mutex, watch};
 use tokio::task::JoinHandle;
 
+pub use albums::ReleaseGroupPatch;
 pub use artists::{CatalogArtistSearchReport, CatalogArtistSearchRequest};
 pub use catalog::{CatalogHit, CatalogSearchReport, CatalogSearchRequest, ProviderProblem};
+pub use composers::{ComposerDetails, ComposerInput, ComposerPatch};
 pub use config::{ConfigChange, ConfigView};
 pub use devices::{DeviceInfo, DeviceList, PairReport};
+pub use editions::{
+    EditionCandidate, EditionCandidatesReport, MatchConfidence, TrackMatchSuggestion,
+    VirtualEditionPreview,
+};
 pub use files::{FileCopy, FileDetails, FileFilter, FileSummary};
 pub use inbox::InboxEntry;
 pub use library_types::{
@@ -40,8 +49,9 @@ pub use tasks::{TaskInfo, TaskKind, TaskStatus};
 pub use crate::files::{MirrorReport, MirrorStatus};
 pub use crate::network::{NetworkSyncReport, SyncOutcome};
 pub use crate::storage::{
-    ArtistSummary, DuplicateArtistGroup, EnrichArtistReport, EnrichArtistRequest, ExternalIdInput,
-    LocalDataSummary, MergeArtistsReport, MergeArtistsRequest,
+    AlbumSummary, ArtistDiscography, ArtistSummary, ComposerSummary, CreateVirtualEditionRequest,
+    DuplicateArtistGroup, EnrichArtistReport, EnrichArtistRequest, ExternalIdInput,
+    LocalDataSummary, MergeArtistsReport, MergeArtistsRequest, VirtualTrackInput,
 };
 
 use auto_sync::AutoSyncSettings;

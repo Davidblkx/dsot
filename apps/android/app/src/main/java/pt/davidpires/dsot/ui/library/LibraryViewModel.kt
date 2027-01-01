@@ -10,12 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
 import pt.davidpires.dsot.data.DsotRepository
+import pt.davidpires.dsot.ffi.AlbumSummary
 import pt.davidpires.dsot.ffi.ArtistDetails
 import pt.davidpires.dsot.ffi.ArtistSummary
-import pt.davidpires.dsot.ffi.Release
-import pt.davidpires.dsot.ffi.ReleaseDetails
+import pt.davidpires.dsot.ffi.ComposerSummary
 import pt.davidpires.dsot.ffi.SearchResults
 import pt.davidpires.dsot.ui.common.DsotViewModel
 import pt.davidpires.dsot.ui.common.Load
@@ -23,11 +22,8 @@ import pt.davidpires.dsot.ui.common.orNothing
 
 const val SEARCH_DELAY_MS = 250L
 
-/** An artist with everything below, except for the tracks. */
-data class ArtistPage(val details: ArtistDetails, val releases: List<Release>)
-
-/** What is typed into the dialog for an artist. Empty text means nothing. */
-data class ArtistForm(
+/** What is typed into the dialog for an artist or composer. Empty text means nothing. */
+data class PersonForm(
     val name: String = "",
     val sortName: String = "",
     val disambiguation: String = "",
@@ -39,16 +35,25 @@ internal fun sortKey(artist: ArtistSummary) = (artist.sortName ?: artist.name).l
 class LibraryViewModel(repository: DsotRepository) : DsotViewModel(repository) {
     private val _query = MutableStateFlow("")
     private val selected = MutableStateFlow<String?>(null)
-    private val _expanded = MutableStateFlow(emptySet<String>())
+    private val _order = MutableStateFlow(AlbumOrder.Title)
     private val _opened = Channel<String>(Channel.BUFFERED)
 
     val query: StateFlow<String> = _query.asStateFlow()
 
-    /** Artists that should be shown, after a search result was chosen. */
+    val order: StateFlow<AlbumOrder> = _order.asStateFlow()
+
+    /** Keys of what should be shown, see [LibraryKind]. */
     val opened: Flow<String> = _opened.receiveAsFlow()
 
     val artists: StateFlow<Load<List<ArtistSummary>>> = loaded {
         repository.read { listArtists() }.sortedBy(::sortKey)
+    }
+
+    val albums: StateFlow<Load<List<AlbumSummary>>> = loaded { repository.read { listAlbums() } }
+
+    val composers: StateFlow<Load<List<ComposerSummary>>> = loaded {
+        repository.read { listComposers() }
+            .sortedBy { (it.composer.sortName ?: it.composer.name).lowercase() }
     }
 
     /** `null` without a query. */
@@ -58,21 +63,16 @@ class LibraryViewModel(repository: DsotRepository) : DsotViewModel(repository) {
         }
 
     /** `null` until the selected artist is known. */
-    val page: StateFlow<Load<ArtistPage?>> = loaded(selected) { id ->
-        id?.let { repository.read { ArtistPage(getArtist(id), listReleases(artistId = id)) } }
-    }
-
-    /** Releases whose tracks are shown, by their id. */
-    val expanded: StateFlow<Load<Map<String, ReleaseDetails>>> = loaded(_expanded) { ids ->
-        // One that was deleted meanwhile must not hide the others.
-        repository.read {
-            val existing = listReleases().map { it.id }.toSet()
-            ids.filter { it in existing }.associateWith { getRelease(it) }
-        }
+    val page: StateFlow<Load<ArtistDetails?>> = loaded(selected) { id ->
+        id?.let { repository.read { getArtist(id) } }
     }
 
     fun setQuery(text: String) {
         _query.value = text
+    }
+
+    fun setOrder(order: AlbumOrder) {
+        _order.value = order
     }
 
     fun show(artistId: String) {
@@ -81,45 +81,41 @@ class LibraryViewModel(repository: DsotRepository) : DsotViewModel(repository) {
 
     /** Go on with [targetId] if the artist that is shown was merged into it. */
     fun merged(targetId: String, sourceIds: List<String>) {
-        if (selected.value in sourceIds) _opened.trySend(targetId)
+        if (selected.value in sourceIds) _opened.trySend(LibraryKind.Artist.key(targetId))
     }
 
-    fun toggle(releaseId: String) =
-        _expanded.update { if (releaseId in it) it - releaseId else it + releaseId }
-
-    /** Show the artist of a release that was found, with its tracks. */
-    fun openRelease(id: String) = act {
-        val artist = repository.read { getRelease(id) }.artist
-        if (artist == null) return@act say("The artist of this release was deleted.")
-        _expanded.update { it + id }
-        _opened.send(artist.id)
+    /** Show an album that was found, whose editions are not known yet. */
+    fun openAlbum(id: String) = act {
+        val album = repository.read { getReleaseGroup(id) }
+        _opened.send(albumKey(id, album.effectiveReleaseId))
     }
 
-    fun openReleaseGroup(id: String, artistId: String) = act {
-        val releases = repository.read { listReleases(releaseGroupId = id) }
-        _expanded.update { ids -> ids + releases.map { it.id } }
-        _opened.send(artistId)
-    }
-
+    /** Show a release with this recording, or else its artist. */
     fun openRecording(id: String) {
         act {
             val found = repository.read { getRecording(id) }
-            val release = found.releases.firstOrNull()
-            val artist = release?.let { repository.read { getRelease(it.id) }.artist } ?: found.artist
+            val release = found.releases.firstOrNull()?.let { LibraryKind.Release.key(it.id) }
+            val key = release ?: found.artist?.let { LibraryKind.Artist.key(it.id) }
                 ?: return@act say("This recording is not on any release.")
-            release?.let { known -> _expanded.update { it + known.id } }
-            _opened.send(artist.id)
+            _opened.send(key)
         }
     }
 
-    fun create(form: ArtistForm) = act {
+    fun createComposer(form: PersonForm) = act {
+        val composer = repository.write {
+            createComposer(form.name.trim(), form.sortName.orNothing(), form.disambiguation.orNothing())
+        }
+        _opened.send(LibraryKind.Composer.key(composer.id))
+    }
+
+    fun create(form: PersonForm) = act {
         val artist = repository.write {
             createArtist(form.name.trim(), form.sortName.orNothing(), form.disambiguation.orNothing())
         }
-        _opened.send(artist.id)
+        _opened.send(LibraryKind.Artist.key(artist.id))
     }
 
-    fun update(id: String, form: ArtistForm) = act {
+    fun update(id: String, form: PersonForm) = act {
         repository.write {
             updateArtist(id, form.name.trim(), form.sortName.trim(), form.disambiguation.trim())
         }
@@ -135,6 +131,4 @@ class LibraryViewModel(repository: DsotRepository) : DsotViewModel(repository) {
         repository.write { deleteArtist(id) }
         onDeleted()
     }
-
-    fun deleteRelease(id: String) = act { repository.write { deleteRelease(id) } }
 }

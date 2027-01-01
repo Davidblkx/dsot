@@ -5,14 +5,17 @@
 
 uniffi::setup_scaffolding!();
 
+mod albums;
 #[cfg(target_os = "android")]
 mod android;
 mod app;
 mod artists;
 mod catalog;
+mod composers;
 mod config;
 mod dangling;
 mod devices;
+mod editions;
 mod error;
 mod github;
 mod import;
@@ -25,11 +28,14 @@ mod records;
 mod storage;
 mod tasks;
 
+pub use albums::*;
 pub use app::{DsotApp, core_version};
 pub use artists::*;
 pub use catalog::*;
+pub use composers::*;
 pub use dangling::*;
 pub use devices::*;
+pub use editions::*;
 pub use error::FfiError;
 pub use github::*;
 pub use import::*;

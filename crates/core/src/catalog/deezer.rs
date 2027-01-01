@@ -26,6 +26,8 @@ const INTERVAL: Duration = Duration::from_millis(120);
 const QUOTA_EXCEEDED: i64 = 4;
 const SERVICE_BUSY: i64 = 700;
 const NO_DATA: i64 = 800;
+/// Deezer has nothing else.
+const FORMAT: &str = "Digital Media";
 /// Tracks to ask for at once, and how many times at most.
 const PAGE_SIZE: usize = 500;
 const MAX_PAGES: usize = 10;
@@ -209,6 +211,8 @@ fn summary(album: Album) -> CatalogReleaseSummary {
         artist: present(Some(album.artist.name)),
         release_date: album.release_date.as_deref().and_then(known_date),
         track_count: album.nb_tracks.and_then(|count| u32::try_from(count).ok()),
+        format: Some(FORMAT.to_string()),
+        ..Default::default()
     }
 }
 
@@ -244,7 +248,8 @@ fn convert(album: Album, tracks: Vec<Track>) -> CatalogRelease {
         artist: artist(album.artist),
         release_date: album.release_date.as_deref().and_then(known_date),
         barcode: present(album.upc),
-        format: Some("Digital Media".to_string()),
+        format: Some(FORMAT.to_string()),
+        country: None,
         label: present(album.label),
         tracks: tracks.collect(),
     }
@@ -260,7 +265,8 @@ fn artist(artist: Artist) -> CatalogArtist {
 
 fn group_type(record_type: &str) -> Option<ReleaseGroupType> {
     Some(match record_type {
-        "album" | "compile" => ReleaseGroupType::Album,
+        "album" => ReleaseGroupType::Album,
+        "compile" => ReleaseGroupType::Compilation,
         "single" => ReleaseGroupType::Single,
         "ep" => ReleaseGroupType::Ep,
         _ => return None,

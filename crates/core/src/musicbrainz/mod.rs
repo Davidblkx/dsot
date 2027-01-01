@@ -11,7 +11,7 @@ use std::future::Future;
 use music_brainz::entities as mb;
 use music_brainz::error::MusicBrainzError;
 
-pub(crate) use import::{formats, group_type, position};
+pub(crate) use import::{album_type, formats, position};
 pub use import::{import_artist, import_recording, import_release, import_release_group};
 pub use search::{CatalogKind, SearchHit, search};
 

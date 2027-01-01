@@ -14,6 +14,12 @@ pub(super) struct Found {
     pub id: u64,
     pub title: String,
     pub year: Option<String>,
+    pub country: Option<String>,
+    /// Starts with the medium; the rest describes it, such as `Album`.
+    #[serde(default)]
+    pub format: Vec<String>,
+    #[serde(default)]
+    pub label: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -33,6 +39,7 @@ pub(super) struct Release {
     pub master_id: Option<u64>,
     pub year: Option<u32>,
     pub released: Option<String>,
+    pub country: Option<String>,
     #[serde(default)]
     pub labels: Vec<Named>,
     #[serde(default)]

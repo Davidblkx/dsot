@@ -4,6 +4,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import pt.davidpires.dsot.data.DsotBackend
 import pt.davidpires.dsot.data.DsotRepository
+import pt.davidpires.dsot.ffi.AlbumSummary
 import pt.davidpires.dsot.ffi.ArtistSummary
 import pt.davidpires.dsot.ffi.RecordingDetails
 import pt.davidpires.dsot.ffi.Release
@@ -49,13 +50,16 @@ class DsotMediaTree(private val repository: DsotRepository) {
     suspend fun children(mediaId: String): List<MediaItem>? = when (mediaId) {
         ROOT -> listOf(artists, albums)
         ARTISTS -> repository.read { listArtists() }.sortedBy(::sortKey).map { artistItem(it.id, it.name) }
-        ALBUMS -> repository.read { albums() }
+        ALBUMS -> repository.read { items(listAlbums().sortedBy { it.title.lowercase() }) }
         else -> {
             val (kind, id) = split(mediaId)
             when (kind) {
                 ARTIST -> repository.read {
-                    val artist = getArtist(id).artist
-                    listReleases(artistId = id).sortedBy { it.releaseDate }.map { it.toItem(artist.name) }
+                    val albums = with(getArtist(id).discography) {
+                        (albums + liveAlbums + epsAndSingles + compilationsAndSoundtracks)
+                            .sortedBy { it.effectiveYear ?: Int.MAX_VALUE } + appearsOn
+                    }
+                    items(albums)
                 }
                 RELEASE -> repository.read { getRelease(id) }.trackItems()
                 else -> null
@@ -72,16 +76,17 @@ class DsotMediaTree(private val repository: DsotRepository) {
             .associateWith { getRelease(it) }
         found.artists.map { artistItem(it.id, it.name) } +
             found.releases.map { releases.getValue(it.id).toItem() } +
-            found.tracks.mapNotNull { releases.getValue(it.releaseId).trackItem(it.id) }
+            // Editions of an album share their recordings.
+            found.tracks.distinctBy { it.recordingId }.mapNotNull { releases.getValue(it.releaseId).trackItem(it.id) }
                 .filter { it.mediaMetadata.isPlayable == true }
     }
 
-    private fun DsotBackend.albums(): List<MediaItem> {
-        val artists = listArtists().associateBy { it.id }
-        val artistOf = listReleaseGroups().associate { it.id to artists[it.artistId] }
-        return listReleases()
-            .sortedBy { it.title.lowercase() }
-            .map { it.toItem(artistOf[it.releaseGroupId]?.name) }
+    /** The edition that the user prefers of each album, or all of them if there is none. */
+    private fun DsotBackend.items(albums: List<AlbumSummary>): List<MediaItem> = albums.flatMap { album ->
+        val artist = album.artistName.ifEmpty { null }
+        val edition = album.effectiveReleaseId
+        if (edition != null) listOf(albumItem(edition, album.title, artist, album.effectiveYear))
+        else listReleases(releaseGroupId = album.id).sortedBy { it.releaseDate }.map { it.toItem(artist) }
     }
 
     private fun DsotBackend.track(id: String): MediaItem? {
@@ -126,14 +131,17 @@ private fun folder(id: String, title: String, type: Int) = mediaItem(id, browsab
 private fun artistItem(id: String, name: String): MediaItem =
     mediaItem("${DsotMediaTree.ARTIST}:$id", browsable(name, MediaMetadata.MEDIA_TYPE_ARTIST))
 
-private fun Release.toItem(artist: String?): MediaItem = mediaItem(
-    "${DsotMediaTree.RELEASE}:$id",
-    browsable(title, MediaMetadata.MEDIA_TYPE_ALBUM)
-        .setArtist(artist)
-        .setSubtitle(artist)
-        .setAlbumTitle(title)
-        .setReleaseYear(year()),
-)
+private fun albumItem(release: String, title: String, artist: String?, year: Int?): MediaItem =
+    mediaItem(
+        "${DsotMediaTree.RELEASE}:$release",
+        browsable(title, MediaMetadata.MEDIA_TYPE_ALBUM)
+            .setArtist(artist)
+            .setSubtitle(artist)
+            .setAlbumTitle(title)
+            .setReleaseYear(year),
+    )
+
+private fun Release.toItem(artist: String?): MediaItem = albumItem(id, title, artist, year())
 
 private fun Release.year(): Int? = releaseDate?.take(4)?.toIntOrNull()
 

@@ -30,11 +30,17 @@ These flags work with every command:
 
 | Command | Subcommands / Usage |
 | --- | --- |
-| `dsot search <QUERY>...` | Full-text FTS5 search across artists, release groups, releases, and recordings |
+| `dsot search <QUERY>...` | Full-text FTS5 search across artists, composers, release groups, releases, and recordings |
 | `dsot artist` | `add`, `list`, `show`, `update`, `delete`, `alias-add` |
 | `dsot artist duplicates` | List [artists that may be the same](../guide/artists-and-activity.md#merging-duplicate-artists) |
 | `dsot artist merge <TARGET_ID> <SOURCE_ID>...` | Turn artists into one; the first one stays, and audio files are not modified |
 | `dsot artist enrich <ID> [--provider <NAME>] [--from <PROVIDER:ID>] [--overwrite] [--dry-run]` | Complete an artist with data from online catalogs; only fills empty fields unless `--overwrite` is given |
+| `dsot album list` | [Albums](../guide/albums-and-composers.md) with their artist, year, type, and number of editions |
+| `dsot album set-year <ALBUM_ID> <YEAR>` | Set the original year; `--clear` instead of the year removes it |
+| `dsot album set-default <ALBUM_ID> <RELEASE_ID>` | Choose the edition to open; `--clear` instead of the release removes the choice |
+| `dsot album set-composers <ALBUM_ID> [COMPOSER_ID]...` | Replace the composers of an album; none removes them all |
+| `dsot composer` | `list`, `add <NAME> [--sort-name] [--disambiguation] [--mbid]`, `show`, `delete` |
+| `dsot release create-edition <RELEASE_ID> --from <PROVIDER:ID> [--set-default]` | Create a [virtual edition](../guide/albums-and-composers.md#the-original-track-list-from-a-deluxe-release) that plays the files of a release |
 | `dsot release-group` | `add`, `list`, `show`, `delete` |
 | `dsot release` | `add`, `list`, `show`, `delete` |
 | `dsot recording` | `add`, `list`, `show`, `delete` |

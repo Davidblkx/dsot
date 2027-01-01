@@ -1,7 +1,7 @@
 use anyhow::Result;
 use clap::Args;
 
-use super::{artist, inbox, recording, release, release_group, track};
+use super::{artist, composer, inbox, recording, release, release_group, track};
 use crate::context::Context;
 
 #[derive(Debug, Args)]
@@ -17,6 +17,7 @@ pub fn run(args: &SearchArgs, context: &Context) -> Result<()> {
     context.output.emit(&results, || {
         let sections: Vec<String> = [
             section("Artists", &results.artists, artist::line),
+            section("Composers", &results.composers, composer::line),
             section(
                 "Release groups",
                 &results.release_groups,

@@ -226,6 +226,9 @@ fn summary(found: Found) -> CatalogReleaseSummary {
         artist,
         release_date: found.year.as_deref().and_then(known_date),
         track_count: None,
+        country: present(found.country),
+        format: present(found.format.into_iter().next()),
+        label: present(found.label.into_iter().next()),
     }
 }
 
@@ -278,6 +281,7 @@ fn convert(release: Release) -> CatalogRelease {
         barcode: present(barcode.map(|barcode| digits(&barcode.value))),
         format: present(Some(formats.join(" + "))),
         label: present(release.labels.into_iter().next().map(|label| label.name)),
+        country: present(release.country),
         tracks,
     }
 }

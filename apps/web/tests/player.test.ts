@@ -299,6 +299,7 @@ test('recordings and search results can be played', async () => {
     search: {
       artists: [],
       release_groups: [],
+      composers: [],
       releases: [],
       recordings: [recording, { ...recording, id: 'c2', title: 'Candy Girl' }],
       tracks: [],
