@@ -6,7 +6,7 @@ It lets you organize your artists, albums, tracks, and digital audio files acros
 
 ## What DSOT Does Today
 
-- **Full offline music catalog on every device:** Artists, aliases, release groups, releases, recordings, tracks, and an Inbox for unsorted items—stored in a single SQLite database with instant full-text search (FTS5).
+- **Full offline music catalog on every device:** Artists, aliases, composers, albums & editions (including virtual editions), recordings, tracks, playlists, persistent queues, and an Inbox for unsorted items—stored in a single SQLite database with instant full-text search (FTS5).
 - **Peer-to-peer device sync (Iroh):** Pair your laptop, phone, and home server with a one-time ticket (`dsot1...`). Metadata syncs automatically with conflict resolution; audio files transfer on demand via content-addressed `iroh-blobs`.
 - **Flexible storage volumes:** Index local folders, removable USB drives / MP3 players (with `dsot storage remap` when drive letters or mount points change), and S3-compatible buckets (AWS S3, Backblaze B2, Cloudflare R2, MinIO).
 - **Automatic album import & organization:** Point DSOT at a downloads folder to group albums, match them against **Deezer**, **MusicBrainz**, and **Discogs** in fallback order, organize filenames with custom templates, and optionally write tags back to local files (protecting cloud copies with `no_metadata`).

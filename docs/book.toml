@@ -15,6 +15,7 @@ preferred-dark-theme = "coal"
 git-repository-url = "https://github.com/Davidblkx/dsot"
 edit-url-template = "https://github.com/Davidblkx/dsot/edit/main/docs/{path}"
 additional-css = ["theme/dsot.css"]
+additional-js = ["theme/mermaid.js"]
 
 [output.html.search]
 enable = true

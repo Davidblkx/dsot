@@ -34,3 +34,9 @@
     width: 100%;
     border-collapse: collapse;
 }
+
+.mermaid {
+    margin: 1.5rem 0;
+    text-align: center;
+    overflow-x: auto;
+}

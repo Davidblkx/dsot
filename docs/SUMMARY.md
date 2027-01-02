@@ -31,6 +31,8 @@
 - [Building from Source & Debug Builds](./dev/building.md)
 - [Creating a Release](./create-release.md)
 - [Architecture Overview](./architecture/README.md)
+  - [Data Model & SQLite Schema](./architecture/data-model.md)
+  - [Backend Capabilities (`App` Facade)](./architecture/backend-capabilities.md)
 - [Architecture Decision Records](./adr/README.md)
   - [ADR 001: Single-SQLite Storage & Sync](./adr/001-sync-and-schema-evolution.md)
   - [ADR 002: Layered Resilient Configuration](./adr/002-configuration.md)
