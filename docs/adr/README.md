@@ -24,3 +24,4 @@ Each ADR should include:
 - [ADR 008: Audio Playback Architecture](./008-audio-playback.md)
 - [ADR 009: Album-First Library Model, Virtual Editions, and Composers](./009-album-first-library-model.md)
 - [ADR 010: First-Party Persistent Queues, Playlists, and Fast Queue Sync](./010-queues-and-playlists.md)
+- [ADR 011: Content-Addressed Artwork Storage, P2P Sync, and Multi-Provider Acquisition](./011-artwork-storage-sync-and-providers.md)
